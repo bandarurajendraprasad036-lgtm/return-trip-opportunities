@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { loadBellBoard } from '@/lib/bell-board-client';
 import { FREE_WORK_SECTIONS, type FreeWorkSection } from '@/lib/free-work';
-import type { BellBoardSection } from '@/lib/bell-board';
+import { displayBellArea, type BellBoardSection } from '@/lib/bell-board';
 import { BELL_BOARD_REFRESH_MS } from '@/lib/bell-board-refresh';
 import { bellDateTime } from '@/lib/bell-details';
 import { AdminBellRowAction } from '@/components/AdminBellRowAction';
@@ -76,7 +76,7 @@ export function AdminBellBoardSection({ section }: { section: BellBoardSection }
                 </p>
               )}
               <p className="break-words text-sm font-semibold">{row.need || '—'}</p>
-              <p className="break-words text-sm text-muted-foreground">{row.area || '—'}</p>
+              <p className="break-words text-sm text-muted-foreground">{displayBellArea(section, row.area) || '—'}</p>
               {dateTime && <p className="text-xs text-muted-foreground">{dateTime}</p>}
             </div>
             <AdminBellRowAction id={row.id} source={row.source} section={section} />
