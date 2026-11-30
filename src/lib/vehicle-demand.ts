@@ -11,3 +11,18 @@ export function vehicleDemandCategory(post: { from_place: string | null; to_plac
   if (CAR_TYPES.includes(type)) return 'cars';
   return (post.from_place ?? '').trim().toLowerCase() === (post.to_place ?? '').trim().toLowerCase() ? 'goods' : 'returns';
 }
+
+export type VehicleBellRole = 'owner' | 'customer';
+
+export const VEHICLE_BELL_ROLE_LABELS: Record<VehicleBellRole, string> = {
+  owner: 'వెహికల్ ఓనర్',
+  customer: 'వాహనం కావాలి (వ్యాపారస్తుడు)',
+};
+
+export function vehicleBellLabel(vehicle: string, role: VehicleBellRole): string {
+  const label = VEHICLE_BELL_ROLE_LABELS[role];
+  const name = vehicle.trim();
+  if (!name) return label;
+  const maxName = Math.max(0, 100 - label.length - 3);
+  return maxName > 0 ? `${name.slice(0, maxName).trim()} · ${label}` : label;
+}

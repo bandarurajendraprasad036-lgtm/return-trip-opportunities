@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { displayBellArea } from '@/lib/bell-board';
+import { vehicleBellLabel } from '@/lib/vehicle-demand';
 
 describe('displayBellArea', () => {
   it('reverses the route in the return vehicles bell-rung box', () => {
@@ -14,5 +15,21 @@ describe('displayBellArea', () => {
   it('keeps incomplete routes unchanged', () => {
     expect(displayBellArea('returns', 'హైదరాబాద్ → ')).toBe('హైదరాబాద్ → ');
     expect(displayBellArea('returns', 'మంచిర్యాల్')).toBe('మంచిర్యాల్');
+  });
+});
+
+describe('vehicleBellLabel', () => {
+  it('marks vehicle owner entries for the bell-rung box', () => {
+    expect(vehicleBellLabel('టాటా ఏస్', 'owner')).toBe('టాటా ఏస్ · వెహికల్ ఓనర్');
+  });
+
+  it('marks vehicle needed (merchant) entries for the bell-rung box', () => {
+    expect(vehicleBellLabel('టాటా ఏస్', 'customer')).toBe('టాటా ఏస్ · వాహనం కావాలి (వ్యాపారస్తుడు)');
+  });
+
+  it('keeps the formatted label within 100 characters', () => {
+    const result = vehicleBellLabel('అ'.repeat(90), 'customer');
+    expect(result.length).toBeLessThanOrEqual(100);
+    expect(result).toContain('వాహనం కావాలి (వ్యాపారస్తుడు)');
   });
 });
