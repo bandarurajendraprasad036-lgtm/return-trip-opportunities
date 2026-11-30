@@ -15,8 +15,8 @@ export function vehicleDemandCategory(post: { from_place: string | null; to_plac
 export type VehicleBellRole = 'owner' | 'customer';
 
 export const VEHICLE_BELL_ROLE_LABELS: Record<VehicleBellRole, string> = {
-  owner: 'వెహికల్ ఓనర్',
-  customer: 'వాహనం కావాలి (వ్యాపారస్తుడు)',
+  owner: 'నేను వాహన ఓనర్ న్నీ',
+  customer: 'నేను వ్యాపారస్థుడన్నీ (వాహనం కావాలి)',
 };
 
 export function vehicleBellLabel(vehicle: string, role: VehicleBellRole): string {

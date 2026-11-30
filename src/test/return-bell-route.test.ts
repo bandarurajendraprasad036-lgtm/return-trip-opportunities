@@ -20,16 +20,16 @@ describe('displayBellArea', () => {
 
 describe('vehicleBellLabel', () => {
   it('marks vehicle owner entries for the bell-rung box', () => {
-    expect(vehicleBellLabel('టాటా ఏస్', 'owner')).toBe('టాటా ఏస్ · వెహికల్ ఓనర్');
+    expect(vehicleBellLabel('టాటా ఏస్', 'owner')).toBe('టాటా ఏస్ · నేను వాహన ఓనర్ న్నీ');
   });
 
   it('marks vehicle needed (merchant) entries for the bell-rung box', () => {
-    expect(vehicleBellLabel('టాటా ఏస్', 'customer')).toBe('టాటా ఏస్ · వాహనం కావాలి (వ్యాపారస్తుడు)');
+    expect(vehicleBellLabel('టాటా ఏస్', 'customer')).toBe('టాటా ఏస్ · నేను వ్యాపారస్థుడన్నీ (వాహనం కావాలి)');
   });
 
   it('keeps the formatted label within 100 characters', () => {
     const result = vehicleBellLabel('అ'.repeat(90), 'customer');
     expect(result.length).toBeLessThanOrEqual(100);
-    expect(result).toContain('వాహనం కావాలి (వ్యాపారస్తుడు)');
+    expect(result).toContain('నేను వ్యాపారస్థుడన్నీ');
   });
 });
