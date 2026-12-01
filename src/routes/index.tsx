@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Info } from "lucide-react";
+import { Info, MessageCircle } from "lucide-react";
 import { LanguageButton } from '@/components/LanguageButton';
 import { Button } from "@/components/ui/button";
 import { AboutVideos } from '@/components/AboutVideos';
@@ -67,14 +67,26 @@ function Index() {
           <h1 className="flex min-w-0 items-center gap-1 text-sm font-extrabold text-gold"><img src={emblem} alt="" width={28} height={28} className="size-7 shrink-0 object-contain" /><span>గాయత్రి వన్<span className="block text-xs">Gayatri One</span></span></h1>
           <div className="flex shrink-0 items-center gap-2">
             <LanguageButton />
-            {me?.isAdmin === true && <Button asChild variant="outline" className="h-auto min-h-11 px-2"><Link to="/admin">నిర్వాహకులు</Link></Button>}
             <Button asChild variant="outline" className="h-auto min-h-11 gap-1 px-2" aria-label="మా గురించి"><Link to="/about"><Info className="size-5" />గురించి</Link></Button>
           </div>
         </div>
         <p className="mt-2 text-center font-serif text-4xl font-extrabold text-gold">GAYATRI ONE</p>
-        {profileReady ? <BellJoin>
-          <img key={day} src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత చెక్కిన బంగారు గుడి గంట · Gayatri Mata engraved gold temple bell" className="home-engraved-bell" width={768} height={768} onError={event => { const el = event.currentTarget; const tried = (el.dataset["tried"] ?? "").split("|").filter(Boolean); const next = devotionalFallback(el.src, [mata, mataGreen, mataIvory], devotional, tried); if (next) { el.dataset["tried"] = [...tried, el.src].join("|"); el.src = next; } else el.style.visibility = "hidden"; }} />
-        </BellJoin> : <img src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత బంగారు గంట" className="home-engraved-bell" width={768} height={768} />}
+        <div className="relative">
+          {me?.isAdmin === true && (
+            <Button asChild variant="outline" className="absolute left-0 top-2 z-10 h-auto min-h-11 bg-royal/90 px-3">
+              <Link to="/admin">నిర్వాహకులు</Link>
+            </Button>
+          )}
+          <Button asChild variant="outline" className="absolute right-0 top-2 z-10 h-auto min-h-11 gap-1.5 bg-royal/90 px-2.5 text-xs sm:text-sm">
+            <a href="https://wa.me/917032436036" target="_blank" rel="noopener noreferrer" aria-label="వాట్సాప్ చాట్ - చాట్ విత్ అడ్మిన్">
+              <MessageCircle className="size-4 shrink-0" />
+              <span>చాట్ విత్ అడ్మిన్</span>
+            </a>
+          </Button>
+          {profileReady ? <BellJoin>
+            <img key={day} src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత చెక్కిన బంగారు గుడి గంట · Gayatri Mata engraved gold temple bell" className="home-engraved-bell" width={768} height={768} onError={event => { const el = event.currentTarget; const tried = (el.dataset["tried"] ?? "").split("|").filter(Boolean); const next = devotionalFallback(el.src, [mata, mataGreen, mataIvory], devotional, tried); if (next) { el.dataset["tried"] = [...tried, el.src].join("|"); el.src = next; } else el.style.visibility = "hidden"; }} />
+          </BellJoin> : <img src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత బంగారు గంట" className="home-engraved-bell" width={768} height={768} />}
+        </div>
 
         <TopProfileBox compact />
 
