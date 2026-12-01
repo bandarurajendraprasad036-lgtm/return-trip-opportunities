@@ -72,15 +72,18 @@ function Index() {
         </div>
         <p className="mt-2 text-center font-serif text-4xl font-extrabold text-gold">GAYATRI ONE</p>
         <div className="relative">
-          {me?.isAdmin === true && (
-            <Button asChild variant="outline" className="absolute left-0 top-2 z-10 h-auto min-h-11 bg-royal/90 px-3">
-              <Link to="/admin">నిర్వాహకులు</Link>
-            </Button>
-          )}
+          <div className="absolute left-0 top-2 z-10 flex max-w-[52%] flex-col items-start gap-2">
+            {me?.isAdmin === true && (
+              <Button asChild variant="outline" className="h-auto min-h-11 bg-royal/90 px-3">
+                <Link to="/admin">నిర్వాహకులు</Link>
+              </Button>
+            )}
+            <AdminChatButton homeEntry />
+          </div>
           <Button asChild variant="outline" className="absolute right-0 top-2 z-10 h-auto min-h-11 gap-1.5 bg-royal/90 px-2.5 text-xs sm:text-sm">
-            <a href="https://wa.me/917032436036" target="_blank" rel="noopener noreferrer" aria-label="వాట్సాప్ చాట్ - చాట్ విత్ అడ్మిన్">
+            <a href="https://wa.me/917032436036" target="_blank" rel="noopener noreferrer" aria-label="వాట్సాప్ చాట్">
               <MessageCircle className="size-4 shrink-0" />
-              <span>చాట్ విత్ అడ్మిన్</span>
+              <span>వాట్సాప్ చాట్</span>
             </a>
           </Button>
           {profileReady ? <BellJoin>
@@ -105,7 +108,6 @@ function Index() {
           <Link to="/feed">ఇప్పటికే అకౌంట్ ఉంది? Open app</Link>
         </Button>
       </section>
-      <div className="px-4 py-3"><AdminChatButton /></div>
       <ResponsibilityNotice />
       <DesignFooter />
     </div>
