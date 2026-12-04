@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { MessageCircle, Plus, Share2 } from 'lucide-react';
+import { useState } from 'react';
+import { Copy, Download, Share2 } from 'lucide-react';
 import { PaymentScanner } from '@/components/PaymentScanner';
 import { MembershipEvidenceForm } from '@/components/MembershipEvidenceForm';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { CHAT_PACKAGE_AMOUNT, FULL_PACKAGE_AMOUNT } from '@/lib/vehicle-packages
 const PLAN_349_AMOUNT = 349;
 const PLAN_649_AMOUNT = 649;
 const GAYATRI_POSTER_URL = '/gayatri-one-poster.png';
+const GAYATRI_WEBSITE_LINK = 'https://www.gayatrione.com';
 
 export function Prime99Payment({
   compact = false,
@@ -23,10 +24,7 @@ export function Prime99Payment({
   const [details, setDetails] = useState(false);
   const [fullDetails, setFullDetails] = useState(false);
   const [selectedPlanLabel, setSelectedPlanLabel] = useState<string>('₹349 ప్లాన్ - 3 నెలలు');
-  const [adminChatOpen, setAdminChatOpen] = useState(false);
-  const [adminMessage, setAdminMessage] = useState('');
-  const [screenshots, setScreenshots] = useState<string[]>([]);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const handleSelectPlan = (
     planAmount: number,
@@ -40,20 +38,42 @@ export function Prime99Payment({
     }
   };
 
-  const handleSharePoster = async (whatsappOnly = false) => {
-    const shareText =
-      'గాయత్రీ వన్ (Gayatri One) పోస్టర్ — మా వాట్సాప్ స్టేటస్ మరియు 4 గ్రూపులలో షేర్ చేయండి.';
-    const posterLink =
-      typeof window !== 'undefined'
-        ? `${window.location.origin}${GAYATRI_POSTER_URL}`
-        : GAYATRI_POSTER_URL;
+  const handleDownloadPoster = () => {
+    if (typeof document === 'undefined') return;
+    const link = document.createElement('a');
+    link.href = GAYATRI_POSTER_URL;
+    link.download = 'gayatri-one-poster.png';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
 
-    if (whatsappOnly && typeof window !== 'undefined') {
-      const waUrl = `https://wa.me/?text=${encodeURIComponent(`${shareText} ${posterLink}`)}`;
-      window.open(waUrl, '_blank', 'noopener,noreferrer');
-      return;
+  const handleCopyLink = async () => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(GAYATRI_WEBSITE_LINK);
+        setCopiedLink(true);
+        setTimeout(() => setCopiedLink(false), 2500);
+        return;
+      } catch {
+        // క్లిప్‌బోర్డ్ యాక్సెస్ అందుబాటులో లేకపోతే ఫాల్‌బ్యాక్ వాడతాము
+      }
     }
 
+    if (typeof document !== 'undefined') {
+      const input = document.createElement('input');
+      input.value = GAYATRI_WEBSITE_LINK;
+      document.body.appendChild(input);
+      input.select();
+      document.execCommand('copy');
+      document.body.removeChild(input);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2500);
+    }
+  };
+
+  const handleSharePoster = async () => {
     try {
       const response = await fetch(GAYATRI_POSTER_URL);
       if (response.ok && typeof navigator !== 'undefined' && navigator.share) {
@@ -64,40 +84,24 @@ export function Prime99Payment({
 
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({
-            title: 'గాయత్రీ వన్ పోస్టర్',
-            text: shareText,
             files: [file],
           });
           return;
         }
       }
     } catch {
-      // ఫైల్ షేర్ సాధ్యం కాకపోతే లింక్ లేదా ఓపెన్ ఫాల్‌బ్యాక్ వాడతాము
+      // ఇమేజ్ షేర్ సాధ్యం కాకపోతే కింద ఉన్న డౌన్‌లోడ్ & లింక్ ఆప్షన్లను వాడవచ్చు
     }
 
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
         await navigator.share({
-          title: 'గాయత్రీ వన్ పోస్టర్',
-          text: shareText,
-          url: posterLink,
+          url: GAYATRI_WEBSITE_LINK,
         });
-        return;
       } catch {
         // యూజర్ షేర్ క్యాన్సిల్ చేస్తే ఇక్కడ ఆగిపోతుంది
       }
     }
-
-    if (typeof window !== 'undefined') {
-      window.open(GAYATRI_POSTER_URL, '_blank', 'noopener,noreferrer');
-    }
-  };
-
-  const handleScreenshotChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    if (!files.length) return;
-    const urls = files.map((file) => URL.createObjectURL(file));
-    setScreenshots((prev) => [...prev, ...urls]);
   };
 
   return (
@@ -127,7 +131,7 @@ export function Prime99Payment({
         >
           <DialogTitle>మెంబర్షిప్ ప్లాన్స్ - గాయత్రీ వన్</DialogTitle>
 
-          {/* గాయత్రీ వన్ పోస్టర్ + షేర్ & వాట్సాప్ షేర్ బటన్లు */}
+          {/* గాయత్రీ వన్ పోస్టర్ & షేర్ సూచన */}
           <div className="rounded-md border p-3 space-y-3">
             <div className="flex items-center gap-3">
               <img
@@ -137,123 +141,49 @@ export function Prime99Payment({
               />
               <div className="flex-1 space-y-2">
                 <p className="text-sm font-semibold">గాయత్రీ వన్ పోస్టర్</p>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className="gap-1.5"
-                    onClick={() => handleSharePoster(false)}
-                  >
-                    <Share2 className="h-4 w-4" />
-                    షేర్
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="gap-1.5"
-                    onClick={() => handleSharePoster(true)}
-                  >
-                    WhatsApp షేర్
-                  </Button>
-                </div>
-              </div>
-            </div>
-
-            {/* చాట్ విత్ అడ్మిన్ + ప్లస్ సింబల్ */}
-            <div className="border-t pt-3 space-y-1.5">
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="flex-1 justify-start gap-2"
-                  onClick={() => setAdminChatOpen((prev) => !prev)}
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  చాట్ విత్ అడ్మిన్
-                </Button>
                 <Button
                   type="button"
                   variant="secondary"
-                  size="icon"
-                  className="h-9 w-9 shrink-0"
-                  aria-label="స్క్రీన్ షాట్లు జోడించండి"
-                  onClick={() => fileInputRef.current?.click()}
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={handleSharePoster}
                 >
-                  <Plus className="h-4 w-4" />
+                  <Share2 className="h-4 w-4" />
+                  పోస్టర్ షేర్ చేయండి
                 </Button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="hidden"
-                  onChange={handleScreenshotChange}
-                />
               </div>
-              <p className="text-xs font-light text-muted-foreground">
-                మీరు షేర్ చేసిన స్క్రీన్ షాట్లు ఇక్కడ పేస్ట్ చేయండి
-              </p>
-
-              {screenshots.length > 0 && (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {screenshots.map((src, index) => (
-                    <img
-                      key={index}
-                      src={src}
-                      alt={`స్క్రీన్ షాట్ ${index + 1}`}
-                      className="h-14 w-14 rounded border object-cover"
-                    />
-                  ))}
-                </div>
-              )}
-
-              {adminChatOpen && (
-                <div className="space-y-2 pt-2">
-                  <textarea
-                    rows={2}
-                    value={adminMessage}
-                    onChange={(e) => setAdminMessage(e.target.value)}
-                    placeholder="అడ్మిన్‌కు మీ సందేశం రాయండి..."
-                    className="w-full rounded-md border bg-background p-2 text-xs"
-                  />
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => {
-                      setAdminMessage('');
-                      setAdminChatOpen(false);
-                    }}
-                  >
-                    అడ్మిన్‌కు పంపండి
-                  </Button>
-                </div>
-              )}
             </div>
-          </div>
 
-          {/* ఫ్రీ నియమాలు */}
-          <div className="rounded-md border p-3 space-y-2 text-sm">
-            <p className="font-semibold">ఫ్రీ నియమాలు :</p>
-            <p>
-              మీరు ఫ్రీగా మా గాయత్రీ వన్ లో పోస్ట్ చేయాలి అనుకుంటే మా గాయత్రీ వన్ poster ను మీ స్టేటస్ తో పాటు మరో 4 గ్రూపులకు షేర్ చేసి ఆ షేర్ చేసిన స్క్రీన్ షాట్లు మా చాట్ with అడ్మిన్ లో ప్లస్ సింబల్ ద్వారా పంపిన తర్వాత మీరు పెట్టిన పోస్ట్ ప్రచురించడం జరుగుతుంది.
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              ఒకవేళ పోస్టర్ షేర్ కాకపోతే పోస్టర్‌ను డౌన్‌లోడ్ చేసుకొని{' '}
+              <span className="font-medium text-foreground">
+                {GAYATRI_WEBSITE_LINK}
+              </span>{' '}
+              లింక్ పెట్టి 4 గ్రూపులతో పాటు మీ స్టేటస్‌లో షేర్ చేయండి.
             </p>
-            <p>
-              ఫ్రీ అనగానే ప్రతి ఒక్కరూ గంట కొడతారు, అవసరం లేకున్నా గంట కొట్టి అందరినీ ఇబ్బంది పెడతారనే ఉద్దేశంతో మేము ఈ నియమాన్ని పెట్టడం జరిగింది.
-            </p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>చూడడం అందరికీ ఫ్రీ, చాట్ చేయడం అందరికీ ఫ్రీ.</li>
-              <li>
-                ఎవరైనా చాట్ చేసుకోవచ్చు, కానీ ఎవరితోనూ చాట్ చేయాలన్నా కూడా మా గాయత్రివన్ poster నాలుగు గ్రూపులలో షేర్ చేసి మీ స్టేటస్ లో పెట్టుకున్న తర్వాతనే మీరు ఆ రోజు చాట్ చేయవచ్చు Vehicle Owner, Plumber, Service Provider, Employed, Unemployed ఎవరు ఎవరితోనైనా కూడా ఆ ఒక్క రోజు చాట్ చేయవచ్చు
-              </li>
-              <li>
-                ఎవరు Bell కొట్టారో అందరికీ కనబడుతుంది, కానీ పే చేసిన వాళ్ళకి వినబడుతుంది
-              </li>
-              <li>పేరు, ఫోటో, నెంబర్, లొకేషన్ డిస్ప్లే ప్లాన్ ని బట్టి ఉంటుంది.</li>
-              <li>349, 649 ప్యాకేజ్ వాళ్లు ఎవరికైనా చాట్ చేయవచ్చు, ఎవరికైనా ఫోన్ చేయవచ్చు</li>
-            </ul>
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={handleDownloadPoster}
+              >
+                <Download className="h-4 w-4" />
+                పోస్టర్ డౌన్‌లోడ్
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={handleCopyLink}
+              >
+                <Copy className="h-4 w-4" />
+                {copiedLink ? 'లింక్ కాపీ అయింది' : 'లింక్ కాపీ చేయండి'}
+              </Button>
+            </div>
           </div>
 
           {/* 1. FREE ప్లాన్ */}
@@ -266,21 +196,10 @@ export function Prime99Payment({
               1. FREE ప్లాన్
             </Button>
             <ul className="list-disc pl-5 text-sm space-y-1">
-              <li>చూడడం ఫ్రీ, చాట్ ఫ్రీ — ఎవరైనా చాట్ చేయొచ్చు.</li>
-              <li>
-                మీరు ఫ్రీగా పోస్ట్ చేయాలి అనుకుంటే 4 గ్రూపులకు షేర్ చేసి మీ వాట్సాప్ స్టేటస్‌లో మా ఈ ఇమేజ్ పెట్టుకుంటేనే మీకు ఫ్రీగా పోస్ట్ అవుతుంది; ఆ స్క్రీన్‌షాట్లు మనకు పంపిన తర్వాతనే డిస్ప్లే అవుతుంది.
-              </li>
-              <li>పోస్ట్ 3 నుండి 5 అవర్స్ తర్వాత అవుతుంది.</li>
-              <li>
-                4 WhatsApp గ్రూపులు + స్టేటస్‌లో Gayatri One ఇమేజ్ షేర్ చేసి స్క్రీన్‌షాట్ అడ్మిన్‌కు పంపితే 2 గంటల ఆలస్యంతో పోస్ట్ అవుతుంది. తర్వాత &ldquo;మీ పోస్ట్ / మీ సమాచారం గాయత్రి వన్‌లో పోస్ట్ అయింది&rdquo; అని నోటిఫికేషన్ వస్తుంది.
-              </li>
-              <li>
-                ఫ్రీగా గంట (Bell) కొట్టాలన్నా 4 వాట్సాప్ గ్రూపులు + స్టేటస్‌లో ఇమేజ్ షేర్ చేసి స్క్రీన్‌షాట్లు పంపిన తర్వాతనే డిస్ప్లే అవుతుంది;
-              </li>
+              <li>చూడడం ఫ్రీ, చాట్ ఫ్రీ.</li>
               <li>పేరు, ఫోటో, మొబైల్ నెంబర్ డిస్ప్లే కాదు.</li>
               <li>లొకేషన్, Live Location రాదు.</li>
               <li>Voice Call, Video Call రాదు.</li>
-              <li>జస్ట్ Chat మాత్రమే, నెలకు 10 పోస్ట్లు.</li>
             </ul>
           </div>
 
@@ -296,15 +215,10 @@ export function Prime99Payment({
               2. ₹349 ప్లాన్ - 3 నెలలు
             </Button>
             <ul className="list-disc pl-5 text-sm space-y-1">
-              <li>చూడడం ఫ్రీ, చాట్ ఫ్రీ — ఎవరైనా చాట్ చేయొచ్చు.</li>
               <li>పోస్ట్ చేస్తే అప్పటికప్పుడు పోస్ట్ అవుతుంది (డిలే లేదు).</li>
-              <li>అప్పటికప్పుడు చాట్ డిస్ప్లే అవుతుంది; ఇద్దరూ అప్పటికప్పుడు చాట్ చేసుకోవచ్చు.</li>
-              <li>Bell కొట్టొచ్చు, అప్పటికప్పుడు తెలుస్తుంది.</li>
               <li>పేరు, ఫోటో, మొబైల్ నెంబర్ డిస్ప్లే అవుతుంది.</li>
               <li>Voice Call, Video Call చేయొచ్చు.</li>
-              <li>స్క్రీన్ పైన వచ్చే నోటిఫికేషన్ మాత్రమే.</li>
               <li>Live Location రాదు.</li>
-              <li>349 ప్యాకేజ్ వాళ్లు ఎవరికైనా చాట్ చేయవచ్చు, ఎవరికైనా ఫోన్ చేయవచ్చు</li>
             </ul>
           </div>
 
@@ -320,20 +234,10 @@ export function Prime99Payment({
               3. ₹649 ప్లాన్ - 3 నెలలు
             </Button>
             <ul className="list-disc pl-5 text-sm space-y-1">
-              <li>చూడడం ఫ్రీ, చాట్ ఫ్రీ — ఎవరైనా చాట్ చేయొచ్చు.</li>
               <li>పోస్ట్ చేస్తే అప్పటికప్పుడు పోస్ట్ అవుతుంది (డిలే లేదు).</li>
-              <li>అప్పటికప్పుడు చాట్ డిస్ప్లే అవుతుంది.</li>
-              <li>Bell కొట్టొచ్చు.</li>
               <li>పేరు, ఫోటో, మొబైల్ నెంబర్ డిస్ప్లే అవుతుంది.</li>
-              <li>Chat, Live Chatting.</li>
-              <li>Voice Call, Video Call.</li>
-              <li>స్క్రీన్ నోటిఫికేషన్ వస్తుంది.</li>
-              <li>Swiggy Bell టైప్ నోటిఫికేషన్ ₹649 లో మాత్రమే.</li>
-              <li>Live Location వస్తుంది.</li>
-              <li>
-                బండి ఎక్కడ ఉందో, ఎక్కడి నుండి ఎక్కడికి, డ్రైవర్ ఎక్కడ ఉన్నాడో, ఎక్కడ వరకు వచ్చాడో, ఆపాడా లేదా A to Z తెలుస్తుంది.
-              </li>
-              <li>649 ప్యాకేజ్ వాళ్లు ఎవరికైనా చాట్ చేయవచ్చు, ఎవరికైనా ఫోన్ చేయవచ్చు</li>
+              <li>Voice Call, Video Call చేయొచ్చు.</li>
+              <li>Live Location మరియు పూర్తి ట్రిప్ వివరాలు వస్తాయి.</li>
             </ul>
           </div>
 
@@ -350,26 +254,13 @@ export function Prime99Payment({
         >
           <DialogTitle>{selectedPlanLabel} వివరాలు</DialogTitle>
           {amount === PLAN_649_AMOUNT ? (
-            <>
-              <p className="text-sm">
-                పోస్ట్ చేస్తే అప్పటికప్పుడు పోస్ట్ అవుతుంది (డిలే లేదు), అప్పటికప్పుడు చాట్ డిస్ప్లే అవుతుంది, Bell కొట్టొచ్చు. పేరు, ఫోటో, మొబైల్ నెంబర్ డిస్ప్లే అవుతుంది.
-              </p>
-              <p className="text-sm">
-                Chat, Live Chatting, Voice Call, Video Call, స్క్రీన్ నోటిఫికేషన్ మరియు Swiggy Bell టైప్ నోటిఫికేషన్ ₹649 లో మాత్రమే ఉంటాయి.
-              </p>
-              <p className="text-sm">
-                Live Location వస్తుంది — బండి ఎక్కడ ఉందో, ఎక్కడి నుండి ఎక్కడికి, డ్రైవర్ ఎక్కడ ఉన్నాడో, ఎక్కడ వరకు వచ్చాడో, ఆపాడా లేదా A to Z తెలుస్తుంది. 649 ప్యాకేజ్ వాళ్లు ఎవరికైనా చాట్ చేయవచ్చు, ఎవరికైనా ఫోన్ చేయవచ్చు.
-              </p>
-            </>
+            <p className="text-sm">
+              ₹649 (3 నెలలు) ప్లాన్‌లో తక్షణ పోస్ట్, పేరు/ఫోటో/నెంబర్ డిస్ప్లే, చాట్, Voice/Video Call మరియు Live Location సదుపాయాలు ఉంటాయి.
+            </p>
           ) : (
-            <>
-              <p className="text-sm">
-                పోస్ట్ చేస్తే అప్పటికప్పుడు పోస్ట్ అవుతుంది (డిలే లేదు), అప్పటికప్పుడు చాట్ డిస్ప్లే అవుతుంది; ఇద్దరూ అప్పటికప్పుడు చాట్ చేసుకోవచ్చు, Bell కొట్టొచ్చు మరియు అప్పటికప్పుడు తెలుస్తుంది.
-              </p>
-              <p className="text-sm">
-                పేరు, ఫోటో, మొబైల్ నెంబర్ డిస్ప్లే అవుతుంది; Voice Call, Video Call చేయొచ్చు; స్క్రీన్ పైన వచ్చే నోటిఫికేషన్ మాత్రమే; Live Location రాదు. 349 ప్యాకేజ్ వాళ్లు ఎవరికైనా చాట్ చేయవచ్చు, ఎవరికైనా ఫోన్ చేయవచ్చు.
-              </p>
-            </>
+            <p className="text-sm">
+              ₹349 (3 నెలలు) ప్లాన్‌లో తక్షణ పోస్ట్, పేరు/ఫోటో/నెంబర్ డిస్ప్లే, చాట్ మరియు Voice/Video Call సదుపాయాలు ఉంటాయి; Live Location రాదు.
+            </p>
           )}
           <Button
             className="w-full"
@@ -384,4 +275,4 @@ export function Prime99Payment({
       </Dialog>
     </section>
   );
-          }
+}
