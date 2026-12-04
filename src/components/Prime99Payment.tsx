@@ -165,3 +165,247 @@ export function Prime99Payment({
     const urls = files.map((file) => URL.createObjectURL(file));
     setScreenshots((prev) => [...prev, ...urls]);
   };
+return (
+    <section
+      className={
+        compact
+          ? 'space-y-3 profile-copy'
+          : 'space-y-4 border-y py-4 profile-copy'
+      }
+    >
+      <PaymentScanner amount={amount} compact={compact} />
+
+      <Button
+        variant="outline"
+        className="w-full"
+        onClick={() => setDetails(true)}
+      >
+        మెంబర్షిప్ ప్లాన్స్ - గాయత్రీ వన్ ({selectedPlanLabel})
+      </Button>
+
+      <MembershipEvidenceForm key={amount} amount={amount} />
+
+      <Dialog open={details} onOpenChange={setDetails}>
+        <DialogContent
+          className="max-h-[85svh] overflow-y-auto space-y-4"
+          aria-describedby={undefined}
+        >
+          <DialogTitle>మెంబర్షిప్ ప్లాన్స్ - గాయత్రీ వన్</DialogTitle>
+
+          <div className="rounded-md border p-3 space-y-3">
+            <div className="flex items-center gap-3">
+              <img
+                src={GAYATRI_POSTER_URL}
+                alt="గాయత్రీ వన్ పోస్టర్"
+                className="h-24 w-20 shrink-0 rounded-md border object-cover"
+              />
+              <div className="flex-1 space-y-2">
+                <p className="text-sm font-semibold">గాయత్రీ వన్ పోస్టర్</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="gap-1.5"
+                    onClick={() => handleSharePoster(false)}
+                  >
+                    <Share2 className="h-4 w-4" />
+                    షేర్
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5"
+                    onClick={() => handleSharePoster(true)}
+                  >
+                    WhatsApp షేర్
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {shareFallbackNotice && (
+              <div className="rounded-md border border-dashed p-2.5 text-xs space-y-2 bg-muted/40">
+                <p>
+                  {GAYATRI_WEBSITE_LINK} — ఫోటో డౌన్‌లోడ్ చేసుకోండి.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleDownloadPoster}
+                  >
+                    ఫోటో డౌన్‌లోడ్
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleCopyWebsiteLink}
+                  >
+                    {GAYATRI_WEBSITE_LINK} లింక్ కాపీ
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            <div className="border-t pt-3 space-y-1.5">
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="flex-1 justify-start gap-2"
+                  onClick={() => setAdminChatOpen((prev) => !prev)}
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  చాట్ విత్ అడ్మిన్
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="icon"
+                  className="h-9 w-9 shrink-0"
+                  aria-label="స్క్రీన్ షాట్లు జోడించండి"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Plus className="h-4 w-4" />
+                </Button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={handleScreenshotChange}
+                />
+              </div>
+              <p className="text-xs font-light text-muted-foreground">
+                మీరు షేర్ చేసిన స్క్రీన్ షాట్లు ఇక్కడ పేస్ట్ చేయండి
+              </p>
+
+              {screenshots.length > 0 && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {screenshots.map((src, index) => (
+                    <img
+                      key={index}
+                      src={src}
+                      alt={`స్క్రీన్ షాట్ ${index + 1}`}
+                      className="h-14 w-14 rounded border object-cover"
+                    />
+                  ))}
+                </div>
+              )}
+
+              {adminChatOpen && (
+                <div className="space-y-2 pt-2">
+                  <textarea
+                    rows={2}
+                    value={adminMessage}
+                    onChange={(e) => setAdminMessage(e.target.value)}
+                    placeholder="అడ్మిన్‌కు మీ సందేశం రాయండి..."
+                    className="w-full rounded-md border bg-background p-2 text-xs"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setAdminMessage('');
+                      setAdminChatOpen(false);
+                    }}
+                  >
+                    అడ్మిన్‌కు పంపండి
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-md border p-3 space-y-2 text-sm bg-muted/20">
+            <p className="font-semibold">కస్టమర్ ఫాలో-అప్ రిమైండర్లు (Day 1 - Day 3):</p>
+            <div className="space-y-2">
+              {FOLLOW_UP_MESSAGES.map((item) => (
+                <div key={item.day} className="rounded border bg-background p-2 space-y-1">
+                  <p className="text-xs font-semibold">{item.day}</p>
+                  <p className="text-xs break-words">{item.text}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-md border p-3 space-y-2 text-sm">
+            <p className="font-semibold">ఫ్రీ నియమాలు :</p>
+            <p>{FREE_RULES_TEXT}</p>
+            <p className="font-semibold pt-1">గాయత్రి వన్ నియమాలు :</p>
+            <ul className="list-disc pl-5 space-y-1">
+              {GAYATRI_ONE_RULES.map((rule) => (
+                <li key={rule}>{rule}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="rounded-md border p-3 space-y-2">
+            <Button
+              variant={amount === 0 ? 'default' : 'outline'}
+              className="w-full justify-start"
+              onClick={() => handleSelectPlan(0, 'FREE ప్లాన్')}
+            >
+              1. FREE ప్లాన్
+            </Button>
+            <ul className="list-disc pl-5 text-sm space-y-1">
+              {FREE_PLAN_ITEMS.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="rounded-md border p-3 space-y-2">
+            <Button
+              variant={amount === PLAN_349_AMOUNT ? 'default' : 'outline'}
+              className="w-full justify-start"
+              onClick={() =>
+                handleSelectPlan(PLAN_349_AMOUNT, '₹349 ప్లాన్ - 3 నెలలు', true)
+              }
+            >
+              2. ₹349 ప్లాన్ - 3 నెలలు
+            </Button>
+            <ul className="list-disc pl-5 text-sm space-y-1">
+              {PRO_349_PLAN_ITEMS.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+
+          <Button className="w-full" onClick={() => setDetails(false)}>
+            ఈ ప్లాన్‌ను ఎంచుకోండి ({selectedPlanLabel})
+          </Button>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={fullDetails} onOpenChange={setFullDetails}>
+        <DialogContent
+          className="max-h-[85svh] overflow-y-auto space-y-3"
+          aria-describedby={undefined}
+        >
+          <DialogTitle>{selectedPlanLabel} వివరాలు</DialogTitle>
+          <ul className="list-disc pl-5 text-sm space-y-1">
+            {PRO_349_PLAN_ITEMS.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+          <Button
+            className="w-full"
+            onClick={() => {
+              setFullDetails(false);
+              setDetails(false);
+            }}
+          >
+            {selectedPlanLabel} ఎంచుకోండి
+          </Button>
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}
