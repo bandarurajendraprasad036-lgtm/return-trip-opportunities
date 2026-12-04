@@ -16,6 +16,7 @@ const FREE_RULES_TEXT =
 const GAYATRI_ONE_RULES = [
   'చూడడం అందరికీ ఫ్రీ, చాట్ చేయడం అందరికీ ఫ్రీ.',
   'ఎవరైనా చాట్ చేసుకోవచ్చు, కానీ ఎవరితోనూ చాట్ చేయాలన్నా కూడా మా గాయత్రివన్ లో మీ పూర్తి వివరాలు నింపాలి',
+  'గాయత్రి వన్ నుండి ఏ ఆర్డర్ వచ్చినా — ఎవరు లారీ కావాలన్నా, ఎవరు ఐచర్ కావాలన్నా, లేకపోతే ప్లంబర్ వర్క్ ఎవరు కావాలన్నా కూడా పేమెంట్ చేసిన వారికి మొదటి ప్రాధాన్యత ఉంటుంది, తర్వాతనే మిగతా వారికి వస్తుంది.',
 ];
 
 const FREE_PLAN_ITEMS = [
@@ -165,7 +166,7 @@ export function Prime99Payment({
     const urls = files.map((file) => URL.createObjectURL(file));
     setScreenshots((prev) => [...prev, ...urls]);
   };
-return (
+  return (
     <section
       className={
         compact
@@ -408,4 +409,4 @@ return (
       </Dialog>
     </section>
   );
-}
+    }
