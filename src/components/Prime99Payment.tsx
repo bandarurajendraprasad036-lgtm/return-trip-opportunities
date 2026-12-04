@@ -37,7 +37,6 @@ const PRO_349_PLAN_ITEMS = [
   'బండి ఎక్కడ ఉందో, ఎక్కడి నుండి ఎక్కడికి, డ్రైవర్ ఎక్కడ ఉన్నాడో, ఎక్కడ వరకు వచ్చాడో, బండి ఎక్కడ ఆపాడు A to Z తెలుస్తుంది.',
 ];
 
-// భవిష్యత్తులో ఎన్ని కేటగిరీలు యాడ్ చేసినా ఆటోమేటిక్‌గా ఆ కేటగిరీకి తగ్గ మెసేజ్‌లు తయారు చేస్తుంది
 const CATEGORY_WORK_HINTS: Record<string, string> = {
   vehicle: 'intakumunde okariki RETURN TRIP dorikindi, load / trip works vasthunnayi',
   lorry: 'intakumunde okariki RETURN TRIP dorikindi, heavy load works vasthunnayi',
@@ -138,6 +137,7 @@ export function Prime99Payment({
       setFullDetails(true);
     }
   };
+
   return (
     <section
       className={
@@ -238,4 +238,4 @@ export function Prime99Payment({
       </Dialog>
     </section>
   );
-}
+  }
