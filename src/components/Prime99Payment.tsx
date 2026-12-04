@@ -1,5 +1,4 @@
-import { useRef, useState } from 'react';
-import { MessageCircle, Plus, Share2 } from 'lucide-react';
+import { useState } from 'react';
 import { PaymentScanner } from '@/components/PaymentScanner';
 import { MembershipEvidenceForm } from '@/components/MembershipEvidenceForm';
 import { Button } from '@/components/ui/button';
@@ -7,8 +6,6 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { CHAT_PACKAGE_AMOUNT, FULL_PACKAGE_AMOUNT } from '@/lib/vehicle-packages';
 
 const PLAN_349_AMOUNT = 349;
-const GAYATRI_POSTER_URL = '/gayatri-one-poster.png';
-const GAYATRI_WEBSITE_LINK = 'https://www.gayatrione.com';
 
 const FREE_RULES_TEXT =
   'మీరు ఫ్రీగా మా గాయత్రీ వన్ లో పోస్ట్ (గంట కొట్టాలి అనుకుంటే మా గాయత్రీ వన్ లో మీ పూర్తి వివరాలు(profile)నింపాలి. మీ పూర్తి వివరాలు ఫిల్ చేయకుంటే మీకు ఏది కావాలన్నా గంట మోగదు.. చాట్ కూడా చేయరాదు';
@@ -68,11 +65,6 @@ export function Prime99Payment({
   const [details, setDetails] = useState(false);
   const [fullDetails, setFullDetails] = useState(false);
   const [selectedPlanLabel, setSelectedPlanLabel] = useState<string>('₹349 ప్లాన్ - 3 నెలలు');
-  const [adminChatOpen, setAdminChatOpen] = useState(false);
-  const [adminMessage, setAdminMessage] = useState('');
-  const [screenshots, setScreenshots] = useState<string[]>([]);
-  const [shareFallbackNotice, setShareFallbackNotice] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleSelectPlan = (
     planAmount: number,
@@ -84,87 +76,6 @@ export function Prime99Payment({
     if (openDetailModal) {
       setFullDetails(true);
     }
-  };
-
-  const handleDownloadPoster = () => {
-    if (typeof document === 'undefined') return;
-    const link = document.createElement('a');
-    link.href = GAYATRI_POSTER_URL;
-    link.download = 'gayatri-one-poster.png';
-    link.rel = 'noopener noreferrer';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
-  const handleCopyWebsiteLink = async () => {
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      try {
-        await navigator.clipboard.writeText(GAYATRI_WEBSITE_LINK);
-        return;
-      } catch {
-        // క్లిప్‌బోర్డ్ యాక్సెస్ అందుబాటులో లేకపోతే ఫాల్‌బ్యాక్ వాడతాము
-      }
-    }
-    if (typeof document !== 'undefined') {
-      const input = document.createElement('input');
-      input.value = GAYATRI_WEBSITE_LINK;
-      document.body.appendChild(input);
-      input.select();
-      document.execCommand('copy');
-      document.body.removeChild(input);
-    }
-  };
-
-  const handleSharePoster = async (whatsappOnly = false) => {
-    setShareFallbackNotice(false);
-
-    try {
-      const response = await fetch(GAYATRI_POSTER_URL);
-      if (response.ok && typeof navigator !== 'undefined' && navigator.share) {
-        const blob = await response.blob();
-        const file = new File([blob], 'gayatri-one-poster.png', {
-          type: blob.type || 'image/png',
-        });
-
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            files: [file],
-          });
-          return;
-        }
-      }
-    } catch {
-      // ఇమేజ్ ఫైల్ షేర్ సాధ్యం కాకపోతే కింద ఫాల్‌బ్యాక్ సూచన చూపిస్తాము
-    }
-
-    if (whatsappOnly && typeof window !== 'undefined') {
-      const waUrl = `https://wa.me/?text=${encodeURIComponent(GAYATRI_WEBSITE_LINK)}`;
-      window.open(waUrl, '_blank', 'noopener,noreferrer');
-      setShareFallbackNotice(true);
-      return;
-    }
-
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({
-          url: GAYATRI_WEBSITE_LINK,
-        });
-        setShareFallbackNotice(true);
-        return;
-      } catch {
-        // యూజర్ షేర్ క్యాన్సిల్ చేస్తే ఫాల్‌బ్యాక్ సూచన చూపిస్తాము
-      }
-    }
-
-    setShareFallbackNotice(true);
-  };
-
-  const handleScreenshotChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    if (!files.length) return;
-    const urls = files.map((file) => URL.createObjectURL(file));
-    setScreenshots((prev) => [...prev, ...urls]);
   };
   return (
     <section
@@ -192,137 +103,6 @@ export function Prime99Payment({
           aria-describedby={undefined}
         >
           <DialogTitle>మెంబర్షిప్ ప్లాన్స్ - గాయత్రీ వన్</DialogTitle>
-
-          <div className="rounded-md border p-3 space-y-3">
-            <div className="flex items-center gap-3">
-              <img
-                src={GAYATRI_POSTER_URL}
-                alt="గాయత్రీ వన్ పోస్టర్"
-                className="h-24 w-20 shrink-0 rounded-md border object-cover"
-              />
-              <div className="flex-1 space-y-2">
-                <p className="text-sm font-semibold">గాయత్రీ వన్ పోస్టర్</p>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className="gap-1.5"
-                    onClick={() => handleSharePoster(false)}
-                  >
-                    <Share2 className="h-4 w-4" />
-                    షేర్
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="gap-1.5"
-                    onClick={() => handleSharePoster(true)}
-                  >
-                    WhatsApp షేర్
-                  </Button>
-                </div>
-              </div>
-            </div>
-
-            {shareFallbackNotice && (
-              <div className="rounded-md border border-dashed p-2.5 text-xs space-y-2 bg-muted/40">
-                <p>
-                  {GAYATRI_WEBSITE_LINK} — ఫోటో డౌన్‌లోడ్ చేసుకోండి.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleDownloadPoster}
-                  >
-                    ఫోటో డౌన్‌లోడ్
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleCopyWebsiteLink}
-                  >
-                    {GAYATRI_WEBSITE_LINK} లింక్ కాపీ
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            <div className="border-t pt-3 space-y-1.5">
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="flex-1 justify-start gap-2"
-                  onClick={() => setAdminChatOpen((prev) => !prev)}
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  చాట్ విత్ అడ్మిన్
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="icon"
-                  className="h-9 w-9 shrink-0"
-                  aria-label="స్క్రీన్ షాట్లు జోడించండి"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="hidden"
-                  onChange={handleScreenshotChange}
-                />
-              </div>
-              <p className="text-xs font-light text-muted-foreground">
-                మీరు షేర్ చేసిన స్క్రీన్ షాట్లు ఇక్కడ పేస్ట్ చేయండి
-              </p>
-
-              {screenshots.length > 0 && (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {screenshots.map((src, index) => (
-                    <img
-                      key={index}
-                      src={src}
-                      alt={`స్క్రీన్ షాట్ ${index + 1}`}
-                      className="h-14 w-14 rounded border object-cover"
-                    />
-                  ))}
-                </div>
-              )}
-
-              {adminChatOpen && (
-                <div className="space-y-2 pt-2">
-                  <textarea
-                    rows={2}
-                    value={adminMessage}
-                    onChange={(e) => setAdminMessage(e.target.value)}
-                    placeholder="అడ్మిన్‌కు మీ సందేశం రాయండి..."
-                    className="w-full rounded-md border bg-background p-2 text-xs"
-                  />
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => {
-                      setAdminMessage('');
-                      setAdminChatOpen(false);
-                    }}
-                  >
-                    అడ్మిన్‌కు పంపండి
-                  </Button>
-                </div>
-              )}
-            </div>
-          </div>
 
           <div className="rounded-md border p-3 space-y-2 text-sm bg-muted/20">
             <p className="font-semibold">కస్టమర్ ఫాలో-అప్ రిమైండర్లు (Day 1 - Day 3):</p>
@@ -409,4 +189,4 @@ export function Prime99Payment({
       </Dialog>
     </section>
   );
-    }
+}
