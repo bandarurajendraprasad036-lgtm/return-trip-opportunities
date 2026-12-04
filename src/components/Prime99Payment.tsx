@@ -7,6 +7,8 @@ import { CHAT_PACKAGE_AMOUNT, FULL_PACKAGE_AMOUNT } from '@/lib/vehicle-packages
 
 const PLAN_349_AMOUNT = 349;
 
+type UserRoleCategory = 'plumber' | 'electrician' | 'mestri' | 'vehicle';
+
 const FREE_RULES_TEXT =
   'మీరు ఫ్రీగా మా గాయత్రీ వన్ లో పోస్ట్ (గంట కొట్టాలి అనుకుంటే మా గాయత్రీ వన్ లో మీ పూర్తి వివరాలు(profile)నింపాలి. మీ పూర్తి వివరాలు ఫిల్ చేయకుంటే మీకు ఏది కావాలన్నా గంట మోగదు.. చాట్ కూడా చేయరాదు';
 
@@ -37,20 +39,81 @@ const PRO_349_PLAN_ITEMS = [
   'బండి ఎక్కడ ఉందో, ఎక్కడి నుండి ఎక్కడికి, డ్రైవర్ ఎక్కడ ఉన్నాడో, ఎక్కడ వరకు వచ్చాడో, బండి ఎక్కడ ఆపాడు A to Z తెలుస్తుంది.',
 ];
 
-const FOLLOW_UP_MESSAGES = [
-  {
-    day: 'Day 1 - SOFT గా',
-    text: '🙏 Annayya, mee PROFILE PHOTO inka UPLOAD cheyaledu - okkasari PHOTO petti SUBSCRIBE chesthe - mee post andariki FAST ga kanipistundi!',
-  },
-  {
-    day: 'Day 2 - బతిమాలినట్టు',
-    text: 'Meeru SUBSCRIBE cheyakapothe - mee post PENDING lone untundi Annayya - 2 nimishalu - okka PHOTO petti SUBSCRIBE cheyandi - PLEASE! 🙏',
-  },
-  {
-    day: 'Day 3 - EMOTIONAL గా',
-    text: 'Gatha 3 rojula nundi mee kosam WAIT chestunnam - meeru SUBSCRIBE chesthe ne - mee post LIVE cheyagalam - kshaminchandi - ila adugutunnanduku!',
-  },
-];
+const ROLE_LABELS: Record<UserRoleCategory, string> = {
+  plumber: 'ప్లంబర్',
+  electrician: 'ఎలక్ట్రిషన్',
+  mestri: 'మేస్త్రి',
+  vehicle: 'వెహికల్ / డ్రైవర్',
+};
+
+const ROLE_CONVERSION_DAYS: Record<
+  UserRoleCategory,
+  { day: string; text: string }[]
+> = {
+  plumber: [
+    {
+      day: 'Day 1 - SOFT గా',
+      text: '🙏 Annayya, meeru PLUMBER kada — kotha kotha illu chala mandi kadutunnaru, intakumunde vere vallaku plumber pani dorikindi! Mee PROFILE PHOTO petti SUBSCRIBE chesthe meeku daily plumber panulu dorukutayi!',
+    },
+    {
+      day: 'Day 2 - బతిమాలినట్టు',
+      text: 'Annayya, plumber panulu miss avvakudadu ante — 2 nimishalu okka PHOTO petti SUBSCRIBE cheyandi! SUBSCRIBE cheyakapothe mee post PENDING lone untundi, PLEASE! 🙏',
+    },
+    {
+      day: 'Day 3 - EMOTIONAL గా',
+      text: 'Gatha 3 rojula nundi mee kosam WAIT chestunnam Annayya — kotha illa panula kosam chala mandi adugutunnaru, meeru SUBSCRIBE chesthe ne mee post LIVE cheyagalam — kshaminchandi ila adugutunnanduku!',
+    },
+  ],
+  electrician: [
+    {
+      day: 'Day 1 - SOFT గా',
+      text: '🙏 Annayya, meeru ELECTRICIAN kada — intakumunde vere vallaku electrical pani dorikindi, kotha illu & wiring works vasthunnayi! Okkasari PHOTO petti SUBSCRIBE chesthe meeku fast ga panulu dorukutayi!',
+    },
+    {
+      day: 'Day 2 - బతిమాలినట్టు',
+      text: 'Annayya, electrician panulu vere vallaki vellipokunda — 2 nimishalu okka PHOTO petti SUBSCRIBE cheyandi! SUBSCRIBE cheyakapothe mee post PENDING lone untundi, PLEASE! 🙏',
+    },
+    {
+      day: 'Day 3 - EMOTIONAL గా',
+      text: 'Gatha 3 rojula nundi mee kosam WAIT chestunnam Annayya — meeru SUBSCRIBE chesthe ne mee post LIVE chesi panulu ippinchagalam — kshaminchandi ila adugutunnanduku!',
+    },
+  ],
+  mestri: [
+    {
+      day: 'Day 1 - SOFT గా',
+      text: '🙏 Annayya, meeru MESTRI kada — intakumunde okariki pedda illu dorikindi, ma dwara ataniki chala happy ga undi! Mee PHOTO petti SUBSCRIBE chesthe meeku kuda manchi panulu dorukutayi!',
+    },
+    {
+      day: 'Day 2 - బతిమాలినట్టు',
+      text: 'Annayya, pedda illu / building panulu miss avvakudadu ante — 2 nimishalu okka PHOTO petti SUBSCRIBE cheyandi! SUBSCRIBE cheyakapothe mee post PENDING lone untundi, PLEASE! 🙏',
+    },
+    {
+      day: 'Day 3 - EMOTIONAL గా',
+      text: 'Gatha 3 rojula nundi mee kosam WAIT chestunnam Annayya — meeru SUBSCRIBE chesthe ne mee post LIVE cheyagalam — kshaminchandi ila adugutunnanduku!',
+    },
+  ],
+  vehicle: [
+    {
+      day: 'Day 1 - SOFT గా',
+      text: '🙏 Annayya, meeru VEHICLE lo unnara — intakumunde okariki RETURN TRIP dorikindi! Mee PHOTO petti SUBSCRIBE chesthe meeku kuda load / trip fast ga dorukutundi!',
+    },
+    {
+      day: 'Day 2 - బతిమాలినట్టు',
+      text: 'Annayya, return trip & load avakashalu miss avvakudadu ante — 2 nimishalu okka PHOTO petti SUBSCRIBE cheyandi! SUBSCRIBE cheyakapothe mee post PENDING lone untundi, PLEASE! 🙏',
+    },
+    {
+      day: 'Day 3 - EMOTIONAL గా',
+      text: 'Gatha 3 rojula nundi mee kosam WAIT chestunnam Annayya — meeru SUBSCRIBE chesthe ne mee post LIVE cheyagalam — kshaminchandi ila adugutunnanduku!',
+    },
+  ],
+};
+
+function getRoleConversionMessage(role: UserRoleCategory, dayIndex: number) {
+  const list = ROLE_CONVERSION_DAYS[role] || ROLE_CONVERSION_DAYS.plumber;
+  if (dayIndex <= 0) return list[0];
+  if (dayIndex === 1) return list[1];
+  return list[2];
+}
 
 export function Prime99Payment({
   compact = false,
@@ -65,6 +128,10 @@ export function Prime99Payment({
   const [details, setDetails] = useState(false);
   const [fullDetails, setFullDetails] = useState(false);
   const [selectedPlanLabel, setSelectedPlanLabel] = useState<string>('₹349 ప్లాన్ - 3 నెలలు');
+  const [selectedRole, setSelectedRole] = useState<UserRoleCategory>('plumber');
+  const [conversionDay, setConversionDay] = useState<number>(0);
+
+  const activeMessage = getRoleConversionMessage(selectedRole, conversionDay);
 
   const handleSelectPlan = (
     planAmount: number,
@@ -85,6 +152,59 @@ export function Prime99Payment({
           : 'space-y-4 border-y py-4 profile-copy'
       }
     >
+      <div className="rounded-md border p-3 space-y-2 bg-muted/20">
+        <div className="flex flex-wrap gap-1.5">
+          {(Object.keys(ROLE_LABELS) as UserRoleCategory[]).map((roleKey) => (
+            <Button
+              key={roleKey}
+              type="button"
+              size="sm"
+              variant={selectedRole === roleKey ? 'default' : 'outline'}
+              className="h-7 px-2.5 text-xs"
+              onClick={() => setSelectedRole(roleKey)}
+            >
+              {ROLE_LABELS[roleKey]}
+            </Button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <p className="text-xs font-semibold">
+            యూజర్ కన్వర్షన్ ({ROLE_LABELS[selectedRole]} • {activeMessage.day})
+          </p>
+          <div className="flex gap-1">
+            <Button
+              type="button"
+              size="sm"
+              variant={conversionDay === 0 ? 'default' : 'outline'}
+              className="h-7 px-2 text-xs"
+              onClick={() => setConversionDay(0)}
+            >
+              Day 1
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={conversionDay === 1 ? 'default' : 'outline'}
+              className="h-7 px-2 text-xs"
+              onClick={() => setConversionDay(1)}
+            >
+              Day 2
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={conversionDay >= 2 ? 'default' : 'outline'}
+              className="h-7 px-2 text-xs"
+              onClick={() => setConversionDay(2)}
+            >
+              Day 3
+            </Button>
+          </div>
+        </div>
+        <p className="text-xs font-medium break-words">{activeMessage.text}</p>
+      </div>
+
       <PaymentScanner amount={amount} compact={compact} />
 
       <Button
@@ -105,9 +225,11 @@ export function Prime99Payment({
           <DialogTitle>మెంబర్షిప్ ప్లాన్స్ - గాయత్రీ వన్</DialogTitle>
 
           <div className="rounded-md border p-3 space-y-2 text-sm bg-muted/20">
-            <p className="font-semibold">కస్టమర్ ఫాలో-అప్ రిమైండర్లు (Day 1 - Day 3):</p>
+            <p className="font-semibold">
+              యూజర్ కన్వర్షన్ ({ROLE_LABELS[selectedRole]} - Day 1 to Day 3):
+            </p>
             <div className="space-y-2">
-              {FOLLOW_UP_MESSAGES.map((item) => (
+              {ROLE_CONVERSION_DAYS[selectedRole].map((item) => (
                 <div key={item.day} className="rounded border bg-background p-2 space-y-1">
                   <p className="text-xs font-semibold">{item.day}</p>
                   <p className="text-xs break-words">{item.text}</p>
