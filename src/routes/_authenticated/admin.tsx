@@ -3,9 +3,10 @@ import { AdminAadhaarList } from '@/components/AdminAadhaarList';
 import { jobIsVisible } from '@/lib/post-publication';
 import { createFileRoute, Link, Navigate, redirect } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2, Check, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { PostCard, type Post } from "@/components/PostCard";
 import { useMe } from "@/lib/session";
 import { toast } from "sonner";
@@ -25,27 +26,34 @@ import { AdminPhoneEntries } from '@/components/AdminPhoneEntries';
 import { AdminPasswordResets } from '@/components/AdminPasswordResets';
 import { AdminActivity, useAdminActivity } from '@/components/AdminActivity';
 import { DashboardChat } from '@/components/DashboardChatView';
-import { DashboardNotifications } from '@/components/DashboardNotificationsView';
 import { CallManager } from '@/components/CallManager';
 import { z } from 'zod';
 import { AdminBellBoardSection } from '@/components/AdminBellBoardSection';
 import { AdminCategoryManager } from '@/components/AdminCategoryManager';
 import { BELL_BOARD_LABELS, BELL_BOARD_SECTIONS } from '@/lib/bell-board';
-
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { dashboardCounts, parseDashboardList, postInList, DASHBOARD_LIST_LABELS, type DashboardList } from '@/lib/dashboard-counts';
 import { DashboardCountCards, PublicListLink } from '@/components/DashboardCountCards';
 
 export const Route = createFileRoute("/_authenticated/admin")({
-  validateSearch: (s:Record<string,unknown>):{view?:'chat'|'notifications'|undefined;peer?:string|undefined;list?:DashboardList|undefined}=>({view:s['view']==='chat'||s['view']==='notifications'?s['view']:undefined,peer:z.string().uuid().safeParse(s['peer']).success?String(s['peer']):undefined,list:parseDashboardList(s['list'])}),
+  validateSearch: (s: Record<string, unknown>): { view?: 'chat' | 'notifications' | undefined; peer?: string | undefined; list?: DashboardList | undefined } => ({
+    view: s['view'] === 'chat' || s['view'] === 'notifications' ? s['view'] : undefined,
+    peer: z.string().uuid().safeParse(s['peer']).success ? String(s['peer']) : undefined,
+    list: parseDashboardList(s['list']),
+  }),
   beforeLoad: async () => {
     const { data: { user } } = await supabase.auth.getUser();
     const { data: admin } = user ? await supabase.rpc('has_role', { _user_id: user.id, _role: 'admin' }) : { data: false };
     if (!user || !admin) throw redirect({ to: '/admin-login', replace: true });
   },
   loader: ({ context }) => context.queryClient.ensureQueryData(adminOverviewQuery),
-  errorComponent: () => <div role="alert" className="space-y-3 p-4"><p>నిర్వాహకుల వివరాలు రాలేదు. అనుమతి ఉన్న ఖాతాతో మళ్లీ తెరవండి.</p><Button asChild variant="outline"><Link to="/admin-login">నిర్వాహక ప్రవేశం</Link></Button></div>,
-  notFoundComponent: () => <p className="p-4">నిర్వాహకుల పేజీ కనిపించలేదు.</p>,
+  errorComponent: () => (
+    <div role="alert" className="space-y-2 p-3 text-xs">
+      <p>నిర్వాహకుల వివరాలు రాలేదు. అనుమతి ఉన్న ఖాతాతో మళ్లీ తెరవండి.</p>
+      <Button asChild variant="outline" size="sm"><Link to="/admin-login">నిర్వాహక ప్రవేశం</Link></Button>
+    </div>
+  ),
+  notFoundComponent: () => <p className="p-3 text-xs">నిర్వాహకుల పేజీ కనిపించలేదు.</p>,
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },
@@ -60,14 +68,26 @@ export const Route = createFileRoute("/_authenticated/admin")({
 });
 
 function Admin() {
-  const {view,peer,list}=Route.useSearch();
-  
-  const {data:activity}=useAdminActivity();
+  const { view, peer, list } = Route.useSearch();
+  const { data: activity } = useAdminActivity();
   const { data: me, isLoading } = useMe();
   const qc = useQueryClient();
+
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [editUserName, setEditUserName] = useState('');
+  const [editUserPhone, setEditUserPhone] = useState('');
+
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
+  const [editPostTitle, setEditPostTitle] = useState('');
+  const [editPostStatus, setEditPostStatus] = useState<'active' | 'closed'>('active');
+
+  const [addingPost, setAddingPost] = useState(false);
+  const [newPostTitle, setNewPostTitle] = useState('');
+  const [newPostPhone, setNewPostPhone] = useState('');
+
   const { data, isError: postsError, refetch } = useQuery({
     queryKey: ["admin"],
-    refetchInterval:5000,
+    refetchInterval: 5000,
     enabled: !!me?.isAdmin,
     queryFn: async () => {
       const posts: Post[] = [];
@@ -90,11 +110,29 @@ function Admin() {
   });
 
   const loaded = !!data;
-  useEffect(() => { if (list && loaded) { const t = window.setTimeout(() => document.getElementById('admin-posts')?.scrollIntoView({ block: 'start' }), 150); return () => window.clearTimeout(t); } return undefined; }, [list, loaded]);
-  if (isLoading) return null;
-  if (!me?.isAdmin) return <p className="p-8 text-center text-muted-foreground">అనుమతి లేదు · Admins only</p>;
+  useEffect(() => {
+    if (list && loaded) {
+      const t = window.setTimeout(() => document.getElementById('admin-posts')?.scrollIntoView({ block: 'start' }), 150);
+      return () => window.clearTimeout(t);
+    }
+    return undefined;
+  }, [list, loaded]);
 
-  if(view)return <><CallManager/><Button asChild variant="outline" data-subscription-exempt className="m-3"><Link to="/admin" search={{}}>నిర్వాహక పేజీ</Link></Button>{view==='chat'&&peer?<DashboardChat key={peer} userId={peer}/>:<Navigate to="/" hash="admin-notices" />}</>;
+  if (isLoading) return null;
+  if (!me?.isAdmin) return <p className="p-6 text-center text-xs text-muted-foreground">అనుమతి లేదు · Admins only</p>;
+
+  if (view) {
+    return (
+      <>
+        <CallManager />
+        <Button asChild variant="outline" size="sm" data-subscription-exempt className="m-2 h-7 text-xs">
+          <Link to="/admin" search={{}}>నిర్వాహక పేజీ</Link>
+        </Button>
+        {view === 'chat' && peer ? <DashboardChat key={peer} userId={peer} /> : <Navigate to="/" hash="admin-notices" />}
+      </>
+    );
+  }
+
   const posts = data?.posts ?? [];
   const counts = data ? dashboardCounts(posts) : undefined;
   const shown = list ? posts.filter(p => postInList(p, list)) : posts;
@@ -108,75 +146,81 @@ function Admin() {
   const del = async (id: string) => {
     if (!confirm("ఈ ప్రకటన తొలగించాలా?")) return;
     const result = await supabase.from("posts").delete().eq("id", id).select('id');
-    if (result.error || !result.data?.some(row => row.id === id)) { toast.error('ప్రకటన తొలగించలేదు; మళ్లీ ప్రయత్నించండి.'); return; }
+    if (result.error || !result.data?.some(row => row.id === id)) {
+      toast.error('ప్రకటన తొలగించలేదు; మళ్లీ ప్రయత్నించండి.');
+      return;
+    }
     toast.success('ప్రకటన తొలగించారు.');
+    await qc.invalidateQueries();
+  };
+
+  const savePostEdit = async (id: string) => {
+    const { error } = await supabase
+      .from("posts")
+      .update({ title: editPostTitle.trim(), status: editPostStatus })
+      .eq("id", id);
+    if (error) {
+      toast.error('ప్రకటన మార్చలేదు; మళ్లీ ప్రయత్నించండి.');
+      return;
+    }
+    toast.success('ప్రకటన వివరాలు మార్చారు.');
+    setEditingPostId(null);
+    await qc.invalidateQueries();
+  };
+
+  const createQuickPost = async () => {
+    if (newPostTitle.trim().length < 2) {
+      toast.error('వివరాలు నమోదు చేయండి');
+      return;
+    }
+    const { data: { user } } = await supabase.auth.getUser();
+    const { error } = await supabase.from("posts").insert({
+      title: newPostTitle.trim(),
+      contact_phone: newPostPhone.trim() || null,
+      status: 'active',
+      kind: 'service',
+      user_id: user?.id,
+    } as never);
+    if (error) {
+      toast.error('కొత్త ప్రకటన చేరలేదు; మళ్లీ ప్రయత్నించండి.');
+      return;
+    }
+    toast.success('కొత్త ప్రకటన చేరింది.');
+    setNewPostTitle('');
+    setNewPostPhone('');
+    setAddingPost(false);
     await qc.invalidateQueries();
   };
 
   const togglePrime = async (id: string, v: boolean) => {
     const { error } = await supabase.from("profiles").update({ is_prime: v }).eq("id", id);
-    if (error) toast.error(error.message); else qc.invalidateQueries();
+    if (error) toast.error(error.message);
+    else await qc.invalidateQueries();
+  };
+
+  const saveUserEdit = async (id: string) => {
+    const { error } = await supabase
+      .from("profiles")
+      .update({ full_name: editUserName.trim(), phone: editUserPhone.trim() })
+      .eq("id", id);
+    if (error) {
+      toast.error('వినియోగదారు వివరాలు మారలేదు.');
+      return;
+    }
+    toast.success('వినియోగదారు వివరాలు అప్‌డేట్ అయ్యాయి.');
+    setEditingUserId(null);
+    await qc.invalidateQueries();
+  };
+
+  const deleteUser = async (id: string) => {
+    if (!confirm("ఈ వినియోగదారు ఖాతా వివరాలు తొలగించాలా?")) return;
+    const { error } = await supabase.from("profiles").delete().eq("id", id);
+    if (error) {
+      toast.error('తొలగించలేదు; మళ్లీ ప్రయత్నించండి.');
+      return;
+    }
+    toast.success('వినియోగదారు వివరాలు తొలగించారు.');
+    await qc.invalidateQueries();
   };
 
   return (
-    <div className="space-y-4 p-4">
-      <div className="flex items-center justify-between gap-3"><h2 className="text-2xl font-bold">అడ్మిన్ డాష్‌బోర్డ్ <span className="text-base font-normal text-muted-foreground">Admin</span></h2><Button asChild variant="outline"><Link to="/admin-settings">సెట్టింగులు · Settings</Link></Button></div>
-      <AdminNewPaymentAlert />
-      <AdminCategoryManager />
-      <section id="my-bells" className="scroll-mt-4 space-y-3 border-y py-4"><h2 className="text-xl font-bold">గంట కొట్టిన వాళ్ళు</h2>{BELL_BOARD_SECTIONS.map(section => <details key={section} className="rounded-lg border px-3"><summary className="cursor-pointer py-3 text-lg font-bold">{BELL_BOARD_LABELS[section]}</summary><AdminBellBoardSection section={section} /></details>)}</section>
-      <h3 className="text-xl font-bold">నిజమైన నమోదుల లెక్కలు</h3>
-      <p className="text-sm text-muted-foreground">పెద్ద సంఖ్య = నమోదైన మొత్తం (గడువు ముగిసినవి కూడా). కింద = ఇప్పుడు జాబితాలో కనిపించేవి. నొక్కితే ఆ ప్రకటనలు కింద కనిపిస్తాయి.</p>
-      <DashboardCountCards counts={counts} to="/admin" active={list} />
-      <CallManager />
-      <AdminOverview />
-      <AdminActivity />
-      <AdminPhoneEntries />
-      <AdminPasswordResets />
-      <AdminAadhaarList />
-      <AdminMessages />
-      <AdminPrime99 />
-      <ProviderContacts admin />
-      <AdminReferralEligibility />
-      <AdminReferralCash />
-      <AdminDevotional />
-      <AdminPayments />
-      <AdminSharingClaims />
-      <PostEvidence admin />
-      <div className="grid grid-cols-2 gap-3">
-        {stats.map(([te, en, n]) => (
-          <div key={en} className="rounded-xl bg-card p-3 shadow-card">
-            <p className="font-display text-3xl font-extrabold text-primary">{n}</p>
-            <p className="text-sm font-semibold">{te}</p>
-            <p className="text-xs text-muted-foreground">{en}</p>
-          </div>
-        ))}
-      </div>
-      <AdminAboutVideos />
-      <div className="space-y-2 rounded-xl bg-card p-3 shadow-card">
-        <p className="font-bold">⭐ Prime సభ్యులు · Prime members</p>
-        {(data?.people ?? []).map((u) => (
-          <label key={u.id} className="flex items-center gap-2 border-b py-1 text-sm last:border-0">
-            <span className="flex-1">{u.full_name || "—"} · {u.phone}</span>
-            <input type="checkbox" className="size-5" checked={u.is_prime} onChange={(e) => togglePrime(u.id, e.target.checked)} />
-          </label>
-        ))}
-      </div>
-      <AdminScannerUpload />
-      <h3 id="admin-posts" className="scroll-mt-4 text-xl font-bold">{list ? `${DASHBOARD_LIST_LABELS[list]} (${shown.length})` : 'అన్ని పోస్ట్‌లు · All posts'}</h3>
-      {list && <div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link to="/admin" search={{}}>అన్ని పోస్ట్‌లు చూపండి</Link></Button><PublicListLink list={list} /></div>}
-      {postsError && <div role="alert" className="space-y-2 rounded-xl border p-3"><p>పోస్టులు రాలేదు. మళ్లీ ప్రయత్నించండి. · Could not load posts.</p><Button variant="outline" onClick={() => void refetch()}>మళ్లీ ప్రయత్నించండి · Retry</Button></div>}
-      {!postsError && data && shown.length === 0 && <p className="text-muted-foreground">ఈ జాబితాలో ఇంకా ప్రకటనలు లేవు</p>}
-      {shown.map((p) => <div key={p.id} className="space-y-2"><p className="break-words font-semibold" translate="no">{data?.people.find(u=>u.id===p.user_id)?.full_name||'సభ్యుడు'} · గంట కొట్టినవారు: {activity?.bells.find(b=>b.post_id===p.id)?.count??0}</p>
-        <PostCard
-          key={p.id}
-          post={p}
-          actions={
-            <>
-              <span className="flex-1 self-center text-xs text-muted-foreground">{jobIsVisible(p) ? 'ఇప్పుడు కనిపిస్తోంది' : p.status === 'active' ? 'గడువు ముగిసింది / వేచి ఉంది' : 'మూసివేశారు'} · {new Date(p.created_at).toLocaleDateString("en-IN")}</span>
-              <Button variant="destructive" onClick={() => del(p.id)}><Trash2 />Delete</Button>
-            </>
-          }
-        /></div>)}
-    </div>
-  );
-}
