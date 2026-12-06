@@ -1,40 +1,113 @@
 import { useState } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
-
-const G = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>';
+import { Input } from '@/components/ui/input';
+import { toast } from 'sonner';
 
 export function GoogleSignInButton() {
+  const navigate = useNavigate();
+  const [isSignUp, setIsSignUp] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const go = async () => {
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim() || password.length < 6) {
+      setError('సరైన ఈమెయిల్ మరియు కనీసం 6 అక్షరాల పాస్‌వర్డ్ రాయండి');
+      return;
+    }
+
     setBusy(true);
     setError('');
-    const { error: authError } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
-      },
-    });
-    if (authError) {
-      setError('Google తో లాగిన్ కాలేదు. మళ్ళీ ప్రయత్నించండి');
+
+    try {
+      if (isSignUp) {
+        const { data, error: signUpError } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+        });
+        if (signUpError) throw signUpError;
+        if (data.session) {
+          toast.success('కొత్త ఖాతా తెరిచారు!');
+          void navigate({ to: '/auth/callback', replace: true });
+        } else {
+          toast.success('ఖాతా నమోదైంది! ఇప్పుడు లాగిన్ అవ్వండి.');
+          setIsSignUp(false);
+        }
+      } else {
+        const { error: signInError } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+        if (signInError) throw signInError;
+        toast.success('లాగిన్ విజయవంతమైంది!');
+        void navigate({ to: '/auth/callback', replace: true });
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('Invalid login')) {
+        setError('ఈమెయిల్ లేదా పాస్‌వర్డ్ తప్పుగా ఉంది');
+      } else if (msg.includes('already registered')) {
+        setError('ఈ ఈమెయిల్‌తో ఇప్పటికే ఖాతా ఉంది; లాగిన్ అవ్వండి');
+      } else {
+        setError('లాగిన్ కాలేదు; మళ్లీ ప్రయత్నించండి');
+      }
+    } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="space-y-2">
-      <Button
-        type="button"
-        onClick={go}
-        disabled={busy}
-        className="min-h-12 w-full gap-[10px] border border-[#747775] bg-[#FFFFFF] px-3 text-base font-medium text-[#1F1F1F] hover:bg-[#F2F2F2]"
-      >
-        <span aria-hidden="true" className="h-[18px] w-[18px]" dangerouslySetInnerHTML={{ __html: G }} />
-        {busy ? 'వేచి ఉండండి…' : 'Google తో కంటిన్యూ చేయండి'}
+    <form onSubmit={handleSubmit} className="space-y-3 rounded-lg border bg-card p-4">
+      <h2 className="text-base font-bold">
+        {isSignUp ? 'కొత్త ఖాతా తెరవండి (Sign Up)' : 'లాగిన్ అవ్వండి (Login)'}
+      </h2>
+
+      <div className="space-y-1.5">
+        <Input
+          type="email"
+          placeholder="మీ ఈమెయిల్ (Email)"
+          value={email}
+          onChange={e => setEmail(e.target.value)}
+          disabled={busy}
+          required
+          className="h-9 text-sm"
+        />
+        <Input
+          type="password"
+          placeholder="పాస్‌వర్డ్ (కనీసం 6 అక్షరాలు)"
+          value={password}
+          onChange={e => setPassword(e.target.value)}
+          disabled={busy}
+          minLength={6}
+          required
+          className="h-9 text-sm"
+        />
+      </div>
+
+      {error && (
+        <p role="alert" className="text-xs font-medium text-destructive">
+          {error}
+        </p>
+      )}
+
+      <Button type="submit" disabled={busy} className="h-9 w-full text-sm font-semibold">
+        {busy ? 'వేచి ఉండండి…' : isSignUp ? 'ఖాతా క్రియేట్ చేయండి' : 'లాగిన్ చేయండి'}
       </Button>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    </div>
+
+      <button
+        type="button"
+        onClick={() => {
+          setIsSignUp(v => !v);
+          setError('');
+        }}
+        className="w-full pt-1 text-center text-xs font-medium text-primary underline"
+      >
+        {isSignUp ? 'ఇప్పటికే ఖాతా ఉందా? ఇక్కడ లాగిన్ అవ్వండి' : 'కొత్త వారా? కొత్త ఖాతా తెరవండి (Sign Up)'}
+      </button>
+    </form>
   );
 }
