@@ -224,3 +224,201 @@ function Admin() {
   };
 
   return (
+    <div className="space-y-2.5 p-2.5 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-bold">అడ్మిన్ డాష్‌బోర్డ్ <span className="text-xs font-normal text-muted-foreground">Admin</span></h2>
+        <Button asChild variant="outline" size="sm" className="h-7 px-2 text-xs">
+          <Link to="/admin-settings">సెట్టింగులు</Link>
+        </Button>
+      </div>
+
+      <AdminNewPaymentAlert />
+      <AdminCategoryManager />
+
+      <section id="my-bells" className="scroll-mt-4 space-y-1.5 border-y py-2">
+        <h2 className="text-sm font-bold">గంట కొట్టిన వాళ్ళు</h2>
+        {BELL_BOARD_SECTIONS.map(section => (
+          <details key={section} className="rounded border px-2.5">
+            <summary className="cursor-pointer py-1.5 text-xs font-semibold">{BELL_BOARD_LABELS[section]}</summary>
+            <AdminBellBoardSection section={section} />
+          </details>
+        ))}
+      </section>
+
+      <div className="space-y-1">
+        <h3 className="text-sm font-bold">నిజమైన నమోదుల లెక్కలు</h3>
+        <p className="text-[11px] text-muted-foreground">పెద్ద సంఖ్య = నమోదైన మొత్తం. కింద = ఇప్పుడు కనిపించేవి.</p>
+      </div>
+
+      <DashboardCountCards counts={counts} to="/admin" active={list} />
+      <CallManager />
+      <AdminOverview />
+      <AdminActivity />
+      <AdminPhoneEntries />
+      <AdminPasswordResets />
+      <AdminAadhaarList />
+      <AdminMessages />
+      <AdminPrime99 />
+      <ProviderContacts admin />
+      <AdminReferralEligibility />
+      <AdminReferralCash />
+      <AdminDevotional />
+      <AdminPayments />
+      <AdminSharingClaims />
+      <PostEvidence admin />
+
+      <div className="grid grid-cols-2 gap-1.5">
+        {stats.map(([te, en, n]) => (
+          <div key={en} className="rounded border bg-card p-2">
+            <p className="font-display text-base font-bold text-primary">{n}</p>
+            <p className="text-xs font-semibold">{te}</p>
+            <p className="text-[10px] text-muted-foreground">{en}</p>
+          </div>
+        ))}
+      </div>
+
+      <AdminAboutVideos />
+
+      <div className="space-y-1.5 rounded border bg-card p-2">
+        <p className="text-xs font-bold">⭐ వినియోగదారులు & Prime సభ్యులు (Edit / Update / Delete)</p>
+        {(data?.people ?? []).map((u) => (
+          <div key={u.id} className="border-b py-1 text-xs last:border-0">
+            {editingUserId === u.id ? (
+              <div className="flex items-center gap-1">
+                <Input value={editUserName} onChange={e => setEditUserName(e.target.value)} placeholder="పేరు" className="h-7 flex-1 text-xs" />
+                <Input value={editUserPhone} onChange={e => setEditUserPhone(e.target.value)} placeholder="ఫోన్" className="h-7 w-28 text-xs" />
+                <Button size="icon" className="size-7 shrink-0" onClick={() => void saveUserEdit(u.id)}><Check className="size-3.5" /></Button>
+                <Button variant="outline" size="icon" className="size-7 shrink-0" onClick={() => setEditingUserId(null)}><X className="size-3.5" /></Button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <span className="min-w-0 flex-1 truncate">{u.full_name || "—"} · {u.phone || "—"}</span>
+                <label className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                  Prime
+                  <input type="checkbox" className="size-4" checked={u.is_prime} onChange={(e) => void togglePrime(u.id, e.target.checked)} />
+                </label>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="size-6 shrink-0"
+                  aria-label="సభ్యుడి పేరు మార్చండి"
+                  onClick={() => {
+                    setEditingUserId(u.id);
+                    setEditUserName(u.full_name || '');
+                    setEditUserPhone(u.phone || '');
+                  }}
+                >
+                  <Pencil className="size-3" />
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="icon"
+                  className="size-6 shrink-0"
+                  aria-label="సభ్యుడిని తొలగించండి"
+                  onClick={() => void deleteUser(u.id)}
+                >
+                  <Trash2 className="size-3" />
+                </Button>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <AdminScannerUpload />
+
+      <div className="flex items-center justify-between gap-2 pt-1">
+        <h3 id="admin-posts" className="scroll-mt-4 text-sm font-bold">
+          {list ? `${DASHBOARD_LIST_LABELS[list]} (${shown.length})` : 'అన్ని పోస్ట్‌లు · All posts'}
+        </h3>
+        <Button size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => setAddingPost(v => !v)}>
+          <Plus className="size-3.5" /> కొత్త పోస్ట్
+        </Button>
+      </div>
+
+      {addingPost && (
+        <div className="space-y-1.5 rounded border bg-card p-2">
+          <p className="text-xs font-semibold">కొత్త ప్రకటన చేర్చండి</p>
+          <Input value={newPostTitle} onChange={e => setNewPostTitle(e.target.value)} placeholder="ప్రకటన పేరు / వివరాలు" className="h-7 text-xs" />
+          <Input value={newPostPhone} onChange={e => setNewPostPhone(e.target.value)} placeholder="ఫోన్ నంబర్ (ఐచ్ఛికం)" className="h-7 text-xs" />
+          <div className="flex gap-1.5">
+            <Button size="sm" className="h-7 text-xs" onClick={() => void createQuickPost()}>సేవ్ చేయండి</Button>
+            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setAddingPost(false)}>రద్దు</Button>
+          </div>
+        </div>
+      )}
+
+      {list && (
+        <div className="flex flex-wrap gap-1.5">
+          <Button asChild variant="outline" size="sm" className="h-7 text-xs"><Link to="/admin" search={{}}>అన్ని పోస్ట్‌లు చూపండి</Link></Button>
+          <PublicListLink list={list} />
+        </div>
+      )}
+
+      {postsError && (
+        <div role="alert" className="space-y-1.5 rounded border p-2 text-xs">
+          <p>పోస్టులు రాలేదు. మళ్లీ ప్రయత్నించండి.</p>
+          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => void refetch()}>మళ్లీ ప్రయత్నించండి</Button>
+        </div>
+      )}
+
+      {!postsError && data && shown.length === 0 && <p className="text-xs text-muted-foreground">ఈ జాబితాలో ఇంకా ప్రకటనలు లేవు</p>}
+
+      {shown.map((p) => (
+        <div key={p.id} className="space-y-1 rounded border p-2">
+          <p className="break-words text-xs font-semibold" translate="no">
+            {data?.people.find(u => u.id === p.user_id)?.full_name || 'సభ్యుడు'} · గంట కొట్టినవారు: {activity?.bells.find(b => b.post_id === p.id)?.count ?? 0}
+          </p>
+
+          {editingPostId === p.id ? (
+            <div className="space-y-1.5 rounded bg-muted/40 p-2">
+              <Input value={editPostTitle} onChange={e => setEditPostTitle(e.target.value)} placeholder="పోస్ట్ పేరు" className="h-7 text-xs" />
+              <div className="flex items-center gap-2 text-xs">
+                <span>స్థితి:</span>
+                <select
+                  value={editPostStatus}
+                  onChange={e => setEditPostStatus(e.target.value as 'active' | 'closed')}
+                  className="h-7 rounded border bg-background px-2 text-xs"
+                >
+                  <option value="active">Active (కనిపించేలా)</option>
+                  <option value="closed">Closed (మూసివేయి)</option>
+                </select>
+              </div>
+              <div className="flex gap-1.5">
+                <Button size="sm" className="h-7 text-xs" onClick={() => void savePostEdit(p.id)}>Save</Button>
+                <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setEditingPostId(null)}>Cancel</Button>
+              </div>
+            </div>
+          ) : (
+            <PostCard
+              key={p.id}
+              post={p}
+              actions={
+                <>
+                  <span className="flex-1 self-center text-[11px] text-muted-foreground">
+                    {jobIsVisible(p) ? 'కనిపిస్తోంది' : p.status === 'active' ? 'వేచి ఉంది' : 'మూసివేశారు'} · {new Date(p.created_at).toLocaleDateString("en-IN")}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 gap-1 px-2 text-xs"
+                    onClick={() => {
+                      setEditingPostId(p.id);
+                      setEditPostTitle((p as { title?: string }).title || '');
+                      setEditPostStatus(p.status === 'closed' ? 'closed' : 'active');
+                    }}
+                  >
+                    <Pencil className="size-3" /> Edit
+                  </Button>
+                  <Button variant="destructive" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => void del(p.id)}>
+                    <Trash2 className="size-3" /> Delete
+                  </Button>
+                </>
+              }
+            />
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
