@@ -1,21 +1,13 @@
-import { createFileRoute, Link, useNavigate, redirect } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Inbox, Briefcase, Image, LogOut, PlusCircle, Sparkles, Users, MessageCircle, Bell } from "lucide-react";
-import { AboutVideos } from '@/components/AboutVideos';
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Inbox, Briefcase, Image, PlusCircle, MessageCircle, Bell } from "lucide-react";
 import { BELL_BOARD_LABELS, BELL_BOARD_SECTIONS } from '@/lib/bell-board';
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/lib/session";
 import { InstallButton } from "@/components/AppHelpers";
-import { ReferralVip } from '@/components/ReferralVip';
 import { AccountProfile } from '@/components/AccountProfile';
-import { SharingImage } from '@/components/SharingImage';
 import { NotificationSettings } from '@/components/NotificationSettings';
-import { dailyDevotionalIndex } from '@/lib/daily-devotional';
-import mataGold from '@/assets/gayatri-mata.jpg';
-import mataGreen from '@/assets/gayatri-mata-green.jpg';
-import mataIvory from '@/assets/gayatri-mata-ivory.jpg';
-import { clearAccountSession } from '@/lib/sign-out';
 import { Prime99Payment } from '@/components/Prime99Payment';
 import { DashboardChat } from '@/components/DashboardChatView';
 import { DashboardChats } from '@/components/DashboardChatsView';
@@ -30,8 +22,6 @@ import type { Post } from '@/components/PostCard';
 import { jobIsVisible } from '@/lib/post-publication';
 import { dashboardCounts } from '@/lib/dashboard-counts';
 import { DashboardCountCards } from '@/components/DashboardCountCards';
-
-const MATA_IMAGES = [mataGold, mataGreen, mataIvory];
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   validateSearch: (s: Record<string, unknown>): { view?: 'chat' | 'chats' | 'notifications' | undefined; peer?: string | undefined; post?: string | undefined } => ({
@@ -60,8 +50,6 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 
 function Dashboard() {
   const { view, peer, post } = Route.useSearch();
-  const qc = useQueryClient();
-  const navigate = useNavigate();
   const { data: me } = useMe();
   const { data, isError: countsError, refetch: refetchCounts } = useQuery({
     queryKey: ["dashboard", me?.id],
@@ -86,18 +74,12 @@ function Dashboard() {
   });
   const tile = "flex flex-col items-center gap-1 rounded-xl border bg-card p-4 text-center font-semibold shadow-card";
 
-  const mataImage = MATA_IMAGES[dailyDevotionalIndex(new Date(), MATA_IMAGES.length)];
-
   if (view) return <><CallManager /><div className="border-b p-3"><Button asChild variant="outline" data-subscription-exempt><Link to="/dashboard" search={{}}>నా పేజీ</Link></Button></div>{view === 'chat' && peer ? <DashboardChat key={`${peer}-${post}`} userId={peer} postId={post} /> : view === 'notifications' ? <DashboardNotifications /> : <DashboardChats />}</>;
 
   return (
     <div className="space-y-4 p-4">
       <CallManager />
       <DashboardGroups />
-      <Button asChild variant="outline" size="icon" aria-label="సంభాషణలు తెరవండి" data-subscription-exempt><Link to="/dashboard" search={{ view: 'chats' }}><PlusCircle /></Link></Button>
-      <div className="overflow-hidden rounded-xl border-2 border-primary shadow-card">
-        <img src={mataImage} alt="గాయత్రీ అమ్మవారు · Gayatri Mata" className="h-40 w-full object-cover object-top" />
-      </div>
       <div className="flex items-center gap-3 rounded-xl bg-card p-4 shadow-card">
         <span className="grid size-14 shrink-0 place-items-center rounded-full bg-accent text-2xl font-bold text-accent-foreground">{(me?.profile?.full_name || "?").charAt(0).toUpperCase()}</span>
         <div className="min-w-0 flex-1 break-words">
@@ -105,31 +87,22 @@ function Dashboard() {
           <p className="text-sm text-muted-foreground">📞 {me?.profile?.phone} · 📍 {me?.profile?.location || "—"}</p>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <Button variant="outline" className="h-auto min-h-14 min-w-0 w-full gap-1 px-2 py-2 whitespace-normal" onClick={async () => { await clearAccountSession(qc); await navigate({ to: "/auth", replace: true }); }}><LogOut className="shrink-0" /><span className="min-w-0 break-words leading-snug"><span className="block">లాగౌట్</span><span className="block text-xs">Logout</span></span></Button>
-        <Button variant="outline" className="h-auto min-h-14 min-w-0 w-full gap-1 px-2 py-2 whitespace-normal" onClick={async () => { await clearAccountSession(qc); await navigate({ to: "/auth", replace: true }); }}><Users className="shrink-0" /><span className="min-w-0 break-words leading-snug"><span className="block">ఖాతా మార్చండి</span><span className="block text-xs">Switch account</span></span></Button>
-      </div>
       {countsError && <div role="alert" className="rounded-xl border p-3"><p>మీ ఖాతా గణాంకాలు రాలేదు · Your account counts could not load</p><Button variant="outline" onClick={() => void refetchCounts()}>మళ్లీ ప్రయత్నించండి · Retry</Button></div>}
       <div className="grid grid-cols-2 gap-3">
         <Link to="/my-posts" search={{}} className={tile}><Briefcase className="size-7 text-primary" /><span className="text-2xl" translate="no">{data?.allPosts ?? '—'}</span>నా పోస్ట్‌లు · My posts<span className="text-sm font-normal text-muted-foreground">ఇప్పుడు కనిపించేవి: <span translate="no">{data?.posts ?? '—'}</span></span></Link>
-        <Link to="/notifications" className={tile}><Inbox className="size-7 text-primary" /><span className="text-2xl" translate="no">{data?.unread ?? '—'}</span>కొత్త అలర్ట్స్ · New alerts<span className="text-sm font-normal text-muted-foreground">మొత్తం సందేశాలు: <span translate="no">{data?.notices ?? '—'}</span></span></Link>
+        <Link to="/notifications" search={{}} className={tile}><Inbox className="size-7 text-primary" /><span className="text-2xl" translate="no">{data?.unread ?? '—'}</span>కొత్త అలర్ట్స్ · New alerts<span className="text-sm font-normal text-muted-foreground">మొత్తం సందేశాలు: <span translate="no">{data?.notices ?? '—'}</span></span></Link>
         <a href="#my-bells" className={tile}><Bell className="size-7 text-primary" /><span className="text-2xl" translate="no">{data?.bells ?? '—'}</span>నాకు గంట కొట్టినవారు</a>
         <Link to="/post/new" className={tile}><PlusCircle className="size-7 text-primary" />కొత్త పోస్ట్ · New post</Link>
-        <Link to="/ai-match" className={tile}><Sparkles className="size-7 text-primary" />AI మ్యాచ్ · AI Match</Link>
         <Link to="/service-profile" className={tile}><Image className="size-7 text-primary" />నా ఫోటోలు · My photos</Link>
         <Link to="/chats" className={tile}><MessageCircle className="size-7 text-primary" />నా సంభాషణలు</Link>
       </div>
       <section className="space-y-3"><h2 className="text-xl font-bold">నా ప్రకటనల లెక్కలు</h2><p className="text-sm text-muted-foreground">పెద్ద సంఖ్య = మీరు నమోదు చేసినవి. నొక్కితే ఆ ప్రకటనలు తెరుచుకుంటాయి.</p><DashboardCountCards counts={data?.counts} to="/my-posts" /></section>
       <section id="my-bells" className="scroll-mt-4 space-y-3 border-y py-4"><h2 className="text-xl font-bold">గంట కొట్టిన వాళ్ళు</h2>{BELL_BOARD_SECTIONS.map(section => <details key={section} open><summary className="cursor-pointer py-3 text-lg font-bold">{BELL_BOARD_LABELS[section]}</summary><IncomingBellList section={section} hideEmpty /></details>)}</section>
-      <section className="space-y-3 border-b pb-4"><h2 className="text-xl font-bold">నిర్వాహకుల వీడియోలు</h2><AboutVideos /></section>
       <InstallButton />
       <AccountProfile />
       <Prime99Payment />
-      <SharingImage />
-      <ReferralVip />
       <NotificationSettings />
       <CommunicationSettings />
-
     </div>
   );
 }
