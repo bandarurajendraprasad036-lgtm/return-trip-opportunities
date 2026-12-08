@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { PhoneCall, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -10,7 +9,6 @@ import { Label } from '@/components/ui/label';
 import { takeAuthReturn } from '@/lib/auth-navigation';
 
 export function PhoneSignIn({ destination = '/dashboard', returnTo }: { destination?: '/dashboard' | '/admin-login'; returnTo?: string }) {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
@@ -63,11 +61,9 @@ export function PhoneSignIn({ destination = '/dashboard', returnTo }: { destinat
       setMessage('మీ మొబైల్ నంబర్ నమోదైంది. అడ్మిన్ మీకు కాల్ చేస్తారు. అడ్మిన్ కాల్ చేసిన తర్వాతనే మీ గంట లేదా పోస్ట్ ఓకే అవుతుంది.');
       await queryClient.invalidateQueries();
 
+      const nextUrl = returnTo || takeAuthReturn(destination === '/admin-login' ? '/admin-login' : '/dashboard');
       window.setTimeout(() => {
-        void navigate({
-          href: returnTo || takeAuthReturn(destination === '/admin-login' ? '/admin-login' : '/dashboard'),
-          replace: true,
-        });
+        window.location.href = nextUrl;
       }, 1500);
     } catch {
       setError('ప్రవేశం విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి.');
@@ -78,7 +74,7 @@ export function PhoneSignIn({ destination = '/dashboard', returnTo }: { destinat
   return (
     <section className="space-y-3 border-y py-4" aria-label="మొబైల్ నంబరుతో ప్రవేశం">
       <h2 className="text-xl font-bold">మొబైల్ నంబరుతో ప్రవేశం (OTP అవసరం లేదు)</h2>
-      <p className="rounded-lg bg-amber-50 p-3 text-sm font-medium text-amber-900 border border-amber-200">
+      <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-900">
         📞 మీ మొబైల్ నంబర్ ఇచ్చిన తర్వాత అడ్మిన్ మీకు కాల్ చేస్తారు. అడ్మిన్ కాల్ చేసి నిర్ధారించిన తర్వాతనే మీ గంట లేదా పోస్ట్ ఓకే అవుతుంది.
       </p>
       <form className="space-y-3" onSubmit={continueWithPhone}>
@@ -111,7 +107,7 @@ export function PhoneSignIn({ destination = '/dashboard', returnTo }: { destinat
           {busy ? 'నా పేజీ తెరుస్తున్నాం…' : 'కొనసాగించండి · నా పేజీలోకి వెళ్ళండి'}
         </Button>
         {message && (
-          <p role="status" className="rounded-lg bg-green-50 p-3 text-sm font-semibold text-green-900 border border-green-200">
+          <p role="status" className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm font-semibold text-green-900">
             {message}
           </p>
         )}
