@@ -1,4 +1,4 @@
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Inbox, Briefcase, Image, PlusCircle, MessageCircle, Bell } from "lucide-react";
 import { BELL_BOARD_LABELS, BELL_BOARD_SECTIONS } from '@/lib/bell-board';
@@ -29,12 +29,6 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
     peer: z.string().uuid().safeParse(s['peer']).success ? String(s['peer']) : undefined,
     post: z.string().uuid().safeParse(s['post']).success ? String(s['post']) : undefined,
   }),
-  beforeLoad: async ({ search }) => {
-    const identity = await supabase.auth.getUser();
-    if (!identity.data.user) return;
-    const role = await supabase.rpc('has_role', { _user_id: identity.data.user.id, _role: 'admin' });
-    if (!role.error && role.data) throw redirect({ to: '/admin', search: {view:search.view==='chat'?'chat':search.view==='notifications'?'notifications':undefined,peer:search.peer} });
-  },
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },
