@@ -11,6 +11,12 @@ import { useHydrated } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { adminDeleteDiscoveryCategory } from '@/lib/admin-discovery-category.functions';
 
+function exactError(error: unknown) {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'object' && error !== null && 'message' in error) return String(error.message);
+  return String(error);
+}
+
 export function AdminBellRowAction({ id, source, section, own = false }: { id: string; source: string; section: string; own?: boolean }) {
   const hydrated = useHydrated();
   const { data: me } = useMe();
@@ -34,13 +40,14 @@ export function AdminBellRowAction({ id, source, section, own = false }: { id: s
         await deleteCategory({ data: { id, section } });
       } else {
         const result = await supabase.rpc('remove_my_addition', { _id: id, _source: source, _section: section });
-        if (result.error || result.data !== true) throw new Error('NOT_REMOVED');
+        if (result.error) throw result.error;
+        if (result.data !== true) throw new Error('NOT_REMOVED');
       }
       setOpen(false);
       await qc.invalidateQueries();
       toast.success(source === 'category' ? 'కేటగిరీ తొలగించారు.' : 'గంట నమోదు తొలగించారు.');
-    } catch {
-      toast.error('నమోదు తొలగించలేదు; మళ్లీ ప్రయత్నించండి.');
+    } catch (error) {
+      toast.error(exactError(error));
     } finally {
       setBusy(false);
     }

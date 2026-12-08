@@ -1,19 +1,21 @@
-// Server-only Supabase client. Never import from browser code.
+// Server-only Supabase admin client. Never import from browser code.
+// This client always uses the service-role secret so trusted server handlers can
+// perform writes that intentionally bypass table RLS after checking the caller.
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 
 const SUPABASE_URL = process.env['VITE_SUPABASE_URL'] || process.env['SUPABASE_URL'];
-const SUPABASE_KEY = process.env['VITE_SUPABASE_PUBLISHABLE_KEY'] || process.env['SUPABASE_SERVICE_ROLE_KEY'];
+const SUPABASE_SERVICE_ROLE_KEY = process.env['SUPABASE_SERVICE_ROLE_KEY'];
 
-if (!SUPABASE_URL || !SUPABASE_KEY) {
+if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   const missing = [
     ...(!SUPABASE_URL ? ['VITE_SUPABASE_URL (or SUPABASE_URL)'] : []),
-    ...(!SUPABASE_KEY ? ['VITE_SUPABASE_PUBLISHABLE_KEY (or SUPABASE_SERVICE_ROLE_KEY)'] : []),
+    ...(!SUPABASE_SERVICE_ROLE_KEY ? ['SUPABASE_SERVICE_ROLE_KEY'] : []),
   ];
   throw new Error(`Missing Supabase environment variable(s): ${missing.join(', ')}`);
 }
 
-export const supabaseAdmin = createClient<Database>(SUPABASE_URL, SUPABASE_KEY, {
+export const supabaseAdmin = createClient<Database>(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: {
     persistSession: false,
     autoRefreshToken: false,

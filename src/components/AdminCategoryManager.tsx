@@ -15,12 +15,10 @@ const SECTION_LABELS: Record<CategorySection, string> = {
   goods: 'లోకల్ సరుకు వాహనాలు', returns: 'రిటర్న్ వాహనాలు', cars: 'కార్లు', ...FREE_WORK_LABELS,
 };
 
-function errorText(error: unknown) {
-  const message = error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String(error.message) : '';
-  if (message.includes('CATEGORY_EXISTS') || message.includes('duplicate')) return 'ఈ పేరుతో కేటగిరీ ఇప్పటికే ఉంది';
-  if (message.includes('BAD_CONTENT')) return 'ఈ పేరు అనుమతి లేదు';
-  if (message.includes('ADMIN_ONLY')) return 'నిర్వాహకులకు మాత్రమే';
-  return 'మార్పు జరగలేదు; మళ్లీ ప్రయత్నించండి';
+function exactError(error: unknown) {
+  if (error instanceof Error) return error.message;
+  if (typeof error === 'object' && error !== null && 'message' in error) return String(error.message);
+  return String(error);
 }
 
 function CategoryRow({ id, name, section }: { id: string; name: string; section: CategorySection }) {
@@ -32,7 +30,7 @@ function CategoryRow({ id, name, section }: { id: string; name: string; section:
 
   const save = async () => {
     const parsed = categoryInput.safeParse({ section, name: value });
-    if (!parsed.success) { toast.error('పేరు 2 నుంచి 40 అక్షరాల్లో రాయండి'); return; }
+    if (!parsed.success) { toast.error(parsed.error.message); return; }
     setBusy(true);
     try {
       await rename({ data: { id, name: parsed.data.name } });
@@ -40,7 +38,7 @@ function CategoryRow({ id, name, section }: { id: string; name: string; section:
       setEditing(false);
       toast.success('కేటగిరీ పేరు మార్చారు');
     } catch (error) {
-      toast.error(errorText(error));
+      toast.error(exactError(error));
     } finally {
       setBusy(false);
     }
@@ -89,7 +87,7 @@ function SectionCategories({ section }: { section: CategorySection }) {
 
   const submit = async () => {
     const parsed = categoryInput.safeParse({ section, name });
-    if (!parsed.success) { toast.error('పేరు 2 నుంచి 40 అక్షరాల్లో రాయండి'); return; }
+    if (!parsed.success) { toast.error(parsed.error.message); return; }
     setBusy(true);
     try {
       await addCategory({ data: parsed.data });
@@ -97,7 +95,7 @@ function SectionCategories({ section }: { section: CategorySection }) {
       setName('');
       toast.success('కేటగిరీ చేరింది');
     } catch (error) {
-      toast.error(errorText(error));
+      toast.error(exactError(error));
     } finally {
       setBusy(false);
     }
