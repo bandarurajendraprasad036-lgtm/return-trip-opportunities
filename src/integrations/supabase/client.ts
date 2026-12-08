@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 
 const SUPABASE_URL = "https://yckydeaztaaflribhbst.supabase.co";
-const SUPABASE_KEY = "sb_publishable_b4n-BcqFx6pUmSzDdx4C2A_5AOw3G5s";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inlja3lkZWF6dGFhZmxyaWJoYnN0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU1MjQyMDEsImV4cCI6MjExMTEwMDIwMX0.chqZFoU0Ufq8vA041jfvcFompzuVmBGQb1pyVzM1AU0";
 
 if (!SUPABASE_URL || !SUPABASE_KEY) {
   throw new Error(
