@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useManageableAdditions } from '@/lib/manage-additions';
 import { useHydrated } from '@tanstack/react-router';
+import { useServerFn } from '@tanstack/react-start';
+import { adminDeleteDiscoveryCategory } from '@/lib/admin-discovery-category.functions';
 
 export function AdminBellRowAction({ id, source, section, own = false }: { id: string; source: string; section: string; own?: boolean }) {
   const hydrated = useHydrated();
@@ -16,6 +18,7 @@ export function AdminBellRowAction({ id, source, section, own = false }: { id: s
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const { data: manageable = [] } = useManageableAdditions();
+  const deleteCategory = useServerFn(adminDeleteDiscoveryCategory);
 
   const canRemove = source === 'category'
     ? true
@@ -28,11 +31,7 @@ export function AdminBellRowAction({ id, source, section, own = false }: { id: s
     setBusy(true);
     try {
       if (source === 'category') {
-        const { error } = await supabase
-          .from('discovery_categories')
-          .delete()
-          .eq('id', id);
-        if (error) throw error;
+        await deleteCategory({ data: { id, section } });
       } else {
         const result = await supabase.rpc('remove_my_addition', { _id: id, _source: source, _section: section });
         if (result.error || result.data !== true) throw new Error('NOT_REMOVED');
