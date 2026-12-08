@@ -6,6 +6,8 @@ import { rememberAuthReturn } from '@/lib/auth-navigation';
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   beforeLoad: async ({ location }) => {
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (sessionData.session?.user) return;
     const { data } = await supabase.auth.getUser();
     if (!data.user) {
       rememberAuthReturn(location.href);
