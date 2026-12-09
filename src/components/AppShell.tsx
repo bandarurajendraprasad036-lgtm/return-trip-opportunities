@@ -73,7 +73,7 @@ export function AppShell({ children, hideTopActions = false }: { children: React
           </span>
           పోస్ట్ Post
         </Link>
-        <Link to={me?.isAdmin ? "/admin-panel" : "/dashboard"} className={tab} activeProps={active}>
+        <Link to={me?.isAdmin ? "/admin" : "/dashboard"} className={tab} activeProps={active}>
           <User className="size-6" />
           {me?.isAdmin ? "నిర్వాహక పేజీ" : "నా పేజీ"}
         </Link>
