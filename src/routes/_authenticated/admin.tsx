@@ -49,8 +49,8 @@ export const Route = createFileRoute("/_authenticated/admin")({
     const { data: admin } = await supabase.rpc('has_role', { _user_id: user.id, _role: 'admin' });
     if (!admin) throw redirect({ to: '/dashboard', replace: true });
   },
-  loader: ({ context }) => context.queryClient.ensureQueryData(adminOverviewQuery),
-  errorComponent: () => (
+  
+ errorComponent: () => (
     <div role="alert" className="space-y-2 p-3 text-xs">
       <p>నిర్వాహకుల వివరాలు రాలేదు. అనుమతి ఉన్న ఖాతాతో మళ్లీ తెరవండి.</p>
       <Button asChild variant="outline" size="sm"><Link to="/auth">తిరిగి వెళ్ళండి</Link></Button>
