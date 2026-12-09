@@ -19,7 +19,7 @@ import {
   TECHNICIAN_WORKS,
   VEHICLE_TYPES,
   isCar,
-} from "@/lib/profile-options";
+@/lib/profile-vehicle
 
 interface AccountProfileProps {
   completionOnly?: boolean;
