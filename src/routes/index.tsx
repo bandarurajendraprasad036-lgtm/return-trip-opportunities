@@ -71,7 +71,7 @@ function Index() {
           <div className="absolute left-0 top-2 z-10 flex max-w-[52%] flex-col items-start gap-2">
             {me?.isAdmin === true && (
               <Button asChild variant="outline" className="h-auto min-h-11 bg-royal/90 px-3">
-                <Link to="/admin-panel">నిర్వాహకులు</Link>
+                <Link to="/admin">నిర్వాహకులు</Link>
               </Button>
             )}
             <AdminChatButton homeEntry />
