@@ -3,7 +3,7 @@ import { AdminAadhaarList } from '@/components/AdminAadhaarList';
 import { jobIsVisible } from '@/lib/post-publication';
 import { createFileRoute, Link, Navigate, redirect } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2, Check, X } from "lucide-react";
+import { Pencil, Plus, Trash2, Check, X, PhoneCall, Video, FileEdit } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,15 +42,17 @@ export const Route = createFileRoute("/_authenticated/admin")({
     list: parseDashboardList(s['list']),
   }),
   beforeLoad: async () => {
-    const { data: { user } } = await supabase.auth.getUser();
-    const { data: admin } = user ? await supabase.rpc('has_role', { _user_id: user.id, _role: 'admin' }) : { data: false };
-    if (!user || !admin) throw redirect({ to: '/admin-login', replace: true });
+    const { data: sessionData } = await supabase.auth.getSession();
+    const user = sessionData.session?.user;
+    if (!user) throw redirect({ to: '/auth', replace: true });
+    const { data: admin } = await supabase.rpc('has_role', { _user_id: user.id, _role: 'admin' });
+    if (!admin) throw redirect({ to: '/dashboard', replace: true });
   },
   loader: ({ context }) => context.queryClient.ensureQueryData(adminOverviewQuery),
   errorComponent: () => (
     <div role="alert" className="space-y-2 p-3 text-xs">
       <p>నిర్వాహకుల వివరాలు రాలేదు. అనుమతి ఉన్న ఖాతాతో మళ్లీ తెరవండి.</p>
-      <Button asChild variant="outline" size="sm"><Link to="/admin-login">నిర్వాహక ప్రవేశం</Link></Button>
+      <Button asChild variant="outline" size="sm"><Link to="/auth">తిరిగి వెళ్ళండి</Link></Button>
     </div>
   ),
   notFoundComponent: () => <p className="p-3 text-xs">నిర్వాహకుల పేజీ కనిపించలేదు.</p>,
@@ -60,8 +62,6 @@ export const Route = createFileRoute("/_authenticated/admin")({
       { name: "twitter:card", content: "summary_large_image" },
       { title: "అడ్మిన్ · Admin — గాయత్రి వన్ · Gayatri One" },
       { name: "description", content: "Admin dashboard for గాయత్రి వన్ · Gayatri One." },
-      { property: "og:title", content: "Admin — గాయత్రి వన్ · Gayatri One" },
-      { property: "og:description", content: "Admin dashboard for గాయత్రి వన్ · Gayatri One." },
     ],
   }),
   component: Admin,
@@ -85,9 +85,19 @@ function Admin() {
   const [newPostTitle, setNewPostTitle] = useState('');
   const [newPostPhone, setNewPostPhone] = useState('');
 
+  const [newCatName, setNewCatName] = useState('');
+  const [newCatRare, setNewCatRare] = useState(false);
+
+  const [directName, setDirectName] = useState('');
+  const [directService, setDirectService] = useState('');
+  const [directTown, setDirectTown] = useState('');
+  const [directPhone, setDirectPhone] = useState('');
+
+  const [dashboardScript, setDashboardScript] = useState('');
+
   const { data, isError: postsError, refetch } = useQuery({
     queryKey: ["admin"],
-    refetchInterval: 5000,
+    refetchInterval: 8000,
     enabled: !!me?.isAdmin,
     queryFn: async () => {
       const posts: Post[] = [];
@@ -97,17 +107,29 @@ function Admin() {
         posts.push(...((page ?? []) as Post[]));
         if (!page || page.length < 500) break;
       }
-      const [{ count: users, error: usersError }, { data: people, error: peopleError }, { data: yt, error: settingsError }] = await Promise.all([
+      const [{ count: users }, { data: people }, { data: rotCats }, { data: directList }, { data: scriptSetting }] = await Promise.all([
         supabase.from("profiles").select("id", { count: "exact", head: true }),
         supabase.from("profiles").select("id, full_name, phone, is_prime").order("created_at", { ascending: false }).limit(200),
-        supabase.from("app_settings").select("value").eq("key", "youtube_url").maybeSingle(),
+        supabase.from("rotating_service_categories").select("*").order("created_at", { ascending: false }),
+        supabase.from("admin_direct_contacts").select("*").order("created_at", { ascending: false }),
+        supabase.from("app_settings").select("value").eq("key", "user_dashboard_script").maybeSingle(),
       ]);
-      if (usersError) throw usersError;
-      if (peopleError) throw peopleError;
-      if (settingsError) throw settingsError;
-      return { posts, users: users ?? 0, people: people ?? [], yt: yt?.value ?? "" };
+      return {
+        posts,
+        users: users ?? 0,
+        people: people ?? [],
+        rotCats: rotCats ?? [],
+        directList: directList ?? [],
+        script: scriptSetting?.value ?? '',
+      };
     },
   });
+
+  useEffect(() => {
+    if (data?.script !== undefined && !dashboardScript) {
+      setDashboardScript(data.script);
+    }
+  }, [data?.script]);
 
   const loaded = !!data;
   useEffect(() => {
@@ -143,94 +165,120 @@ function Admin() {
     ["వాహన యజమానులు", "Vehicle owners", data ? posts.filter(p => p.kind === 'owner').length : '—'],
   ] as const;
 
+  const addRotatingCategory = async () => {
+    if (!newCatName.trim()) return;
+    const { error } = await supabase.from('rotating_service_categories').insert({ name: newCatName.trim(), is_rare: newCatRare });
+    if (error) { toast.error('కేటగిరీ యాడ్ కాలేదు'); return; }
+    setNewCatName(''); setNewCatRare(false);
+    toast.success('కొత్త సర్వీస్ కేటగిరీ యాడ్ అయింది');
+    await refetch();
+  };
+
+  const addDirectContact = async () => {
+    if (!directName.trim() || !directService.trim() || !/^[6-9]\d{9}$/.test(directPhone)) {
+      toast.error('పేరు, పని, మరియు 10 అంకెల ఫోన్ నంబర్ ఇవ్వండి');
+      return;
+    }
+    const { error } = await supabase.from('admin_direct_contacts').insert({
+      name: directName.trim(), service: directService.trim(), town: directTown.trim(), phone: directPhone.trim(),
+    });
+    if (error) { toast.error('నంబర్ సేవ్ కాలేదు'); return; }
+    setDirectName(''); setDirectService(''); setDirectTown(''); setDirectPhone('');
+    toast.success('డైరెక్ట్ ఫోన్/వీడియో కాల్ నంబర్ యాడ్ అయింది');
+    await refetch();
+  };
+
+  const saveDashboardScript = async () => {
+    const { error } = await supabase.from('app_settings').upsert({ key: 'user_dashboard_script', value: dashboardScript }, { onConflict: 'key' });
+    if (error) { toast.error('స్క్రిప్ట్ సేవ్ కాలేదు'); return; }
+    toast.success('యూజర్ డాష్‌బోర్డ్ స్క్రిప్ట్ అప్‌డేట్ అయింది');
+    await qc.invalidateQueries();
+  };
+
   const del = async (id: string) => {
     if (!confirm("ఈ ప్రకటన తొలగించాలా?")) return;
     const result = await supabase.from("posts").delete().eq("id", id).select('id');
-    if (result.error || !result.data?.some(row => row.id === id)) {
-      toast.error('ప్రకటన తొలగించలేదు; మళ్లీ ప్రయత్నించండి.');
-      return;
-    }
+    if (result.error || !result.data?.some(row => row.id === id)) { toast.error('ప్రకటన తొలగించలేదు.'); return; }
     toast.success('ప్రకటన తొలగించారు.');
     await qc.invalidateQueries();
   };
 
   const savePostEdit = async (id: string) => {
-    const { error } = await supabase
-      .from("posts")
-      .update({ title: editPostTitle.trim(), status: editPostStatus })
-      .eq("id", id);
-    if (error) {
-      toast.error('ప్రకటన మార్చలేదు; మళ్లీ ప్రయత్నించండి.');
-      return;
-    }
-    toast.success('ప్రకటన వివరాలు మార్చారు.');
-    setEditingPostId(null);
-    await qc.invalidateQueries();
-  };
-
-  const createQuickPost = async () => {
-    if (newPostTitle.trim().length < 2) {
-      toast.error('వివరాలు నమోదు చేయండి');
-      return;
-    }
-    const { data: { user } } = await supabase.auth.getUser();
-    const { error } = await supabase.from("posts").insert({
-      title: newPostTitle.trim(),
-      contact_phone: newPostPhone.trim() || null,
-      status: 'active',
-      kind: 'service',
-      user_id: user?.id,
-    } as never);
-    if (error) {
-      toast.error('కొత్త ప్రకటన చేరలేదు; మళ్లీ ప్రయత్నించండి.');
-      return;
-    }
-    toast.success('కొత్త ప్రకటన చేరింది.');
-    setNewPostTitle('');
-    setNewPostPhone('');
-    setAddingPost(false);
-    await qc.invalidateQueries();
-  };
-
-  const togglePrime = async (id: string, v: boolean) => {
-    const { error } = await supabase.from("profiles").update({ is_prime: v }).eq("id", id);
-    if (error) toast.error(error.message);
-    else await qc.invalidateQueries();
-  };
-
-  const saveUserEdit = async (id: string) => {
-    const { error } = await supabase
-      .from("profiles")
-      .update({ full_name: editUserName.trim(), phone: editUserPhone.trim() })
-      .eq("id", id);
-    if (error) {
-      toast.error('వినియోగదారు వివరాలు మారలేదు.');
-      return;
-    }
-    toast.success('వినియోగదారు వివరాలు అప్‌డేట్ అయ్యాయి.');
-    setEditingUserId(null);
-    await qc.invalidateQueries();
-  };
-
-  const deleteUser = async (id: string) => {
-    if (!confirm("ఈ వినియోగదారు ఖాతా వివరాలు తొలగించాలా?")) return;
-    const { error } = await supabase.from("profiles").delete().eq("id", id);
-    if (error) {
-      toast.error('తొలగించలేదు; మళ్లీ ప్రయత్నించండి.');
-      return;
-    }
-    toast.success('వినియోగదారు వివరాలు తొలగించారు.');
-    await qc.invalidateQueries();
-  };
-
   return (
-    <div className="space-y-2.5 p-2.5 text-xs">
+    <div className="space-y-3 p-2.5 text-xs">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-bold">అడ్మిన్ డాష్‌బోర్డ్ <span className="text-xs font-normal text-muted-foreground">Admin</span></h2>
-        <Button asChild variant="outline" size="sm" className="h-7 px-2 text-xs">
-          <Link to="/admin-settings">సెట్టింగులు</Link>
-        </Button>
+        <div className="flex gap-1.5">
+          <Button asChild variant="outline" size="sm" className="h-7 px-2 text-xs">
+            <Link to="/dashboard">యూజర్ డాష్‌బోర్డ్</Link>
+          </Button>
+          <Button asChild variant="outline" size="sm" className="h-7 px-2 text-xs">
+            <Link to="/admin-settings">సెట్టింగులు</Link>
+          </Button>
+        </div>
       </div>
+
+      {/* 1. అన్‌లిమిటెడ్ రొటేటింగ్ సర్వీస్ కేటగిరీలు */}
+      <section className="space-y-2 rounded-lg border bg-card p-2.5">
+        <p className="font-bold">📋 రొటేటింగ్ సర్వీస్ కేటగిరీలు (ఎన్నైనా యాడ్ చేయండి)</p>
+        <p className="text-[11px] text-muted-foreground">
+          యూజర్ గంట కొట్టినప్పుడు వీటి నుండి 10 కేటగిరీలు రొటేట్ అవుతూ కనిపిస్తాయి (8 సాధారణ + 2 అరుదైనవి).
+        </p>
+        <div className="flex gap-1.5">
+          <Input placeholder="కేటగిరీ పేరు (ఉదా: వెల్డర్, AC టెక్నీషియన్)" value={newCatName} onChange={(e) => setNewCatName(e.target.value)} className="h-8 flex-1 text-xs" />
+          <label className="flex items-center gap-1 text-[11px]">
+            <input type="checkbox" checked={newCatRare} onChange={(e) => setNewCatRare(e.target.checked)} />
+            Rare
+          </label>
+          <Button size="sm" className="h-8" onClick={() => void addRotatingCategory()}>
+            <Plus className="mr-1 size-3.5" /> యాడ్
+          </Button>
+        </div>
+        <div className="flex max-h-32 flex-wrap gap-1 overflow-y-auto pt-1">
+          {(data?.rotCats ?? []).map((c: any) => (
+            <span key={c.id} className="inline-flex items-center gap-1 rounded-full border bg-muted/40 px-2 py-0.5 text-[11px]">
+              {c.name} {c.is_rare && <b>(Rare)</b>}
+              <button type="button" className="text-destructive" onClick={async () => { await supabase.from('rotating_service_categories').delete().eq('id', c.id); await refetch(); }}>×</button>
+            </span>
+          ))}
+        </div>
+      </section>
+
+      {/* 2. అడ్మిన్ డైరెక్ట్ ఫోన్ / వీడియో కాల్ నంబర్లు */}
+      <section className="space-y-2 rounded-lg border bg-card p-2.5">
+        <p className="font-bold">📞 డైరెక్ట్ ఫోన్ & వీడియో కాల్ నంబర్లు యాడ్ చేయండి</p>
+        <p className="text-[11px] text-muted-foreground">
+          మన మెంబర్ కాకపోయినా వీరి నంబర్ యాడ్ చేస్తే యూజర్లకు నేరుగా ఫోన్ కాల్ / వీడియో కాల్ కనిపిస్తుంది (చాట్ కాకుండా).
+        </p>
+        <div className="grid grid-cols-2 gap-1.5">
+          <Input placeholder="పేరు" value={directName} onChange={(e) => setDirectName(e.target.value)} className="h-8 text-xs" />
+          <Input placeholder="పని / కేటగిరీ" value={directService} onChange={(e) => setDirectService(e.target.value)} className="h-8 text-xs" />
+          <Input placeholder="ఊరు" value={directTown} onChange={(e) => setDirectTown(e.target.value)} className="h-8 text-xs" />
+          <Input inputMode="numeric" maxLength={10} placeholder="10 అంకెల మొబైల్ నంబర్" value={directPhone} onChange={(e) => setDirectPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} className="h-8 text-xs" />
+        </div>
+        <Button size="sm" className="h-8 w-full" onClick={() => void addDirectContact()}>
+          <Plus className="mr-1 size-3.5" /> డైరెక్ట్ నంబర్ సేవ్ చేయండి
+        </Button>
+        <div className="max-h-40 space-y-1 overflow-y-auto pt-1">
+          {(data?.directList ?? []).map((d: any) => (
+            <div key={d.id} className="flex items-center justify-between gap-1 border-b py-1 text-[11px]">
+              <span className="truncate"><b>{d.name}</b> · {d.service} ({d.town}) — {d.phone}</span>
+              <div className="flex shrink-0 items-center gap-1">
+                <a href={`tel:+91${d.phone}`} className="rounded bg-primary px-1.5 py-0.5 text-[10px] text-primary-foreground"><PhoneCall className="inline size-3" /> Call</a>
+                <a href={`https://wa.me{d.phone}`} target="_blank" rel="noreferrer" className="rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] text-white"><Video className="inline size-3" /> Video</a>
+                <button type="button" className="ml-1 text-destructive" onClick={async () => { await supabase.from('admin_direct_contacts').delete().eq('id', d.id); await refetch(); }}><Trash2 className="size-3.5" /></button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 3. యూజర్ డాష్‌బోర్డ్ స్క్రిప్ట్ ఎడిటర్ */}
+      <section className="space-y-2 rounded-lg border bg-card p-2.5">
+        <p className="flex items-center gap-1 font-bold"><FileEdit className="size-3.5" /> యూజర్ డాష్‌బోర్డ్ స్క్రిప్ట్ ఎడిటర్</p>
+        <textarea rows={3} value={dashboardScript} onChange={(e) => setDashboardScript(e.target.value)} placeholder="యూజర్ డాష్‌బోర్డ్ (నా పేజీ) లో కనిపించాల్సిన నోటీసు / స్క్రిప్ట్ ఇక్కడ రాయండి..." className="w-full rounded-md border bg-background p-2 text-xs" />
+        <Button size="sm" className="h-8" onClick={() => void saveDashboardScript()}>స్క్రిప్ట్ సేవ్ చేయండి</Button>
+      </section>
 
       <AdminNewPaymentAlert />
       <AdminCategoryManager />
@@ -281,7 +329,7 @@ function Admin() {
 
       <div className="space-y-1.5 rounded border bg-card p-2">
         <p className="text-xs font-bold">⭐ వినియోగదారులు & Prime సభ్యులు (Edit / Update / Delete)</p>
-        {(data?.people ?? []).map((u) => (
+        {(data?.people ?? []).map((u: any) => (
           <div key={u.id} className="border-b py-1 text-xs last:border-0">
             {editingUserId === u.id ? (
               <div className="flex items-center gap-1">
@@ -295,30 +343,10 @@ function Admin() {
                 <span className="min-w-0 flex-1 truncate">{u.full_name || "—"} · {u.phone || "—"}</span>
                 <label className="flex items-center gap-1 text-[11px] text-muted-foreground">
                   Prime
-                  <input type="checkbox" className="size-4" checked={u.is_prime} onChange={(e) => void togglePrime(u.id, e.target.checked)} />
+                  <input type="checkbox" className="size-4" checked={Boolean(u.is_prime)} onChange={(e) => void togglePrime(u.id, e.target.checked)} />
                 </label>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="size-6 shrink-0"
-                  aria-label="సభ్యుడి పేరు మార్చండి"
-                  onClick={() => {
-                    setEditingUserId(u.id);
-                    setEditUserName(u.full_name || '');
-                    setEditUserPhone(u.phone || '');
-                  }}
-                >
-                  <Pencil className="size-3" />
-                </Button>
-                <Button
-                  variant="destructive"
-                  size="icon"
-                  className="size-6 shrink-0"
-                  aria-label="సభ్యుడిని తొలగించండి"
-                  onClick={() => void deleteUser(u.id)}
-                >
-                  <Trash2 className="size-3" />
-                </Button>
+                <Button variant="outline" size="icon" className="size-6 shrink-0" aria-label="సభ్యుడి పేరు మార్చండి" onClick={() => { setEditingUserId(u.id); setEditUserName(u.full_name || ''); setEditUserPhone(u.phone || ''); }}><Pencil className="size-3" /></Button>
+                <Button variant="destructive" size="icon" className="size-6 shrink-0" aria-label="సభ్యుడిని తొలగించండి" onClick={() => void deleteUser(u.id)}><Trash2 className="size-3" /></Button>
               </div>
             )}
           </div>
@@ -375,11 +403,7 @@ function Admin() {
               <Input value={editPostTitle} onChange={e => setEditPostTitle(e.target.value)} placeholder="పోస్ట్ పేరు" className="h-7 text-xs" />
               <div className="flex items-center gap-2 text-xs">
                 <span>స్థితి:</span>
-                <select
-                  value={editPostStatus}
-                  onChange={e => setEditPostStatus(e.target.value as 'active' | 'closed')}
-                  className="h-7 rounded border bg-background px-2 text-xs"
-                >
+                <select value={editPostStatus} onChange={e => setEditPostStatus(e.target.value as 'active' | 'closed')} className="h-7 rounded border bg-background px-2 text-xs">
                   <option value="active">Active (కనిపించేలా)</option>
                   <option value="closed">Closed (మూసివేయి)</option>
                 </select>
@@ -398,16 +422,7 @@ function Admin() {
                   <span className="flex-1 self-center text-[11px] text-muted-foreground">
                     {jobIsVisible(p) ? 'కనిపిస్తోంది' : p.status === 'active' ? 'వేచి ఉంది' : 'మూసివేశారు'} · {new Date(p.created_at).toLocaleDateString("en-IN")}
                   </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-7 gap-1 px-2 text-xs"
-                    onClick={() => {
-                      setEditingPostId(p.id);
-                      setEditPostTitle((p as { title?: string }).title || '');
-                      setEditPostStatus(p.status === 'closed' ? 'closed' : 'active');
-                    }}
-                  >
+                  <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => { setEditingPostId(p.id); setEditPostTitle((p as { title?: string }).title || ''); setEditPostStatus(p.status === 'closed' ? 'closed' : 'active'); }}>
                     <Pencil className="size-3" /> Edit
                   </Button>
                   <Button variant="destructive" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => void del(p.id)}>
