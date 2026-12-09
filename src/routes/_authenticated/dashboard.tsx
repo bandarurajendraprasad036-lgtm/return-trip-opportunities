@@ -245,12 +245,10 @@ function Dashboard() {
       </>
     );
   }
-
   return (
     <div className="space-y-4 p-4 pb-24">
       <CallManager />
 
-      {/* అడ్మిన్ కంట్రోల్ బార్ & అడ్మిన్ ప్యానెల్ లింక్ */}
       {me?.isAdmin && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary/10 p-3">
           <div className="flex items-center gap-2">
@@ -276,15 +274,229 @@ function Dashboard() {
               className="h-7 gap-1 px-2.5 text-xs"
             >
               <Link to="/admin" search={{}}>
-                <ShieldCheck className="size-3.5" /> Admin Panel →
+                <ShieldCheck className="size-3.5" /> Admin Panel
               </Link>
             </Button>
           </div>
         </div>
       )}
 
-      {/* కొత్త స్క్రిప్ట్ యాడ్ బాక్స్ (అడ్మిన్ కోసం) */}
       {me?.isAdmin && addingNewScript && (
         <div className="space-y-2 rounded-xl border bg-card p-3">
           <p className="text-xs font-bold">కొత్త నోటీసు / స్క్రిప్ట్ జోడించండి</p>
           <textarea
+            className="min-h-[80px] w-full rounded-lg border bg-background p-2 text-xs"
+            value={newScriptText}
+            onChange={(e) => setNewScriptText(e.target.value)}
+            placeholder="ఇక్కడ సమాచారం రాయండి..."
+          />
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              size="sm"
+              className="h-7 gap-1 text-xs"
+              onClick={handleAddNewBlock}
+            >
+              <Save className="size-3" /> సేవ్ చేయండి
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => {
+                setAddingNewScript(false);
+                setNewScriptText("");
+              }}
+            >
+              రద్దు
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-2">
+        {(data?.scriptBlocks ?? [DEFAULT_MULTI_LANG_SCRIPT]).map((block, idx) => (
+          <div
+            key={idx}
+            className="rounded-xl border border-primary/25 bg-primary/5 p-3 text-xs leading-relaxed"
+          >
+            {editingIndex === idx ? (
+              <div className="space-y-2">
+                <textarea
+                  className="min-h-[80px] w-full rounded-lg border bg-background p-2 text-xs"
+                  value={scriptDraft}
+                  onChange={(e) => setScriptDraft(e.target.value)}
+                />
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-7 gap-1 text-xs"
+                    onClick={() => handleSaveEditedBlock(idx)}
+                  >
+                    <Save className="size-3" /> సేవ్
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-xs"
+                    onClick={() => setEditingIndex(null)}
+                  >
+                    రద్దు
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start gap-2">
+                  <Megaphone className="mt-0.5 size-4 shrink-0 text-primary" />
+                  <p className="whitespace-pre-wrap">{block}</p>
+                </div>
+                {me?.isAdmin && (
+                  <div className="flex shrink-0 gap-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 px-1.5"
+                      onClick={() => {
+                        setEditingIndex(idx);
+                        setScriptDraft(block);
+                      }}
+                    >
+                      <Pencil className="size-3" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 px-1.5 text-destructive"
+                      onClick={() => handleDeleteBlock(idx)}
+                    >
+                      <Trash2 className="size-3" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {data?.counts && (
+        <DashboardCountCards
+          counts={data.counts}
+          isError={countsError}
+          onRetry={() => void refetchCounts()}
+        />
+      )}
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <Link to="/post" className={tile}>
+          <PlusCircle className="size-6 text-primary" />
+          <span className="text-xs">కొత్త పోస్ట్</span>
+        </Link>
+
+        <Link to="/dashboard" search={{ view: "chats" }} className={tile}>
+          <MessageCircle className="size-6 text-blue-600" />
+          <span className="text-xs">
+            చాట్స్ {data?.unread ? `(${data.unread})` : ""}
+          </span>
+        </Link>
+
+        <Link to="/dashboard" search={{ view: "notifications" }} className={tile}>
+          <Bell className="size-6 text-amber-600" />
+          <span className="text-xs">
+            నోటిఫికేషన్లు {data?.notices ? `(${data.notices})` : ""}
+          </span>
+        </Link>
+
+        <Link to="/feed" search={{}} className={tile}>
+          <Briefcase className="size-6 text-emerald-600" />
+          <span className="text-xs">నా పోస్టులు ({data?.posts ?? 0})</span>
+        </Link>
+
+        <Link to="/feed" search={{ module: "vehicle" }} className={tile}>
+          <Inbox className="size-6 text-purple-600" />
+          <span className="text-xs">బెల్స్ ({data?.bells ?? 0})</span>
+        </Link>
+
+        {me?.isAdmin ? (
+          <Link
+            to="/admin"
+            search={{}}
+            className={`${tile} border-primary/40 bg-primary/5 text-primary`}
+          >
+            <ShieldCheck className="size-6 text-primary" />
+            <span className="text-xs">అడ్మిన్ ప్యానెల్</span>
+          </Link>
+        ) : (
+          <Link to="/feed" search={{}} className={tile}>
+            <Image className="size-6 text-rose-600" />
+            <span className="text-xs">ఫీడ్ చూడండి</span>
+          </Link>
+        )}
+      </div>
+
+      <section className="space-y-2 rounded-xl border bg-card p-3 text-xs">
+        <div className="flex items-center justify-between">
+          <p className="font-bold">నా వ్యక్తిగత నోట్స్ · My Notes</p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1 px-2 text-xs"
+            onClick={() => setEditingMyNote((v) => !v)}
+          >
+            <Pencil className="size-3" /> {editingMyNote ? "మూసివేయి" : "ఎడిట్"}
+          </Button>
+        </div>
+        {editingMyNote ? (
+          <div className="space-y-2">
+            <textarea
+              className="min-h-[70px] w-full rounded-lg border bg-background p-2 text-xs"
+              value={myNote}
+              onChange={(e) => setMyNote(e.target.value)}
+              placeholder="మీ వ్యక్తిగత నోట్స్ ఇక్కడ సేవ్ చేసుకోండి..."
+            />
+            <Button
+              type="button"
+              size="sm"
+              className="h-7 text-xs"
+              onClick={saveMyPersonalNote}
+            >
+              సేవ్ చేయండి
+            </Button>
+          </div>
+        ) : (
+          <p className="whitespace-pre-wrap text-muted-foreground">
+            {myNote || "ఇంకా ఎలాంటి నోట్స్ సేవ్ చేయలేదు."}
+          </p>
+        )}
+      </section>
+
+      <div className="space-y-3">
+        {BELL_BOARD_SECTIONS.map((section) => (
+          <div key={section} className="space-y-1">
+            <p className="px-1 text-xs font-bold text-muted-foreground">
+              {BELL_BOARD_LABELS[section]}
+            </p>
+            <IncomingBellList section={section} />
+          </div>
+        ))}
+      </div>
+
+      <DashboardGroups />
+      <Prime99Payment />
+      <AccountProfile />
+      <CommunicationSettings />
+      <NotificationSettings />
+
+      <div className="pt-2">
+        <InstallButton />
+      </div>
+    </div>
+  );
+}
