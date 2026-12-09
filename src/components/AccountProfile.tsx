@@ -17,9 +17,8 @@ import { ProviderContacts } from "@/components/ProviderContacts";
 import {
   PROFILE_OCCUPATIONS,
   TECHNICIAN_WORKS,
-  VEHICLE_TYPES,
-  isCar,
-@/lib/profile-vehicle
+} from "@/lib/november-profile";
+import { VEHICLE_TYPES, isCar } from "@/lib/vehicle-types";
 
 interface AccountProfileProps {
   completionOnly?: boolean;

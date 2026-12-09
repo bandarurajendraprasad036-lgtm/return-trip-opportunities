@@ -84,14 +84,14 @@ export function BellPaymentNotice({
     const text = encodeURIComponent(
       'గాయత్రి వన్ (Gayatri One) — మన ఊరు, మన బండి, మన పని! ఉద్యోగాలు, సర్వీసులు & రిటర్న్ వాహనాల కోసం ఇప్పుడే చూడండి: https://gayatrione.com'
     );
-    window.open(`https://wa.me{text}`, '_blank', 'noopener,noreferrer');
+    window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
   };
 
   const shareWithAdmin = () => {
     const text = encodeURIComponent(
       `నమస్కారం అడ్మిన్! నేను గాయత్రి వన్ పోస్ట్‌ను నా WhatsApp స్టేటస్‌లో పెట్టుకుని 4 గ్రూపులకు షేర్ చేశాను. నా మొబైల్ నంబర్: ${profileData.phone || ''}`
     );
-    window.open(`https://wa.me{text}`, '_blank', 'noopener,noreferrer');
+    window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
   };
 
   const submitNumbers = async () => {
@@ -216,3 +216,64 @@ export function BellPaymentNotice({
 
               <div className="space-y-2">
                 {rows.map((r, i) => (
+                  <div key={i} className="grid grid-cols-1 gap-2 rounded border p-2 sm:grid-cols-[1fr_1fr_1.2fr]">
+                    <Input
+                      aria-label={`ఓరి పేరు ${i + 1}`}
+                      placeholder="ఊరి పేరు / Town"
+                      value={r.town}
+                      maxLength={80}
+                      onChange={(event) => {
+                        setRows((old) => old.map((row, index) =>
+                          index === i ? { ...row, town: event.target.value } : row
+                        ));
+                      }}
+                    />
+                    <Input
+                      aria-label={`సేవ ${i + 1}`}
+                      placeholder="పని / Service"
+                      value={r.service}
+                      maxLength={100}
+                      onChange={(event) => {
+                        setRows((old) => old.map((row, index) =>
+                          index === i ? { ...row, service: event.target.value } : row
+                        ));
+                      }}
+                    />
+                    <Input
+                      aria-label={`మొబైల్ ${i + 1}`}
+                      inputMode="numeric"
+                      placeholder="10 అంకెల మొబైల్"
+                      value={r.mobile}
+                      maxLength={10}
+                      onChange={(event) => {
+                        setRows((old) => old.map((row, index) =>
+                          index === i
+                            ? { ...row, mobile: event.target.value.replace(/\D/g, '').slice(0, 10) }
+                            : row
+                        ));
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <Button
+                type="button"
+                className="w-full"
+                disabled={busy || validCount < 5}
+                onClick={() => void submitNumbers()}
+              >
+                <Plus className="mr-1 size-4" />
+                నంబర్లు జమ చేయండి · Submit
+              </Button>
+            </div>
+          )}
+
+          {selectedPlan !== 'FREE' && (
+            <Prime99Payment bellPayment userCategory={profileData.category} />
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
