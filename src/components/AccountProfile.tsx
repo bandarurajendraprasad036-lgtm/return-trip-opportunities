@@ -85,7 +85,7 @@
                 )}
               </div>
             )}
-          </div>
+          
 
           {vehicleProfile && (
             <div className="profile-vehicle-panel space-y-3 rounded-xl p-3">
