@@ -1,0 +1,206 @@
+import { useState, useEffect } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Pencil, Plus, Trash2, PhoneCall, Video, FileEdit, ShieldCheck } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useMe } from "@/lib/session";
+import { toast } from "sonner";
+import { AdminRegionalBroadcast } from "@/components/AdminRegionalBroadcast";
+import { ProviderContacts } from "@/components/ProviderContacts";
+
+export const Route = createFileRoute("/_authenticated/admin-panel")({
+  component: AdminPanel,
+});
+
+function AdminPanel() {
+  const { data: me, isLoading } = useMe();
+  const qc = useQueryClient();
+
+  const [newCatName, setNewCatName] = useState("");
+  const [newCatRare, setNewCatRare] = useState(false);
+
+  const [directName, setDirectName] = useState("");
+  const [directService, setDirectService] = useState("");
+  const [directTown, setDirectTown] = useState("");
+  const [directPhone, setDirectPhone] = useState("");
+
+  const [userScript, setUserScript] = useState("");
+  const [adminScript, setAdminScript] = useState("");
+  const [editingAdminScript, setEditingAdminScript] = useState(false);
+
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
+  const [editPostTitle, setEditPostTitle] = useState("");
+  const [editPostStatus, setEditPostStatus] = useState<"active" | "closed">("active");
+
+  const { data, refetch } = useQuery({
+    queryKey: ["admin-panel-data"],
+    enabled: !!me?.isAdmin,
+    refetchInterval: 10000,
+    queryFn: async () => {
+      const [{ data: posts }, { count: usersCount }, { data: rotCats }, { data: directList }, { data: settingsRows }] =
+        await Promise.all([
+          supabase.from("posts").select("id, title, kind, module, location, status, created_at").order("created_at", { ascending: false }).limit(100),
+          supabase.from("profiles").select("id", { count: "exact", head: true }),
+          supabase.from("rotating_service_categories").select("*").order("created_at", { ascending: false }),
+          supabase.from("admin_direct_contacts").select("*").order("created_at", { ascending: false }),
+          supabase.from("app_settings").select("key, value").in("key", ["user_dashboard_script", "admin_dashboard_script"]),
+        ]);
+
+      return {
+        posts: posts ?? [],
+        usersCount: usersCount ?? 0,
+        rotCats: rotCats ?? [],
+        directList: directList ?? [],
+        userScript: settingsRows?.find((r) => r.key === "user_dashboard_script")?.value ?? "",
+        adminScript: settingsRows?.find((r) => r.key === "admin_dashboard_script")?.value ?? "",
+      };
+    },
+  });
+
+  useEffect(() => {
+    if (data?.userScript !== undefined && !userScript) setUserScript(data.userScript);
+    if (data?.adminScript !== undefined && !adminScript) setAdminScript(data.adminScript);
+  }, [data?.userScript, data?.adminScript]);
+
+  if (isLoading) {
+    return <p className="p-6 text-center text-sm">అడ్మిన్ డ్యాష్‌బోర్డ్ లోడ్ అవుతోంది...</p>;
+  }
+
+  if (!me?.isAdmin) {
+    return (
+      <div className="space-y-3 p-6 text-center">
+        <p className="font-bold text-destructive">అడ్మిన్ అనుమతి లేదు · Admins Only</p>
+        <Button asChild variant="outline"><Link to="/">హోమ్ పేజీకి వెళ్ళండి</Link></Button>
+      </div>
+    );
+  }
+
+  const addRotatingCategory = async () => {
+    if (!newCatName.trim()) return;
+    const { error } = await supabase.from("rotating_service_categories").insert({ name: newCatName.trim(), is_rare: newCatRare });
+    if (error) { toast.error("కేటగిరీ యాడ్ కాలేదు"); return; }
+    setNewCatName("");
+    setNewCatRare(false);
+    toast.success("కొత్త సర్వీస్ కేటగిరీ యాడ్ అయింది");
+    await refetch();
+  };
+
+  const addDirectContact = async () => {
+    if (!directName.trim() || !directService.trim() || !/^[6-9]\d{9}$/.test(directPhone)) {
+      toast.error("పేరు, పని, మరియు 10 అంకెల ఫోన్ నంబర్ ఇవ్వండి");
+      return;
+    }
+    const { error } = await supabase.from("admin_direct_contacts").insert({
+      name: directName.trim(),
+      service: directService.trim(),
+      town: directTown.trim(),
+      phone: directPhone.trim(),
+    });
+    if (error) { toast.error("నంబర్ సేవ్ కాలేదు"); return; }
+    setDirectName("");
+    setDirectService("");
+    setDirectTown("");
+    setDirectPhone("");
+    toast.success("డైరెక్ట్ ఫోన్/వీడియో కాల్ నంబర్ యాడ్ అయింది");
+    await refetch();
+  };
+
+  const saveUserScript = async () => {
+    const { error } = await supabase.from("app_settings").upsert({ key: "user_dashboard_script", value: userScript }, { onConflict: "key" });
+    if (error) { toast.error("స్క్రిప్ట్ సేవ్ కాలేదు"); return; }
+    toast.success("యూజర్ డ్యాష్‌బోర్డ్ స్క్రిప్ట్ అప్‌డేట్ అయింది");
+    await qc.invalidateQueries();
+  };
+
+  const saveAdminScript = async () => {
+    const { error } = await supabase.from("app_settings").upsert({ key: "admin_dashboard_script", value: adminScript }, { onConflict: "key" });
+    if (error) { toast.error("అడ్మిన్ స్క్రిప్ట్ సేవ్ కాలేదు"); return; }
+    setEditingAdminScript(false);
+    toast.success("అడ్మిన్ నోట్స్ అప్‌డేట్ అయ్యాయి");
+    await qc.invalidateQueries();
+  };
+
+  const savePostEdit = async (id: string) => {
+    const { error } = await supabase.from("posts").update({ title: editPostTitle.trim(), status: editPostStatus }).eq("id", id);
+    if (error) { toast.error("పోస్ట్ అప్‌డేట్ కాలేదు"); return; }
+    setEditingPostId(null);
+    toast.success("పోస్ట్ అప్‌డేట్ అయింది");
+    await refetch();
+  };
+
+  const deletePost = async (id: string) => {
+    if (!confirm("ఈ ప్రకటన తొలగించాలా?")) return;
+    const { error } = await supabase.from("posts").delete().eq("id", id);
+    if (error) { toast.error("తొలగించలేకపోయాం"); return; }
+    toast.success("ప్రకటన తొలగించబడింది");
+    await refetch();
+  };
+
+  return (
+    <div className="space-y-4 p-3 text-xs">
+      <div className="flex items-center justify-between gap-2 rounded-xl border bg-card p-3">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="size-5 text-primary" />
+          <div>
+            <h1 className="text-base font-bold">అడ్మిన్ కంట్రోల్ ప్యానెల్</h1>
+            <p className="text-[11px] text-muted-foreground">మొత్తం వినియోగదారులు: {data?.usersCount ?? 0} · పోస్టులు: {data?.posts.length ?? 0}</p>
+          </div>
+        </div>
+        <Button asChild variant="outline" size="sm" className="h-8 text-xs">
+          <Link to="/dashboard">యూజర్ డ్యాష్‌బోర్డ్</Link>
+        </Button>
+      </div>
+
+      {/* 1. అడ్మిన్ నోట్స్ / స్క్రిప్ట్ ఎడిటర్ */}
+      <section className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="flex items-center gap-1 font-bold"><FileEdit className="size-4" /> అడ్మిన్ నోట్స్ / స్క్రిప్ట్</p>
+          <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => setEditingAdminScript((v) => !v)}>
+            <Pencil className="size-3" /> {editingAdminScript ? "మూసివేయి" : "Edit"}
+          </Button>
+        </div>
+        {editingAdminScript ? (
+          <div className="space-y-2">
+            <textarea rows={3} value={adminScript} onChange={(e) => setAdminScript(e.target.value)} className="w-full rounded-md border bg-background p-2 text-xs" />
+            <Button size="sm" onClick={() => void saveAdminScript()}>సేవ్ చేయండి</Button>
+          </div>
+        ) : (
+          <p className="whitespace-pre-wrap text-xs">{adminScript || "అడ్మిన్ నోట్స్ రాయడానికి Edit నొక్కండి."}</p>
+        )}
+      </section>
+
+      {/* 2. జిల్లా / రాష్ట్రం / దేశవ్యాప్త ప్రాంతీయ నోటిఫికేషన్లు */}
+      <AdminRegionalBroadcast />
+
+      {/* 3. యూజర్ డ్యాష్‌బోర్డ్ స్క్రిప్ట్ ఎడిటర్ */}
+      <section className="space-y-2 rounded-xl border bg-card p-3">
+        <p className="flex items-center gap-1 font-bold"><FileEdit className="size-4" /> యూజర్ డ్యాష్‌బోర్డ్ స్క్రిప్ట్ (User Notice)</p>
+        <textarea rows={3} value={userScript} onChange={(e) => setUserScript(e.target.value)} placeholder="యూజర్ డ్యాష్‌బోర్డ్ పైన కనిపించాల్సిన నోటీసు..." className="w-full rounded-md border bg-background p-2 text-xs" />
+        <Button size="sm" onClick={() => void saveUserScript()}>యూజర్ స్క్రిప్ట్ సేవ్ చేయండి</Button>
+      </section>
+
+      {/* 4. రొటేటింగ్ సర్వీస్ కేటగిరీలు */}
+      <section className="space-y-2 rounded-xl border bg-card p-3">
+        <p className="font-bold">📋 రొటేటింగ్ సర్వీస్ కేటగిరీలు (ఎన్నైనా యాడ్ చేయండి)</p>
+        <div className="flex gap-1.5">
+          <Input placeholder="కేటగిరీ పేరు" value={newCatName} onChange={(e) => setNewCatName(e.target.value)} className="h-8 flex-1 text-xs" />
+          <label className="flex items-center gap-1 text-[11px]">
+            <input type="checkbox" checked={newCatRare} onChange={(e) => setNewCatRare(e.target.checked)} /> Rare
+          </label>
+          <Button size="sm" className="h-8" onClick={() => void addRotatingCategory()}><Plus className="mr-1 size-3.5" /> యాడ్</Button>
+        </div>
+        <div className="flex max-h-32 flex-wrap gap-1 overflow-y-auto pt-1">
+          {(data?.rotCats ?? []).map((c: any) => (
+            <span key={c.id} className="inline-flex items-center gap-1 rounded-full border bg-muted/40 px-2 py-0.5 text-[11px]">
+              {c.name} {c.is_rare && <b>(Rare)</b>}
+              <button type="button" className="text-destructive" onClick={async () => { await supabase.from("rotating_service_categories").delete().eq("id", c.id); await refetch(); }}>×</button>
+            </span>
+          ))}
+        </div>
+      </section>
+
+      {/* 5. డైరెక్ట్ ఫోన్ & వీడియో కాల్ నంబర్లు */}
+      <section className="space-y-2 rounded-xl border bg-card p-3">
+        <p className="font-bold">📞 డైరెక్ట్ ఫోన్ & వీడియో కాల్ నంబర్లు</p>
