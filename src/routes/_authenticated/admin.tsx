@@ -64,7 +64,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
 
 function Admin() {
   const { view, peer, list } = Route.useSearch();
-  const { data: activity } = useAdminActivity();
+  
   const { data: me, isLoading } = useMe();
   const qc = useQueryClient();
 
@@ -347,7 +347,7 @@ function Admin() {
       <DashboardCountCards counts={counts} to="/admin" active={list} />
       <CallManager />
       <AdminOverview />
-      <AdminActivity />
+      
       <AdminPhoneEntries />
       <AdminPasswordResets />
       <AdminAadhaarList />
