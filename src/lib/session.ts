@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
+const ADMIN_PHONES = ["9030952010"];
+
 export function useMe() {
   return useQuery({
     queryKey: ["me"],
@@ -15,11 +17,14 @@ export function useMe() {
         supabase.from("user_roles").select("role").eq("user_id", user.id),
       ]);
 
+      const rawPhone = String(profile?.phone || user.phone || "").replace(/\D/g, "");
+      const isConfiguredAdmin = ADMIN_PHONES.some((p) => rawPhone.endsWith(p));
+
       return {
         id: user.id,
         block: null,
         profile,
-        isAdmin: (roles ?? []).some((r) => r.role === "admin"),
+        isAdmin: isConfiguredAdmin || (roles ?? []).some((r) => r.role === "admin"),
       };
     },
   });
