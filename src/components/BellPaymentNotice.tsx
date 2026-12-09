@@ -267,6 +267,7 @@ export function BellPaymentNotice({
                 నంబర్లు జమ చేయండి · Submit
               </Button>
             </div>
+          </div>
           )}
 
           {selectedPlan !== 'FREE' && (
