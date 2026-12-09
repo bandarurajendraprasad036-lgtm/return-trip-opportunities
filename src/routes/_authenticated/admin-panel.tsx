@@ -137,7 +137,6 @@ function AdminPanel() {
     toast.success("ప్రకటన తొలగించబడింది");
     await refetch();
   };
-
   return (
     <div className="space-y-4 p-3 text-xs">
       <div className="flex items-center justify-between gap-2 rounded-xl border bg-card p-3">
@@ -145,7 +144,9 @@ function AdminPanel() {
           <ShieldCheck className="size-5 text-primary" />
           <div>
             <h1 className="text-base font-bold">అడ్మిన్ కంట్రోల్ ప్యానెల్</h1>
-            <p className="text-[11px] text-muted-foreground">మొత్తం వినియోగదారులు: {data?.usersCount ?? 0} · పోస్టులు: {data?.posts.length ?? 0}</p>
+            <p className="text-[11px] text-muted-foreground">
+              వినియోగదారులు: {data?.usersCount ?? 0} · పోస్టులు: {data?.posts.length ?? 0}
+            </p>
           </div>
         </div>
         <Button asChild variant="outline" size="sm" className="h-8 text-xs">
@@ -156,7 +157,9 @@ function AdminPanel() {
       {/* 1. అడ్మిన్ నోట్స్ / స్క్రిప్ట్ ఎడిటర్ */}
       <section className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
         <div className="flex items-center justify-between gap-2">
-          <p className="flex items-center gap-1 font-bold"><FileEdit className="size-4" /> అడ్మిన్ నోట్స్ / స్క్రిప్ట్</p>
+          <p className="flex items-center gap-1 font-bold">
+            <FileEdit className="size-4" /> అడ్మిన్ నోట్స్ / స్క్రిప్ట్
+          </p>
           <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => setEditingAdminScript((v) => !v)}>
             <Pencil className="size-3" /> {editingAdminScript ? "మూసివేయి" : "Edit"}
           </Button>
@@ -176,7 +179,9 @@ function AdminPanel() {
 
       {/* 3. యూజర్ డ్యాష్‌బోర్డ్ స్క్రిప్ట్ ఎడిటర్ */}
       <section className="space-y-2 rounded-xl border bg-card p-3">
-        <p className="flex items-center gap-1 font-bold"><FileEdit className="size-4" /> యూజర్ డ్యాష్‌బోర్డ్ స్క్రిప్ట్ (User Notice)</p>
+        <p className="flex items-center gap-1 font-bold">
+          <FileEdit className="size-4" /> యూజర్ డ్యాష్‌బోర్డ్ స్క్రిప్ట్ (User Notice)
+        </p>
         <textarea rows={3} value={userScript} onChange={(e) => setUserScript(e.target.value)} placeholder="యూజర్ డ్యాష్‌బోర్డ్ పైన కనిపించాల్సిన నోటీసు..." className="w-full rounded-md border bg-background p-2 text-xs" />
         <Button size="sm" onClick={() => void saveUserScript()}>యూజర్ స్క్రిప్ట్ సేవ్ చేయండి</Button>
       </section>
@@ -189,7 +194,9 @@ function AdminPanel() {
           <label className="flex items-center gap-1 text-[11px]">
             <input type="checkbox" checked={newCatRare} onChange={(e) => setNewCatRare(e.target.checked)} /> Rare
           </label>
-          <Button size="sm" className="h-8" onClick={() => void addRotatingCategory()}><Plus className="mr-1 size-3.5" /> యాడ్</Button>
+          <Button size="sm" className="h-8" onClick={() => void addRotatingCategory()}>
+            <Plus className="mr-1 size-3.5" /> యాడ్
+          </Button>
         </div>
         <div className="flex max-h-32 flex-wrap gap-1 overflow-y-auto pt-1">
           {(data?.rotCats ?? []).map((c: any) => (
@@ -204,3 +211,76 @@ function AdminPanel() {
       {/* 5. డైరెక్ట్ ఫోన్ & వీడియో కాల్ నంబర్లు */}
       <section className="space-y-2 rounded-xl border bg-card p-3">
         <p className="font-bold">📞 డైరెక్ట్ ఫోన్ & వీడియో కాల్ నంబర్లు</p>
+        <div className="grid grid-cols-2 gap-1.5">
+          <Input placeholder="పేరు" value={directName} onChange={(e) => setDirectName(e.target.value)} className="h-8 text-xs" />
+          <Input placeholder="పని / కేటగిరీ" value={directService} onChange={(e) => setDirectService(e.target.value)} className="h-8 text-xs" />
+          <Input placeholder="ఊరు" value={directTown} onChange={(e) => setDirectTown(e.target.value)} className="h-8 text-xs" />
+          <Input inputMode="numeric" maxLength={10} placeholder="10 అంకెల నంబర్" value={directPhone} onChange={(e) => setDirectPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} className="h-8 text-xs" />
+        </div>
+        <Button size="sm" className="h-8 w-full" onClick={() => void addDirectContact()}>
+          <Plus className="mr-1 size-3.5" /> డైరెక్ట్ నంబర్ సేవ్ చేయండి
+        </Button>
+        <div className="max-h-40 space-y-1 overflow-y-auto pt-1">
+          {(data?.directList ?? []).map((d: any) => (
+            <div key={d.id} className="flex items-center justify-between gap-1 border-b py-1 text-[11px]">
+              <span className="truncate">
+                <b>{d.name}</b> · {d.service} ({d.town}) — {d.phone}
+              </span>
+              <div className="flex shrink-0 items-center gap-1">
+                <a href={`tel:+91${d.phone}`} className="rounded bg-primary px-1.5 py-0.5 text-[10px] text-primary-foreground">
+                  <PhoneCall className="inline size-3" /> Call
+                </a>
+                <a href={`https://wa.me{d.phone}`} target="_blank" rel="noreferrer" className="rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] text-white">
+                  <Video className="inline size-3" /> Video
+                </a>
+                <button type="button" className="ml-1 text-destructive" onClick={async () => { await supabase.from("admin_direct_contacts").delete().eq("id", d.id); await refetch(); }}>
+                  <Trash2 className="size-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 6. 5 నంబర్ల రిఫరల్ ఆమోదం */}
+      <ProviderContacts admin />
+
+      {/* 7. అన్ని ప్రకటనలు (Edit / Delete) */}
+      <section className="space-y-2 rounded-xl border bg-card p-3">
+        <p className="font-bold">🗂️ ఇటీవలి ప్రకటనలు ({data?.posts.length ?? 0})</p>
+        {(data?.posts ?? []).map((p: any) => (
+          <div key={p.id} className="border-b pb-2 last:border-0">
+            {editingPostId === p.id ? (
+              <div className="space-y-1.5 rounded bg-muted/40 p-2">
+                <Input value={editPostTitle} onChange={(e) => setEditPostTitle(e.target.value)} className="h-7 text-xs" />
+                <div className="flex items-center gap-2">
+                  <select value={editPostStatus} onChange={(e) => setEditPostStatus(e.target.value as "active" | "closed")} className="h-7 rounded border bg-background px-2 text-xs">
+                    <option value="active">Active</option>
+                    <option value="closed">Closed</option>
+                  </select>
+                  <Button size="sm" className="h-7 text-xs" onClick={() => void savePostEdit(p.id)}>Save</Button>
+                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setEditingPostId(null)}>Cancel</Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{p.title || "శీర్షిక లేదు"}</p>
+                  <p className="text-[11px] text-muted-foreground">{p.location} · {p.status}</p>
+                </div>
+                <div className="flex shrink-0 gap-1">
+                  <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => { setEditingPostId(p.id); setEditPostTitle(p.title || ""); setEditPostStatus(p.status === "closed" ? "closed" : "active"); }}>
+                    <Pencil className="size-3" />
+                  </Button>
+                  <Button size="sm" variant="destructive" className="h-7 px-2 text-xs" onClick={() => void deletePost(p.id)}>
+                    <Trash2 className="size-3" />
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
