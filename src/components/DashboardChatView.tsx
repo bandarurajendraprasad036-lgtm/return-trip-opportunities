@@ -70,7 +70,8 @@ export function DashboardChat({ userId, postId }: { userId: string; postId?: str
   const [sendError, setSendError] = useState("");
   const [phoneConsent, setPhoneConsent] = useState(false);
   const [phone, setPhone] = useState('');
-  const = useState<File | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+
   const [imageUrl, setImageUrl] = useState('');
   const [translatedIncoming, setTranslatedIncoming] = useState<Record<string, string>>({});
   const fileInput = useRef<HTMLInputElement>(null);
