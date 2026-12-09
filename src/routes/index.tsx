@@ -21,7 +21,6 @@ import { DEFAULT_HOME_SETTINGS, useHomeSettings } from "@/lib/home-settings";
 import { ReferralBoard } from '@/components/ReferralBoard';
 import { WeeklyWinners } from '@/components/WeeklyWinners';
 import { GuestCategories, TopProfileBox, useProfileAccess } from '@/components/TopProfileBox';
-
 import { ReelsFeed } from '@/components/ReelsFeed';
 
 export const Route = createFileRoute("/")({
@@ -37,9 +36,6 @@ export const Route = createFileRoute("/")({
   }),
   component: Index,
 });
-
-
-
 
 function Index() {
   const { ready: profileReady, me } = useProfileAccess();
@@ -75,7 +71,7 @@ function Index() {
           <div className="absolute left-0 top-2 z-10 flex max-w-[52%] flex-col items-start gap-2">
             {me?.isAdmin === true && (
               <Button asChild variant="outline" className="h-auto min-h-11 bg-royal/90 px-3">
-                <Link to="/admin">నిర్వాహకులు</Link>
+                <Link to="/admin-panel">నిర్వాహకులు</Link>
               </Button>
             )}
             <AdminChatButton homeEntry />
