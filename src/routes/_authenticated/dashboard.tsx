@@ -1,6 +1,7 @@
+import { useState, useEffect } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { Inbox, Briefcase, Image, PlusCircle, MessageCircle, Bell } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Inbox, Briefcase, Image, PlusCircle, MessageCircle, Bell, Pencil, Megaphone, Plus, Trash2 } from "lucide-react";
 import { BELL_BOARD_LABELS, BELL_BOARD_SECTIONS } from '@/lib/bell-board';
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,10 @@ import type { Post } from '@/components/PostCard';
 import { jobIsVisible } from '@/lib/post-publication';
 import { dashboardCounts } from '@/lib/dashboard-counts';
 import { DashboardCountCards } from '@/components/DashboardCountCards';
+import { toast } from "sonner";
+
+const DEFAULT_MULTI_LANG_SCRIPT =
+  "🌐 భాషా సదుపాయం: మీరు భారతదేశంలోని ఏ రాష్ట్రానికి వెళ్లినా (మహారాష్ట్ర, ఒడిశా, కర్ణాటక, తమిళనాడు మొదలైనవి), మీరు మీ తెలుగు భాషలో చాట్ చేస్తే అవతలి వారికి వారి ప్రాంతీయ భాషలో కనిపిస్తుంది — అలాగే వారు తమ భాషలో పంపిన మెసేజ్ మీకు తిరిగి స్వచ్ఛమైన తెలుగులో అర్థమయ్యేలా కనిపిస్తుంది!";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   validateSearch: (s: Record<string, unknown>): { view?: 'chat' | 'chats' | 'notifications' | undefined; peer?: string | undefined; post?: string | undefined } => ({
@@ -45,58 +50,123 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 function Dashboard() {
   const { view, peer, post } = Route.useSearch();
   const { data: me } = useMe();
+  const qc = useQueryClient();
+
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [scriptDraft, setScriptDraft] = useState('');
+  const [addingNewScript, setAddingNewScript] = useState(false);
+  const [newScriptText, setNewScriptText] = useState('');
+
+  const [editingMyNote, setEditingMyNote] = useState(false);
+  const [myNote, setMyNote] = useState('');
+
+  useEffect(() => {
+    if (me?.id) {
+      setMyNote(localStorage.getItem(`gayatri-user-note-${me.id}`) || '');
+    }
+  }, [me?.id]);
+
   const { data, isError: countsError, refetch: refetchCounts } = useQuery({
     queryKey: ["dashboard", me?.id],
     enabled: !!me,
     refetchInterval: 30000,
     queryFn: async () => {
       if (!me) return null;
-      const [postResult, unreadResult, noticeResult, ...bellResults] = await Promise.all([
+      const [postResult, unreadResult, noticeResult, scriptResult, ...bellResults] = await Promise.all([
         supabase.from("posts").select(POST_LIST_COLUMNS).eq("user_id", me.id),
         supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", me.id).eq("is_read", false),
         supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", me.id),
+        supabase.from("app_settings").select("value").eq("key", "user_dashboard_script").maybeSingle(),
         ...BELL_BOARD_SECTIONS.map(section => supabase.rpc('my_incoming_bells', { _section: section })),
       ]);
       if (postResult.error) throw postResult.error;
       if (unreadResult.error) throw unreadResult.error;
       if (noticeResult.error) throw noticeResult.error;
       const bells = new Set<string>();
-      for (const r of bellResults) { if (r.error) throw r.error; for (const row of r.data ?? []) bells.add(`${row.source}:${row.id}`); }
+      for (const r of bellResults) {
+        if (r.error) throw r.error;
+        for (const row of r.data ?? []) bells.add(`${row.source}:${row.id}`);
+      }
       const posts = (postResult.data ?? []) as Post[];
-      return { posts: posts.filter(p => jobIsVisible(p)).length, allPosts: posts.length, counts: dashboardCounts(posts), unread: unreadResult.count ?? 0, notices: noticeResult.count ?? 0, bells: bells.size };
+      const rawScript = scriptResult.data?.value?.trim() || DEFAULT_MULTI_LANG_SCRIPT;
+      const scriptBlocks = rawScript.split('\n---\n').map(s => s.trim()).filter(Boolean);
+
+      return {
+        posts: posts.filter(p => jobIsVisible(p)).length,
+        allPosts: posts.length,
+        counts: dashboardCounts(posts),
+        unread: unreadResult.count ?? 0,
+        notices: noticeResult.count ?? 0,
+        bells: bells.size,
+        scriptBlocks,
+      };
     },
   });
+
+  const persistScriptBlocks = async (updatedBlocks: string[]) => {
+    const joined = updatedBlocks.join('\n---\n');
+    const { error } = await supabase
+      .from('app_settings')
+      .upsert({ key: 'user_dashboard_script', value: joined }, { onConflict: 'key' });
+    if (error) {
+      toast.error('స్క్రిప్ట్ సేవ్ కాలేదు');
+      return false;
+    }
+    toast.success('యూజర్ డాష్‌బోర్డ్ స్క్రిప్ట్ అప్‌డేట్ అయింది');
+    await qc.invalidateQueries({ queryKey: ["dashboard"] });
+    return true;
+  };
+
+  const handleSaveEditedBlock = async (idx: number) => {
+    const current = [...(data?.scriptBlocks ?? [])];
+    if (!scriptDraft.trim()) return;
+    current[idx] = scriptDraft.trim();
+    if (await persistScriptBlocks(current)) {
+      setEditingIndex(null);
+      setScriptDraft('');
+    }
+  };
+
+  const handleAddNewBlock = async () => {
+    if (!newScriptText.trim()) return;
+    const current = [...(data?.scriptBlocks ?? []), newScriptText.trim()];
+    if (await persistScriptBlocks(current)) {
+      setAddingNewScript(false);
+      setNewScriptText('');
+    }
+  };
+
+  const handleDeleteBlock = async (idx: number) => {
+    if (!confirm('ఈ నోటీసు / స్క్రిప్ట్ తొలగించాలా?')) return;
+    const current = (data?.scriptBlocks ?? []).filter((_, i) => i !== idx);
+    await persistScriptBlocks(current);
+  };
+
+  const saveMyPersonalNote = () => {
+    if (!me?.id) return;
+    localStorage.setItem(`gayatri-user-note-${me.id}`, myNote.trim());
+    setEditingMyNote(false);
+    toast.success('మీ నోట్స్ భద్రపడ్డాయి');
+  };
+
   const tile = "flex flex-col items-center gap-1 rounded-xl border bg-card p-4 text-center font-semibold shadow-card";
 
-  if (view) return <><CallManager /><div className="border-b p-3"><Button asChild variant="outline" data-subscription-exempt><Link to="/dashboard" search={{}}>నా పేజీ</Link></Button></div>{view === 'chat' && peer ? <DashboardChat key={`${peer}-${post}`} userId={peer} postId={post} /> : view === 'notifications' ? <DashboardNotifications /> : <DashboardChats />}</>;
-
-  return (
-    <div className="space-y-4 p-4">
-      <CallManager />
-      <DashboardGroups />
-      <div className="flex items-center gap-3 rounded-xl bg-card p-4 shadow-card">
-        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-accent text-2xl font-bold text-accent-foreground">{(me?.profile?.full_name || "?").charAt(0).toUpperCase()}</span>
-        <div className="min-w-0 flex-1 break-words">
-          <p className="text-xl font-bold">{me?.profile?.full_name || "—"}</p>
-          <p className="text-sm text-muted-foreground">📞 {me?.profile?.phone} · 📍 {me?.profile?.location || "—"}</p>
+  if (view) {
+    return (
+      <>
+        <CallManager />
+        <div className="border-b p-3">
+          <Button asChild variant="outline" data-subscription-exempt>
+            <Link to="/dashboard" search={{}}>నా పేజీ</Link>
+          </Button>
         </div>
-      </div>
-      {countsError && <div role="alert" className="rounded-xl border p-3"><p>మీ ఖాతా గణాంకాలు రాలేదు · Your account counts could not load</p><Button variant="outline" onClick={() => void refetchCounts()}>మళ్లీ ప్రయత్నించండి · Retry</Button></div>}
-      <div className="grid grid-cols-2 gap-3">
-        <Link to="/my-posts" search={{}} className={tile}><Briefcase className="size-7 text-primary" /><span className="text-2xl" translate="no">{data?.allPosts ?? '—'}</span>నా పోస్ట్‌లు · My posts<span className="text-sm font-normal text-muted-foreground">ఇప్పుడు కనిపించేవి: <span translate="no">{data?.posts ?? '—'}</span></span></Link>
-        <Link to="/notifications" search={{}} className={tile}><Inbox className="size-7 text-primary" /><span className="text-2xl" translate="no">{data?.unread ?? '—'}</span>కొత్త అలర్ట్స్ · New alerts<span className="text-sm font-normal text-muted-foreground">మొత్తం సందేశాలు: <span translate="no">{data?.notices ?? '—'}</span></span></Link>
-        <a href="#my-bells" className={tile}><Bell className="size-7 text-primary" /><span className="text-2xl" translate="no">{data?.bells ?? '—'}</span>నాకు గంట కొట్టినవారు</a>
-        <Link to="/post/new" className={tile}><PlusCircle className="size-7 text-primary" />కొత్త పోస్ట్ · New post</Link>
-        <Link to="/service-profile" className={tile}><Image className="size-7 text-primary" />నా ఫోటోలు · My photos</Link>
-        <Link to="/chats" className={tile}><MessageCircle className="size-7 text-primary" />నా సంభాషణలు</Link>
-      </div>
-      <section className="space-y-3"><h2 className="text-xl font-bold">నా ప్రకటనల లెక్కలు</h2><p className="text-sm text-muted-foreground">పెద్ద సంఖ్య = మీరు నమోదు చేసినవి. నొక్కితే ఆ ప్రకటనలు తెరుచుకుంటాయి.</p><DashboardCountCards counts={data?.counts} to="/my-posts" /></section>
-      <section id="my-bells" className="scroll-mt-4 space-y-3 border-y py-4"><h2 className="text-xl font-bold">గంట కొట్టిన వాళ్ళు</h2>{BELL_BOARD_SECTIONS.map(section => <details key={section} open><summary className="cursor-pointer py-3 text-lg font-bold">{BELL_BOARD_LABELS[section]}</summary><IncomingBellList section={section} hideEmpty /></details>)}</section>
-      <InstallButton />
-      <AccountProfile />
-      <Prime99Payment />
-      <NotificationSettings />
-      <CommunicationSettings />
-    </div>
-  );
-}
+        {view === 'chat' && peer ? (
+          <DashboardChat key={`${peer}-${post}`} userId={peer} postId={post} />
+        ) : view === 'notifications' ? (
+          <DashboardNotifications />
+        ) : (
+          <DashboardChats />
+        )}
+      </>
+    );
+  }
