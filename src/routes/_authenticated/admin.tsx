@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PostCard, type Post } from "@/components/PostCard";
 import { useMe } from "@/lib/session";
+import { AdminRegionalBroadcast } from '@/components/AdminRegionalBroadcast';
 import { toast } from "sonner";
 import { AdminAboutVideos } from '@/components/AdminAboutVideos';
 import { AdminScannerUpload, AdminNewPaymentAlert } from "@/components/AdminScannerUpload";
@@ -266,8 +267,10 @@ function Admin() {
           </p>
         )}
       </section>
+            <AdminRegionalBroadcast />
 
       {/* 1. అన్‌లిమిటెడ్ రొటేటింగ్ సర్వీస్ కేటగిరీలు */}
+
       <section className="space-y-2 rounded-lg border bg-card p-2.5">
         <p className="font-bold">📋 రొటేటింగ్ సర్వీస్ కేటగిరీలు (ఎన్నైనా యాడ్ చేయండి)</p>
         <p className="text-[11px] text-muted-foreground">
