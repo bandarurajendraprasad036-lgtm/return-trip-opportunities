@@ -198,3 +198,11 @@ export function AdminOverview() {
           {peopleLimit < data.members.length && (
             <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setPeopleLimit(n => n + 20)}>
               మరిన్ని వినియోగదారులు
+                          </Button>
+          )}
+        </TabsContent>
+      </Tabs>
+    </section>
+  );
+}
+
