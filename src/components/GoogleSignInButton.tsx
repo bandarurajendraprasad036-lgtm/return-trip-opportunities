@@ -11,15 +11,28 @@ function oauthRedirect() {
 export function GoogleSignInButton({ destination }: { destination?: "/feed" | "/admin-login" }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [openedInNewTab, setOpenedInNewTab] = useState(false);
 
   const handleGoogleLogin = async () => {
     setLoading(true);
     setError(null);
     if (destination === "/admin-login") sessionStorage.setItem("gayatri-auth-destination", destination);
-    const { error } = await supabase.auth.signInWithOAuth({
+    // Google refuses to render inside frames (e.g. the v0 preview), so framed pages sign in in a new tab.
+    // The tab is opened synchronously so the browser does not treat it as an unwanted popup.
+    const framed = window.self !== window.top;
+    const authTab = framed ? window.open("about:blank", "_blank") : null;
+    const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: oauthRedirect() },
+      options: { redirectTo: oauthRedirect(), skipBrowserRedirect: framed },
     });
+    if (!error && framed && data.url) {
+      if (authTab) authTab.location.href = data.url;
+      else window.open(data.url, "_blank");
+      setLoading(false);
+      setOpenedInNewTab(true);
+      return;
+    }
+    authTab?.close();
     if (error) {
       setError(
         error.message.toLowerCase().includes("provider is not enabled")
@@ -44,6 +57,11 @@ export function GoogleSignInButton({ destination }: { destination?: "/feed" | "/
       >
         {loading ? "Google కి వెళ్తోంది…" : "Google తో కొనసాగించండి"}
       </Button>
+      {openedInNewTab && (
+        <p role="status" className="text-base leading-relaxed">
+          Google లాగిన్ కొత్త ట్యాబ్‌లో తెరుచుకుంది. అక్కడ మీ Gmail ఎంచుకుని, ఆ ట్యాబ్‌లోనే యాప్ వాడండి.
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-base font-medium text-destructive">
           {error}
