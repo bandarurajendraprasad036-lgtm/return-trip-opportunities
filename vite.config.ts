@@ -20,6 +20,7 @@ if (process.env["VERCEL"]) {
 
 export default defineConfig({
   vite: {
+    server: { allowedHosts: ["sb-7bk7gy3k8v9l.vercel.run"] },
     plugins: [{
       name: 'gayatri-localized-jsx',
       enforce: 'pre',
