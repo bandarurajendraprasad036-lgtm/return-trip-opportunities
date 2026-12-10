@@ -12,7 +12,6 @@ import { AadhaarBox } from "@/components/AadhaarBox";
 import { PrivacyToggles } from "@/components/PrivacyToggles";
 import { AdminChatButton } from "@/components/AdminChatButton";
 import { SavedVehicleRoutes } from "@/components/SavedVehicleRoutes";
-import { AdditionalPhoneRecipients } from "@/components/AdditionalPhoneRecipients";
 import { ProviderContacts } from "@/components/ProviderContacts";
 import {
   PROFILE_OCCUPATIONS,
@@ -376,7 +375,6 @@ export function AccountProfile({ completionOnly = false }: AccountProfileProps) 
         {isError && <p role="alert">వివరాలు రాలేదు · Profile unavailable</p>}
       </section>
       {vehicleProfile && <SavedVehicleRoutes owner={kind === "owner"} />}
-      {!completionOnly && <AdditionalPhoneRecipients />}
       {!completionOnly && <ProviderContacts />}
     </>
   );

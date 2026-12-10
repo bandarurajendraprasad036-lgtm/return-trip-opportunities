@@ -18,6 +18,10 @@ export function isNetworkFailure(error: unknown) {
   return /Failed to fetch|network|Load failed|fetch failed|timeout/i.test(errorText(error));
 }
 
+export function isProfileRequired(error: unknown) {
+  return errorText(error).includes('PROFILE_REQUIRED');
+}
+
 export function bellErrorMessage(error: unknown) {
   const message = errorText(error);
   if (message.includes('PROFILE_REQUIRED')) return PROFILE_ACCESS_MESSAGE;

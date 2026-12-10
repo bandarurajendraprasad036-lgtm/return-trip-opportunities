@@ -80,8 +80,10 @@ function Admin() {
 
   if (!me?.isAdmin) {
     return (
-      <div className="space-y-3 p-6 text-center">
-        <p className="font-bold text-destructive">అడ్మిన్ అనుమతి లేదు · Admins Only</p>
+      <div role="alert" className="space-y-3 p-6 text-center">
+        <h1 className="text-lg font-bold text-destructive">అనుమతి నిరాకరించబడింది · Permission Denied</h1>
+        <p className="text-sm">ఈ ఖాతాకు అడ్మిన్ పాత్ర (admin role) లేదు.</p>
+        <Button asChild variant="outline"><Link to="/admin-login">అడ్మిన్ ప్రవేశం · Admin login</Link></Button>
         <Button asChild variant="outline"><Link to="/">హోమ్ పేజీకి వెళ్ళండి</Link></Button>
       </div>
     );
