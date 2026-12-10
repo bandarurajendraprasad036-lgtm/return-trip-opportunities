@@ -10,6 +10,7 @@ export const Route = createFileRoute("/_authenticated")({
     if (sessionData.session?.user) return;
     const { data } = await supabase.auth.getUser();
     if (!data.user) {
+      if (location.pathname === "/admin" || location.pathname.startsWith("/admin-")) throw redirect({ to: "/admin-login" });
       rememberAuthReturn(location.href);
       throw redirect({ to: "/auth" });
     }

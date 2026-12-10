@@ -19,7 +19,7 @@ export function adminSignInError(error: unknown) {
   if (code === 'invalid_credentials') return 'ఈ ఖాతా పాస్‌వర్డ్ సరిపోలలేదు. కింద పాస్‌వర్డ్ మార్చే లింక్ పొందండి.';
   if (code === 'email_not_confirmed') return 'ఈమెయిల్ నిర్ధారణ పూర్తి చేయండి.';
   if (code === 'over_request_rate_limit') return 'ఎక్కువసార్లు ప్రయత్నించారు. కొద్దిసేపటి తర్వాత ప్రయత్నించండి.';
-  if (error instanceof Error && error.message === 'ADMIN_ONLY') return 'ఈ ఖాతాకు అడ్మిన్ అనుమతి లేదు.';
+  if (error instanceof Error && error.message === 'ADMIN_ONLY') return 'అనుమతి నిరాకరించబడింది · Permission Denied — ఈ ఖాతాకు అడ్మిన్ అనుమతి లేదు.';
   return 'ప్రవేశం తనిఖీ పూర్తి కాలేదు. మీ ఇంటర్నెట్ చూసి మళ్లీ ప్రయత్నించండి.';
 }
 

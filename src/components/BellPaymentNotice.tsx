@@ -268,12 +268,11 @@ export function BellPaymentNotice({
               </Button>
             </div>
           </div>
-          )}
+        )}
 
-          {selectedPlan !== 'FREE' && (
-            <Prime99Payment bellPayment userCategory={profileData.category} />
-          )}
-        </div>
+        {selectedPlan !== 'FREE' && (
+          <Prime99Payment bellPayment userCategory={profileData.category} />
+        )}
       </DialogContent>
     </Dialog>
   );
