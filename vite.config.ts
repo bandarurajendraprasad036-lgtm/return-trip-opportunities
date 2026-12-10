@@ -23,6 +23,8 @@ if (ownSupabaseUrl && ownSupabaseKey) {
   process.env["VITE_SUPABASE_PROJECT_ID"] = projectId;
   process.env["SUPABASE_URL"] = ownSupabaseUrl;
   process.env["SUPABASE_PUBLISHABLE_KEY"] = ownSupabaseKey;
+  const devRedirect = process.env["NODE_ENV"] === "production" ? undefined : pick("NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL");
+  if (devRedirect) process.env["VITE_DEV_SUPABASE_REDIRECT_URL"] = devRedirect;
   const serviceKey = pick("SUPABASE_SERVICE_ROLE_KEY");
   if (serviceKey) process.env["SUPABASE_SERVICE_ROLE_KEY"] = serviceKey;
 }
