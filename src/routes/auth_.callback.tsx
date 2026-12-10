@@ -22,7 +22,7 @@ function Callback() {
   useEffect(() => {
     let done = false;
     const stored = sessionStorage.getItem('gayatri-auth-destination');
-    const to = stored === '/admin-login' ? '/admin-login' : '/feed';
+    const to = stored === '/admin-login' ? '/admin-login' : '/';
 
     const go = async () => {
       if (done) return;
