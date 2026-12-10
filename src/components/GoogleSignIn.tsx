@@ -1,17 +1,16 @@
-import { PhoneSignIn } from '@/components/PhoneSignIn';
+import { useEffect } from 'react';
+import { PhonePasswordAuth } from '@/components/PhonePasswordAuth';
+import { rememberAuthReturn } from '@/lib/auth-navigation';
 
 export function GoogleSignIn({
-  destination,
   returnTo,
 }: {
   destination?: '/feed' | '/admin-login';
   redirectPath?: '/' | '/admin-login';
   returnTo?: string;
 }) {
-  return (
-    <PhoneSignIn
-      destination={destination === '/admin-login' ? '/admin-login' : '/dashboard'}
-      {...(returnTo ? { returnTo } : {})}
-    />
-  );
+  useEffect(() => {
+    if (returnTo) rememberAuthReturn(returnTo);
+  }, [returnTo]);
+  return <PhonePasswordAuth />;
 }
