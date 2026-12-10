@@ -20,7 +20,8 @@ if (process.env["VERCEL"]) {
 
 export default defineConfig({
   vite: {
-    server: { allowedHosts: ["sb-7bk7gy3k8v9l.vercel.run"] },
+    // v0 preview sandboxes get a new sb-*.vercel.run hostname per session.
+    server: { allowedHosts: ["sb-7bk7gy3k8v9l.vercel.run", ".vercel.run"] },
     plugins: [{
       name: 'gayatri-localized-jsx',
       enforce: 'pre',
