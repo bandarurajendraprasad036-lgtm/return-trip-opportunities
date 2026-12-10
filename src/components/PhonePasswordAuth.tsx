@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
+import { createPhoneAccount } from '@/lib/phone-signup.functions';
 import { KeyRound, LogIn, UserPlus } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { hasValidMobile } from '@/lib/phone';
@@ -24,6 +26,7 @@ export function PhonePasswordAuth() {
   const [forgotOpen, setForgotOpen] = useState(false);
   const [forgotPhone, setForgotPhone] = useState('');
   const [forgotDone, setForgotDone] = useState('');
+  const createAccount = useServerFn(createPhoneAccount);
 
   const finish = async () => {
     await qc.invalidateQueries();
@@ -53,9 +56,9 @@ export function PhonePasswordAuth() {
         if (result.error) { const admin = await supabase.rpc('admin_login_email_for_phone', { _phone: phone }); if (admin.data) { result = await supabase.auth.signInWithPassword({ email: admin.data, password }); if (result.error) result = await supabase.auth.signInWithPassword({ email: admin.data, password: pinCredential(password) }); } }
         if (result.error) { setError('మొబైల్ నంబర్ లేదా పిన్ సరిపోలలేదు. కొత్తవారైతే "కొత్త ఖాతా" నొక్కండి'); return; }
       } else {
-        const result = await supabase.auth.signUp({ email, password: pinCredential(password), options: { data: { phone }, emailRedirectTo: window.location.origin } });
-        if (result.error) { setError(result.error.message.toLowerCase().includes('registered') ? 'ఈ నంబర్‌తో ఇప్పటికే ఖాతా ఉంది. ప్రవేశించండి లేదా "పాస్వర్డ్ మర్చిపోయాను?" నొక్కండి' : 'ఖాతా తయారు కాలేదు. మళ్ళీ ప్రయత్నించండి'); return; }
-        if (!result.data.session) { const login = await supabase.auth.signInWithPassword({ email, password: pinCredential(password) }); if (login.error) { setError('ఈ నంబర్‌తో ఇప్పటికే ఖాతా ఉంది. ప్రవేశించండి'); return; } }
+        const created = await createAccount({ data: { phone, pin: password } });
+        const login = await supabase.auth.signInWithPassword({ email, password: pinCredential(password) });
+        if (login.error) { setError(created.status === 'exists' ? 'ఈ నంబర్‌తో ఇప్పటికే ఖాతా ఉంది. ప్రవేశించండి లేదా "పాస్వర్డ్ మర్చిపోయాను?" నొక్కండి' : 'ఖాతా తయారు కాలేదు. మళ్ళీ ప్రయత్నించండి'); return; }
       }
       await finish();
     } catch { setError('సర్వర్‌కు చేరలేదు. కొద్దిసేపటి తర్వాత మళ్ళీ ప్రయత్నించండి'); }
