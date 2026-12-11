@@ -1,4 +1,5 @@
 import { Referral } from "@/components/Referral";
+import { DailyInvitePrompt } from "@/components/DailyInvitePrompt";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -154,7 +155,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <PageReturnControls />
-      <AccountBlockGate><ProfileAccessGate><Outlet /></ProfileAccessGate><PushSoundSync /><Referral /></AccountBlockGate>
+      <AccountBlockGate><ProfileAccessGate><Outlet /></ProfileAccessGate><PushSoundSync /><Referral /><DailyInvitePrompt /></AccountBlockGate>
       <AccountIncomingNotice />
       <SubscriptionActionGate />
       <Toaster position="top-center" richColors />
