@@ -1881,6 +1881,45 @@ export type Database = {
           },
         ]
       }
+      post_live_locations: {
+        Row: {
+          active: boolean
+          driver_id: string
+          latitude: number
+          longitude: number
+          moved_at: string
+          post_id: string
+          start_notified: boolean
+          started_at: string
+          stop_alerted_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          driver_id: string
+          latitude: number
+          longitude: number
+          moved_at?: string
+          post_id: string
+          start_notified?: boolean
+          started_at?: string
+          stop_alerted_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          driver_id?: string
+          latitude?: number
+          longitude?: number
+          moved_at?: string
+          post_id?: string
+          start_notified?: boolean
+          started_at?: string
+          stop_alerted_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       posts: {
         Row: {
           area_scope: string

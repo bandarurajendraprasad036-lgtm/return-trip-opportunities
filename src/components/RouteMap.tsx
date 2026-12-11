@@ -27,7 +27,7 @@ export function useRoute(from: string, to: string, enabled: boolean, points?: { 
 }
 
 /** Leaflet touches window, so it is loaded only in the browser once the route is known. */
-export function RouteMapView({ route }: { route: RouteResult }) {
+export function RouteMapView({ route, fromLabel = 'బయలుదేరే చోటు' }: { route: RouteResult; fromLabel?: string }) {
   const container = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
 
@@ -40,13 +40,13 @@ export function RouteMapView({ route }: { route: RouteResult }) {
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap' }).addTo(instance);
       const line = route.line.length ? route.line : [[route.from.latitude, route.from.longitude], [route.to.latitude, route.to.longitude]] as [number, number][];
       const path = L.polyline(line, { color: '#f5b800', weight: 5 }).addTo(instance);
-      L.circleMarker([route.from.latitude, route.from.longitude], { radius: 8, color: '#16a34a', fillOpacity: 1 }).addTo(instance).bindTooltip('బయలుదేరే చోటు');
+      L.circleMarker([route.from.latitude, route.from.longitude], { radius: 8, color: '#16a34a', fillOpacity: 1 }).addTo(instance).bindTooltip(fromLabel, { permanent: fromLabel !== 'బయలుదేరే చోటు' });
       L.circleMarker([route.to.latitude, route.to.longitude], { radius: 8, color: '#dc2626', fillOpacity: 1 }).addTo(instance).bindTooltip('గమ్యం');
       instance.fitBounds(path.getBounds(), { padding: [24, 24] });
       map = instance;
     }).catch(() => setFailed(true));
     return () => { cancelled = true; map?.remove(); };
-  }, [route]);
+  }, [route, fromLabel]);
 
   return failed
     ? <p role="alert" className="text-sm">మ్యాప్ రాలేదు; దూరం, సమయం పైన ఉన్నాయి</p>

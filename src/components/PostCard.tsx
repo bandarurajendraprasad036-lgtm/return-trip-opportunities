@@ -31,6 +31,7 @@ import { EditOwnPost } from '@/components/EditOwnPost';
 import { postBellSection } from '@/lib/post-bell-section';
 import { SocialActions } from '@/components/SocialActions';
 import { RouteMapButton } from '@/components/RouteMap';
+import { LiveShareButton, LiveTrackButton } from '@/components/LiveTracking';
 import { formatWeight } from '@/lib/load-options';
 
 export type Post = Database["public"]["Tables"]["posts"]["Row"];
@@ -154,6 +155,8 @@ export function PostCard({
     {!isJob && !hideDate && <><p translate="no" className="text-sm">{post.trip_date}</p><p className="text-sm">ప్రకటన తేదీ / సమయం: <time dateTime={post.created_at} translate="no">{bellDateTime(post.created_at)}</time></p></>}
     {!isJob && <Button variant="outline" className="h-auto min-h-11 w-full whitespace-normal" onClick={()=>void openDetails()} disabled={detailsBusy}><Info />వాహన వివరాలు చూడండి</Button>}
     {!isJob && <RouteMapButton from={post.from_place} to={post.to_place} postId={post.id} />}
+    {!isJob && meId === post.user_id && post.status === 'active' && <LiveShareButton postId={post.id} />}
+    {!isJob && <LiveTrackButton postId={post.id} to={post.to_place} meId={meId} />}
     {!isJob && <Dialog open={choicesOpen} onOpenChange={setChoicesOpen}><DialogContent className="max-h-[85svh] overflow-y-auto" aria-describedby={undefined}><DialogTitle>వాహన వివరాలు</DialogTitle>
       {(Object.keys(VEHICLE_DEMAND_SECTIONS) as VehiclePageKind[]).map(kind => <Button key={kind} variant={selectedCategory === kind ? 'default' : 'outline'} className="h-auto w-full whitespace-normal text-left" onClick={() => setSelectedCategory(kind)}><Bell />{VEHICLE_DEMAND_SECTIONS[kind]}</Button>)}
       {selectedCategory && <div className="space-y-3 border-t pt-3"><p translate="no" className="break-all font-bold">గుర్తింపు: {post.id}</p><PrivateBellDisplay /><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={sending} onClick={() => { setChoicesOpen(false); void openVehicle(true); }}><MessageCircle />చాట్</Button><Button variant="outline" asChild><a href={`/bell-board?section=${selectedCategory}`}>గంట కొట్టిన వాళ్ళ జాబితా</a></Button><VehicleDemandBell postId={post.id} ownerId={post.user_id} postRoute={post} category={selectedCategory} /></div></div>}

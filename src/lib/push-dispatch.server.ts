@@ -30,6 +30,8 @@ export async function dispatchPush() {
   if (availability.error) throw availability.error;
   const { sendAreaAlerts, sendPaymentReminders } = await import('./conversion-notices.server');
   await sendAreaAlerts(db).catch(error => console.error('area alerts failed', error instanceof Error ? error.message : error));
+  const { sendLiveTripNotices } = await import('./live-notices.server');
+  await sendLiveTripNotices(db).catch(error => console.error('live trip notices failed', error instanceof Error ? error.message : error));
   await sendPaymentReminders(db).catch(error => console.error('payment reminders failed', error instanceof Error ? error.message : error));
   // In-app notifications are already written by the dispatch steps above. Phone push waits for
   // the owner's own Firebase keys; deliveries stay pending so they are not lost meanwhile.
