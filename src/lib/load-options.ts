@@ -30,6 +30,11 @@ export function formatWeight(tons: number | string | null | undefined): string {
   return `${Number(value.toFixed(2))} టన్నులు`;
 }
 
+export const GOODS_NAMES = [
+  'బియ్యం బస్తాలు', 'సిమెంట్', 'ఇసుక', 'ఇటుకలు', 'కంకర', 'ఇనుము / స్టీల్', 'పత్తి', 'వడ్లు', 'మొక్కజొన్న', 'కూరగాయలు',
+  'పండ్లు', 'ఎరువులు', 'ఇంటి సామాను (షిఫ్టింగ్)', 'ఫర్నిచర్', 'కలప', 'బొగ్గు', 'పశువుల మేత', 'నీళ్ల ట్యాంకర్',
+];
+
 export const CAR_NAMES = [
   'Maruti Swift', 'Maruti Swift Dzire', 'Maruti Ertiga', 'Maruti WagonR', 'Maruti Alto', 'Maruti Baleno', 'Maruti Brezza', 'Maruti Eeco',
   'Hyundai i10', 'Hyundai i20', 'Hyundai Creta', 'Hyundai Verna', 'Hyundai Aura',

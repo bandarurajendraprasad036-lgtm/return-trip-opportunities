@@ -21,7 +21,7 @@ import { useAccountProgram } from "@/lib/use-account-program";
 import { AccountProfile } from "@/components/AccountProfile";
 import { capacityInput } from "@/lib/vehicle-experience";
 import { VEHICLE_TYPES, isCar } from '@/lib/vehicle-types';
-import { CAR_NAMES, WEIGHT_OPTIONS } from '@/lib/load-options';
+import { CAR_NAMES, GOODS_NAMES, WEIGHT_OPTIONS } from '@/lib/load-options';
 import { CarNamePicker } from '@/components/CarNamePicker';
 import { RouteSummary, useRoute } from '@/components/RouteMap';
 import { useAdminList } from '@/lib/admin-lists';
@@ -144,6 +144,7 @@ function NewPost() {
   const [fromPoint, setFromPoint] = useState<Coordinates | null>(null);
   const [toPoint, setToPoint] = useState<Coordinates | null>(null);
   const carNames = useAdminList('car_names', CAR_NAMES);
+  const goodsNames = useAdminList('goods_names', GOODS_NAMES);
   const { data: plannedRoute } = useRoute(f['from_place'] ?? '', f['to_place'] ?? '', !!fromPoint && !!toPoint, { from: fromPoint, to: toPoint });
   useEffect(() => {
     const profile = me?.profile;
@@ -281,7 +282,8 @@ function NewPost() {
           {field("trip_date", "తేదీ", "Date", { type: "date" })}
           <div className="space-y-1"><Label className="text-base">వాహనం రకం · Vehicle type</Label><select aria-label="వాహనం రకం · Vehicle type" value={f["vehicle_type"] ?? ""} onChange={event => setF({ ...f, vehicle_type: event.target.value, capacity_tons: '' })} className="h-12 w-full rounded-md border bg-card px-3 text-lg" required><option value="">ఎంచుకోండి · Choose</option>{VEHICLE_TYPES.map(type => <option key={type.value} value={type.value}>{type.te} · {type.en}</option>)}</select></div>
           {!isCar(f['vehicle_type']) && <div className="flex flex-col gap-1"><Label htmlFor="post-weight" className="text-base">{kind === 'owner' ? 'బరువు సామర్థ్యం · Capacity (KG / Tons)' : 'సరుకు బరువు · Load weight (KG / Tons)'}</Label><select id="post-weight" className="h-12 w-full rounded-md border bg-card px-3 text-lg" value={f['capacity_tons'] ?? ''} required disabled={busy} onChange={event => setF(prev => ({ ...prev, capacity_tons: event.target.value }))}><option value="">ఎంచుకోండి · Choose</option>{WEIGHT_OPTIONS.map(option => <option key={option.tons} value={String(option.tons)}>{option.te} · {option.en}</option>)}</select></div>}
-          {(kind === 'business' || !isCar(f['vehicle_type'])) && field("goods_type", kind === 'owner' ? "సరుకు పేరు (ఏ సరుకు తీసుకెళ్తారు)" : "సరుకు పేరు", "Goods name", { placeholder: "ఉదా: బియ్యం బస్తాలు, సిమెంట్, ఇసుక", required: true })}
+          {(kind === 'business' || !isCar(f['vehicle_type'])) && field("goods_type", kind === 'owner' ? "సరుకు పేరు (ఏ సరుకు తీసుకెళ్తారు)" : "సరుకు పేరు", "Goods name", { placeholder: "ఉదా: బియ్యం బస్తాలు, సిమెంట్, ఇసుక", required: true, list: 'goods-name-options' })}
+          <datalist id="goods-name-options">{goodsNames.map(name => <option key={name} value={name} />)}</datalist>
           {kind === "owner" && <>{isCar(f['vehicle_type']) ? <CarNamePicker value={f['vehicle_name'] ?? ''} options={carNames} disabled={busy} onChange={value => setF(prev => ({ ...prev, vehicle_name: value }))} /> : field("vehicle_name", "వాహనం పేరు", "Vehicle name", { placeholder: "e.g. Tata Ace, Ashok Leyland" })}{field("vehicle_number", "వాహనం నంబర్", "Vehicle number", { placeholder: "TS 09 AB 1234" })}{field("driver_name", "డ్రైవర్ పేరు", "Driver name")}{field("contact_phone", "మొబైల్ నంబర్", "Mobile number", { inputMode: "numeric", maxLength: 10 })}</>}
           <div className="flex items-center gap-3"><Button type="button" variant="outline" size="icon" className="size-16 shrink-0" disabled={busy} aria-label="వాహన ఫోటో జతచేయండి" onClick={() => photoInput.current?.click()}><Plus /></Button><span className="min-w-0 break-words" translate="no">{vehiclePhoto?.name || 'వాహన ఫోటో'}</span><Input ref={photoInput} className="hidden" type="file" accept="image/jpeg,image/png,image/webp" aria-label="వాహన ఫోటో" disabled={busy} onChange={event => { const file = event.target.files?.[0]; if (!file) return; if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) { toast.error('ఫోటో ఐదు మెగాబైట్లలోపు ఉండాలి'); event.target.value = ''; return; } setVehiclePhoto(file); }} /></div>
         </>

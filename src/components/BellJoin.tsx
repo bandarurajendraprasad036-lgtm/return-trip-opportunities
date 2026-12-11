@@ -26,7 +26,7 @@ export function BellJoin({children}:{children?:React.ReactNode}) {
  const [install,setInstall]=useState<InstallEvent|null>(null);const [installed,setInstalled]=useState(false);const [open,setOpen]=useState(false);const [touched,setTouched]=useState(false);const [profileRequest,setProfileRequest]=useState(false);
  const activating=useRef(false);const homeRung=useHomeBellRung();
  useEffect(()=>{setInstalled(localStorage.getItem('gayatri-installed-confirmed')==='1'||matchMedia('(display-mode: standalone)').matches);setTouched(localStorage.getItem('gayatri-home-bell-touched')==='1');const h=(e:Event)=>{e.preventDefault();setInstall(e as InstallEvent);};const done=()=>{localStorage.setItem('gayatri-installed-confirmed','1');setInstalled(true);setInstall(null);};window.addEventListener('beforeinstallprompt',h);window.addEventListener('appinstalled',done);return()=>{window.removeEventListener('beforeinstallprompt',h);window.removeEventListener('appinstalled',done);};},[]);
- useEffect(()=>{if(me&&window.location.hash==='#bell-referral'){setOpen(true);markHomeBellRung();setTouched(true);window.history.replaceState(window.history.state,'',window.location.pathname+window.location.search);}},[me]);
+ useEffect(()=>{if(me&&window.location.hash==='#bell-referral'){setOpen(true);markHomeBellRung(me?.id);setTouched(true);window.history.replaceState(window.history.state,'',window.location.pathname+window.location.search);}},[me]);
  const joined=!!me;const code=me?.profile?.referral_code??'';
  const share=()=>{if(code)void shareReferralWithImage(`మీ రిఫరల్ కోడ్: ${code}\n${referralLink(code)}`);};
  const activate=async()=>{if(!me||activating.current)return;activating.current=true;try{const permission=await requestBrowserPermission();if(permission==='denied'){if(shouldShowDeniedNotice())toast.info('మీ బ్రౌజర్ సెట్టింగ్స్ లో నోటిఫికేషన్ ఆన్ చేయండి',{id:BELL_STATUS_TOAST});return;}if(permission!=='granted')return;
@@ -34,7 +34,7 @@ export function BellJoin({children}:{children?:React.ReactNode}) {
   rememberBellStatus('granted');toast.success('నోటిఫికేషన్ ఆన్ అయింది',{id:BELL_STATUS_TOAST});
   try{const result=await enablePush();const saved=await supabase.from('notification_preferences').upsert({user_id:me.id,enabled:true});if(saved.error)throw saved.error;if(result.status==='registered'&&result.token)await register({data:{id:pushDeviceId(),token:result.token,sound:deviceSound()}});await markAccountBellActivated(me.id);await supabase.rpc('ensure_my_referral_code');await qc.invalidateQueries({queryKey:['me']});}catch(e){console.warn('bell background registration incomplete',e);}
  }finally{activating.current=false;}};
- const click=async()=>{markHomeBellRung();setTouched(true);playTapBell();setOpen(true);if(!installed&&install){try{await install.prompt();}catch{toast.info('మీ బ్రౌజర్ లో డౌన్లోడ్ ఎంచుకోండి');}setInstall(null);}if(me){
+ const click=async()=>{markHomeBellRung(me?.id);setTouched(true);playTapBell();setOpen(true);if(!installed&&install){try{await install.prompt();}catch{toast.info('మీ బ్రౌజర్ లో డౌన్లోడ్ ఎంచుకోండి');}setInstall(null);}if(me){
   // Notifications turn on for every signed-in account, including pending (incomplete-profile) users, while the tap still counts as a user gesture.
   void activate();
   try{await requireCompleteProfile();}catch(error){if(isProfileRequired(error)){setOpen(false);setProfileRequest(true);}else toast.error(bellErrorMessage(error));return;}

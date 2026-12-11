@@ -12,15 +12,15 @@ const ACCOUNT_BELL_QUERY = 'account-home-bell';
  * Records that the big home bell was rung. For a signed-in user it is also saved on the account,
  * so the bell stays on permanently across phones, browsers and logins.
  */
-export function markHomeBellRung() {
+export function markHomeBellRung(userId?: string) {
   try { localStorage.setItem(KEY, '1'); } catch { /* The account record below is authoritative. */ }
   window.dispatchEvent(new Event(EVENT));
-  void supabase.auth.getUser().then(async ({ data }) => {
-    const userId = data.user?.id;
-    if (!userId) return;
-    const saved = await supabase.from('notification_preferences').upsert({ user_id: userId, enabled: true }, { onConflict: 'user_id' });
-    if (saved.error) console.error('home bell save failed', saved.error.message);
-  });
+  if (!userId) return;
+  // Saving must never block ringing the bell.
+  void Promise.resolve()
+    .then(() => supabase.from('notification_preferences').upsert({ user_id: userId, enabled: true }, { onConflict: 'user_id' }))
+    .then(saved => { if (saved?.error) console.error('home bell save failed', saved.error.message); })
+    .catch(() => { /* Device record still keeps the bell on. */ });
 }
 
 /** True once the bell was rung on this device or saved on the signed-in account. */

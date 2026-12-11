@@ -1,5 +1,5 @@
 export const ADMIN_LISTS_KEY = 'admin_lists';
-export const ADMIN_LIST_NAMES = ['car_names', 'goods_names', 'places'] as const;
+export const ADMIN_LIST_NAMES = ['car_names', 'goods_names'] as const;
 export type AdminListName = typeof ADMIN_LIST_NAMES[number];
 
 /** Defaults live in code; the admin's additions and deletions are stored so defaults stay editable. */
