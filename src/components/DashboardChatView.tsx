@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { formatWeight } from '@/lib/load-options';
 import { SignedImg } from '@/components/SignedImg';
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -70,7 +71,7 @@ export function DashboardChat({ userId, postId }: { userId: string; postId?: str
   const [sendError, setSendError] = useState("");
   const [phoneConsent, setPhoneConsent] = useState(false);
   const [phone, setPhone] = useState('');
-  const [file, setFile] = useState<File | null>(null);
+  const [image, setImage] = useState<File | null>(null);
 
   const [imageUrl, setImageUrl] = useState('');
   const [translatedIncoming, setTranslatedIncoming] = useState<Record<string, string>>({});
@@ -309,7 +310,7 @@ export function DashboardChat({ userId, postId }: { userId: string; postId?: str
           {contextPost.module === "vehicle" ? (
             <>
               <p>{contextPost.from_place} → {contextPost.to_place}</p>
-              <p>{contextPost.vehicle_type} {contextPost.capacity_tons != null && `· ${contextPost.capacity_tons} టన్నులు · tons`} · {contextPost.trip_date}</p>
+              <p>{contextPost.vehicle_type} {contextPost.capacity_tons != null && `· ${formatWeight(contextPost.capacity_tons)}`} · {contextPost.trip_date}</p>
             </>
           ) : (
             <p>{contextPost.location}</p>

@@ -14,7 +14,7 @@ import { registerPushDevice } from '@/lib/push-client';
 import { referralLink } from '@/lib/account-program';
 import { supabase } from '@/integrations/supabase/client';
 import { shareReferralWithImage } from '@/lib/share-referral';
-import { markHomeBellRung } from '@/lib/home-bell';
+import { markHomeBellRung, useHomeBellRung } from '@/lib/home-bell';
 import { requestBrowserPermission, shouldShowDeniedNotice, rememberBellStatus, BELL_STATUS_TOAST } from '@/lib/browser-notifications';
 import { bellErrorMessage, isProfileRequired, requireCompleteProfile, retryBell } from '@/lib/bell-request';
 import { ProfileRequest } from '@/components/ProfileRequest';
@@ -24,7 +24,7 @@ type InstallEvent=Event&{prompt:()=>Promise<void>};
 export function BellJoin({children}:{children?:React.ReactNode}) {
  const {data:me,isPending,isError,refetch}=useMe();const qc=useQueryClient();const register=registerPushDevice;
  const [install,setInstall]=useState<InstallEvent|null>(null);const [installed,setInstalled]=useState(false);const [open,setOpen]=useState(false);const [touched,setTouched]=useState(false);const [profileRequest,setProfileRequest]=useState(false);
- const activating=useRef(false);
+ const activating=useRef(false);const homeRung=useHomeBellRung();
  useEffect(()=>{setInstalled(localStorage.getItem('gayatri-installed-confirmed')==='1'||matchMedia('(display-mode: standalone)').matches);setTouched(localStorage.getItem('gayatri-home-bell-touched')==='1');const h=(e:Event)=>{e.preventDefault();setInstall(e as InstallEvent);};const done=()=>{localStorage.setItem('gayatri-installed-confirmed','1');setInstalled(true);setInstall(null);};window.addEventListener('beforeinstallprompt',h);window.addEventListener('appinstalled',done);return()=>{window.removeEventListener('beforeinstallprompt',h);window.removeEventListener('appinstalled',done);};},[]);
  useEffect(()=>{if(me&&window.location.hash==='#bell-referral'){setOpen(true);markHomeBellRung();setTouched(true);window.history.replaceState(window.history.state,'',window.location.pathname+window.location.search);}},[me]);
  const joined=!!me;const code=me?.profile?.referral_code??'';
@@ -42,7 +42,7 @@ export function BellJoin({children}:{children?:React.ReactNode}) {
  }};
  return <><Button type="button" variant="ghost" onClick={()=>void click()} aria-label="గంట కొట్టండి · Ring the bell" className={children?'home-temple-trigger':'home-bell mx-auto grid size-20 place-items-center text-gold'}>{children??<Bell className="size-16"/>}</Button><p className="text-center text-2xl font-extrabold text-gold">ఏది కావాలన్నా గంట కొట్టు</p><p className="text-center text-lg font-bold">గంట కొట్టండి - నోటిఫికేషన్ ఆన్ అవుతుంది</p><p className="text-center text-base">{PROFILE_ACCESS_MESSAGE}</p>
  <div className="home-action-row" aria-label="గంట కింద ఎంపికలు">
- <Button variant="outline" className={`home-action ${touched ? '' : 'homeRow-reminder'}`} onClick={()=>void click()}><Bell className="size-5" /><span>గంట కొట్టండి</span></Button>
+ <Button variant="outline" className={`home-action ${touched || homeRung ? '' : 'homeRow-reminder'}`} onClick={()=>void click()}><Bell className="size-5" /><span>గంట కొట్టండి</span></Button>
  <InstallButton homeRow remind />
  <Button asChild variant="outline" className="home-action"><Link to="/dashboard"><LayoutDashboard className="size-5" /><span>నా పేజీ తెరవండి</span></Link></Button>
  </div>

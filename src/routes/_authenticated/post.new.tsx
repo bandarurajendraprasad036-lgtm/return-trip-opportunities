@@ -21,6 +21,10 @@ import { useAccountProgram } from "@/lib/use-account-program";
 import { AccountProfile } from "@/components/AccountProfile";
 import { capacityInput } from "@/lib/vehicle-experience";
 import { VEHICLE_TYPES, isCar } from '@/lib/vehicle-types';
+import { CAR_NAMES, WEIGHT_OPTIONS } from '@/lib/load-options';
+import { CarNamePicker } from '@/components/CarNamePicker';
+import { RouteSummary, useRoute } from '@/components/RouteMap';
+import { useAdminList } from '@/lib/admin-lists';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { JobSuggestionInput } from '@/components/JobSuggestionInput';
 import { generalWorkValue, jobPostIdentity, WORK_SUGGESTIONS } from '@/lib/job-entry';
@@ -139,6 +143,8 @@ function NewPost() {
   const [contentError, setContentError] = useState('');
   const [fromPoint, setFromPoint] = useState<Coordinates | null>(null);
   const [toPoint, setToPoint] = useState<Coordinates | null>(null);
+  const carNames = useAdminList('car_names', CAR_NAMES);
+  const { data: plannedRoute } = useRoute(f['from_place'] ?? '', f['to_place'] ?? '', !!fromPoint && !!toPoint, { from: fromPoint, to: toPoint });
   useEffect(() => {
     const profile = me?.profile;
     if (!profile) return;
@@ -181,7 +187,7 @@ function NewPost() {
     if (!program) { toast.error("ముందుగా వివరాలు నింపండి · Complete profile first"); return; }
     const schema = isJob
       ? z.object({ location: txt(80), skill: txt(100), salary: z.string().trim().max(40).optional(), description: z.string().trim().max(500).optional(), contact_phone: z.string().trim().max(15).optional(), category: z.string().max(30).optional(), show_contact: z.string().optional() })
-      : z.object({ from_place: txt(80), to_place: txt(80), trip_date: txt(10), ...(kind === "owner" ? { vehicle_type: txt(60), vehicle_name: z.string().trim().max(60).optional(), vehicle_number: z.string().trim().max(20).optional(), driver_name: z.string().trim().max(60).optional() } : { goods_type: txt(80) }), description: z.string().trim().max(500).optional(), contact_phone: z.string().trim().max(15).optional() });
+      : z.object({ from_place: txt(80), to_place: txt(80), trip_date: txt(10), ...(kind === "owner" ? { vehicle_type: txt(60), vehicle_name: isCar(f['vehicle_type']) ? txt(60) : z.string().trim().max(60).optional(), vehicle_number: z.string().trim().max(20).optional(), driver_name: z.string().trim().max(60).optional(), goods_type: isCar(f['vehicle_type']) ? z.string().trim().max(80).optional() : txt(80) } : { goods_type: txt(80) }), description: z.string().trim().max(500).optional(), contact_phone: z.string().trim().max(15).optional() });
     setContentError('');
     const { company_name: companyName = '', vacancies = '', ...fields } = f;
     const employerInfo = kind === 'employer' ? [companyName.trim() && `కంపెనీ · Company: ${companyName.trim()}`, vacancies.trim() && `ఖాళీలు · Vacancies: ${vacancies.trim()}`].filter(Boolean).join('\n') : '';
@@ -270,12 +276,13 @@ function NewPost() {
         <>
           <div><Label htmlFor="post-from">నుండి · From</Label><IndiaPlaceInput id="post-from" value={f['from_place'] ?? ''} disabled={busy} maxLength={80} onChange={value => { setF(prev => ({ ...prev, from_place: value })); setFromPoint(null); }} onSelect={setFromPoint} /></div>
           <div><Label htmlFor="post-to">వరకు · To</Label><IndiaPlaceInput id="post-to" value={f['to_place'] ?? ''} disabled={busy} maxLength={80} onChange={value => { setF(prev => ({ ...prev, to_place: value })); setToPoint(null); }} onSelect={setToPoint} /></div>
+          {fromPoint && toPoint && plannedRoute && <RouteSummary route={plannedRoute} />}
           {(!fromPoint || !toPoint) && <p className="text-sm text-muted-foreground">రెండు ఊర్లను జాబితా నుండి నొక్కి ఎంచుకోండి; లేకపోతే పరిధి సూచనలు రావు, పేరుతో సరిపోలిక కొనసాగుతుంది · Tap both places from the list for radius alerts; name matching remains.</p>}
           {field("trip_date", "తేదీ", "Date", { type: "date" })}
           <div className="space-y-1"><Label className="text-base">వాహనం రకం · Vehicle type</Label><select aria-label="వాహనం రకం · Vehicle type" value={f["vehicle_type"] ?? ""} onChange={event => setF({ ...f, vehicle_type: event.target.value, capacity_tons: '' })} className="h-12 w-full rounded-md border bg-card px-3 text-lg" required><option value="">ఎంచుకోండి · Choose</option>{VEHICLE_TYPES.map(type => <option key={type.value} value={type.value}>{type.te} · {type.en}</option>)}</select></div>
-          {!isCar(f['vehicle_type']) && field("capacity_tons", "బరువు సామర్థ్యం (టన్నులు)", "Capacity (tons)", { type: "number", min: "0.1", max: "100", step: "0.1", required: true })}
-          {kind === "owner" && <>{field("vehicle_name", "వాహనం పేరు", "Vehicle name", { placeholder: "e.g. Tata Ace, Ashok Leyland" })}{field("vehicle_number", "వాహనం నంబర్", "Vehicle number", { placeholder: "TS 09 AB 1234" })}{field("driver_name", "డ్రైవర్ పేరు", "Driver name")}{field("contact_phone", "మొబైల్ నంబర్", "Mobile number", { inputMode: "numeric", maxLength: 10 })}</>}
-          {kind === "business" && field("goods_type", "సరుకు రకం", "Goods type", { placeholder: "e.g. Rice bags, Cement" })}
+          {!isCar(f['vehicle_type']) && <div className="flex flex-col gap-1"><Label htmlFor="post-weight" className="text-base">{kind === 'owner' ? 'బరువు సామర్థ్యం · Capacity (KG / Tons)' : 'సరుకు బరువు · Load weight (KG / Tons)'}</Label><select id="post-weight" className="h-12 w-full rounded-md border bg-card px-3 text-lg" value={f['capacity_tons'] ?? ''} required disabled={busy} onChange={event => setF(prev => ({ ...prev, capacity_tons: event.target.value }))}><option value="">ఎంచుకోండి · Choose</option>{WEIGHT_OPTIONS.map(option => <option key={option.tons} value={String(option.tons)}>{option.te} · {option.en}</option>)}</select></div>}
+          {(kind === 'business' || !isCar(f['vehicle_type'])) && field("goods_type", kind === 'owner' ? "సరుకు పేరు (ఏ సరుకు తీసుకెళ్తారు)" : "సరుకు పేరు", "Goods name", { placeholder: "ఉదా: బియ్యం బస్తాలు, సిమెంట్, ఇసుక", required: true })}
+          {kind === "owner" && <>{isCar(f['vehicle_type']) ? <CarNamePicker value={f['vehicle_name'] ?? ''} options={carNames} disabled={busy} onChange={value => setF(prev => ({ ...prev, vehicle_name: value }))} /> : field("vehicle_name", "వాహనం పేరు", "Vehicle name", { placeholder: "e.g. Tata Ace, Ashok Leyland" })}{field("vehicle_number", "వాహనం నంబర్", "Vehicle number", { placeholder: "TS 09 AB 1234" })}{field("driver_name", "డ్రైవర్ పేరు", "Driver name")}{field("contact_phone", "మొబైల్ నంబర్", "Mobile number", { inputMode: "numeric", maxLength: 10 })}</>}
           <div className="flex items-center gap-3"><Button type="button" variant="outline" size="icon" className="size-16 shrink-0" disabled={busy} aria-label="వాహన ఫోటో జతచేయండి" onClick={() => photoInput.current?.click()}><Plus /></Button><span className="min-w-0 break-words" translate="no">{vehiclePhoto?.name || 'వాహన ఫోటో'}</span><Input ref={photoInput} className="hidden" type="file" accept="image/jpeg,image/png,image/webp" aria-label="వాహన ఫోటో" disabled={busy} onChange={event => { const file = event.target.files?.[0]; if (!file) return; if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) { toast.error('ఫోటో ఐదు మెగాబైట్లలోపు ఉండాలి'); event.target.value = ''; return; } setVehiclePhoto(file); }} /></div>
         </>
       )}
