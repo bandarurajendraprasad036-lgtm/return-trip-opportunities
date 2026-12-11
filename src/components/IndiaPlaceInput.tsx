@@ -1,7 +1,9 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { findPlaces, placeShards, type PlaceRow, type Coordinates } from '@/lib/india-places';
+import { findPlaces, normalizePlace, placeShards, type PlaceRow, type Coordinates } from '@/lib/india-places';
+import { useAdminLists } from '@/lib/admin-lists';
+import { parsePlaceItem } from '@/lib/admin-lists-schema';
 
 // Our own bundled village list (no map, no external lookup); shard files are cached for instant repeat searches.
 const shardCache = new Map<string, Promise<PlaceRow[] | null>>();
@@ -47,7 +49,19 @@ export function IndiaPlaceInput({
 }) {
   const generated = useId();
   const listId = `${id ?? generated}-options`;
-  const [rows, setRows] = useState<PlaceRow[]>([]);
+  const [foundRows, setRows] = useState<PlaceRow[]>([]);
+  const { data: adminLists } = useAdminLists();
+  // Admin-added towns come first; admin-hidden names are dropped from the bundled list.
+  const rows = useMemo(() => {
+    const hidden = new Set((adminLists?.places?.removed ?? []).map(normalizePlace));
+    const query = normalizePlace(value);
+    const extra: PlaceRow[] = query.length < 2 ? [] : (adminLists?.places?.added ?? [])
+      .map(parsePlaceItem)
+      .filter(place => place !== null && normalizePlace(place.name).startsWith(query) && !hidden.has(normalizePlace(place.name)))
+      .map(place => [`admin:${place!.name}`, place!.name, '', '', place!.latitude, place!.longitude, [], 0]);
+    const extraNames = new Set(extra.map(row => normalizePlace(row[1])));
+    return [...extra, ...foundRows.filter(row => !hidden.has(normalizePlace(row[1])) && !extraNames.has(normalizePlace(row[1])))];
+  }, [adminLists, foundRows, value]);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(false);

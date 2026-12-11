@@ -11,7 +11,7 @@ export const findAiMatches = createServerFn({ method: "POST" })
     return { text };
   })
   .handler(async ({ data, context }) => {
-    const { generateResponse, GatewayError } = await import("@lovable.dev/ai-gateway");
+    const { generateResponse, GatewayError } = await import("@/lib/ai-gateway.server");
     const { data: posts, error } = await context.supabase
       .from("posts")
       .select("id,module,kind,title,location,skill,salary,from_place,to_place,trip_date,vehicle_type,goods_type")

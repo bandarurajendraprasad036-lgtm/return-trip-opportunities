@@ -7,7 +7,7 @@ export const checkPostText = createServerFn({ method: "POST" })
   .inputValidator((input: { text: string }) => ({ text: String(input?.text ?? "").slice(0, 3000) }))
   .handler(async ({ data,context }) => {
     if (data.text.trim().length < 2) return { ok: true };
-    const { generateResponse } = await import("@lovable.dev/ai-gateway");
+    const { generateResponse } = await import("@/lib/ai-gateway.server");
     try {
       const res = await generateResponse({
         model: "openai/gpt-6-astra",

@@ -2,7 +2,7 @@
 export async function authenticateCronRequest(
   request: Request,
 ): Promise<Response | null> {
-  const secrets = [process.env['CRON_SECRET'], process.env['LOVABLE_CRON_SECRET']].filter((value): value is string => !!value)
+  const secrets = [process.env['CRON_SECRET']].filter((value): value is string => !!value)
 
   if (secrets.length === 0) {
     return new Response('Server configuration error', { status: 500 })

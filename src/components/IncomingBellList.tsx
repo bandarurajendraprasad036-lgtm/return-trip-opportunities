@@ -44,6 +44,8 @@ export function IncomingBellList({ section, post, hideEmpty = false }: { section
     if (result.error || !pair) { toast.error('సంభాషణ తెరుచుకోలేదు. మళ్లీ ప్రయత్నించండి'); return; }
     await nav({ to: '/chat/$userId', params: { userId: pair.other_id }, search: { post: source === 'free' ? undefined : pair.post_id ?? undefined } });
   }
+  // An empty list is noise for the owner; show the section only once someone has rung.
+  if (!isPending && !isError && !rows.length) return null;
   return <section data-subscription-exempt className="space-y-3 border-y py-4" aria-label="మీ ప్రకటనకు గంట కొట్టిన వాళ్ళు">
     <h2 className="text-xl font-bold">{post && !rows.some(row => row.can_delete) ? 'ఈ ప్రకటనకు గంట కొట్టిన వాళ్ళు' : 'మీ ప్రకటనకు గంట కొట్టిన వాళ్ళు'}</h2>
     {isPending ? <p role="status">జాబితా వస్తోంది</p> : isError ? <p role="alert">జాబితా రాలేదు. మళ్లీ ప్రయత్నించండి</p> : !rows.length ? <p>మీ ప్రకటనకు ఇంకా ఎవరూ గంట కొట్టలేదు</p> : rows.map(row => {

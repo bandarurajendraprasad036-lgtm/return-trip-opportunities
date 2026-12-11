@@ -10,6 +10,9 @@ import { toast } from "sonner";
 import { AdminRegionalBroadcast } from "@/components/AdminRegionalBroadcast";
 import { AdminTextEditor } from "@/components/AdminTextEditor";
 import { AdminListsEditor } from "@/components/AdminListsEditor";
+import { AdminPlacesEditor } from "@/components/AdminPlacesEditor";
+import { AdminNotificationSettings } from "@/components/AdminNotificationSettings";
+import { AdminNotificationRules } from "@/components/AdminNotificationRules";
 import { ProviderContacts } from "@/components/ProviderContacts";
 import { DashboardChat } from "@/components/DashboardChatView";
 import { CallManager } from "@/components/CallManager";
@@ -207,6 +210,9 @@ function Admin() {
       {/* యాప్‌లోని ఏ రాతనైనా మార్చడం / దాచడం */}
       <AdminTextEditor />
       <AdminListsEditor />
+      <AdminPlacesEditor />
+      <AdminNotificationSettings />
+      <AdminNotificationRules />
 
       {/* 3. యూజర్ డ్యాష్‌బోర్డ్ స్క్రిప్ట్ ఎడిటర్ */}
       <section className="space-y-2 rounded-xl border bg-card p-3">

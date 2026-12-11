@@ -1,5 +1,20 @@
 export const ADMIN_LISTS_KEY = 'admin_lists';
-export const ADMIN_LIST_NAMES = ['car_names', 'goods_names'] as const;
+export const ADMIN_LIST_NAMES = ['car_names', 'goods_names', 'places'] as const;
+
+/** Admin towns are stored as "పేరు @ lat,lng" so maps and routes get real coordinates. */
+export type AdminPlace = { name: string; latitude: number; longitude: number };
+const PLACE_ITEM = /^(.+?) @ (-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/;
+
+export function parsePlaceItem(item: string): AdminPlace | null {
+  const match = PLACE_ITEM.exec(item);
+  if (!match) return null;
+  const latitude = Number(match[2]);
+  const longitude = Number(match[3]);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+  return { name: match[1]!.trim(), latitude, longitude };
+}
+
+export const placeItem = (place: AdminPlace) => `${place.name} @ ${place.latitude.toFixed(5)},${place.longitude.toFixed(5)}`;
 export type AdminListName = typeof ADMIN_LIST_NAMES[number];
 
 /** Defaults live in code; the admin's additions and deletions are stored so defaults stay editable. */

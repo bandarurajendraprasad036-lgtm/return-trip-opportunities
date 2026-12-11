@@ -1,12 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
+import { NOTIFICATION_SETTINGS_KEY, parseNotificationSettings } from '@/lib/notification-settings';
 
 type Db = SupabaseClient<Database>;
 
-export const PAYMENT_REMINDER = 'నమస్కారం అండి 🙏 మీకు నిరంతరం ఉపాధి & వాహన సమాచారం అందించడానికి మా \'గాయత్రి వన్\' సంస్థ నడవాలి. దయచేసి అర్థం చేసుకొని మీ అకౌంట్ యాక్టివేట్ చేసుకోగలరని మనవి';
+export { DEFAULT_PAYMENT_REMINDER as PAYMENT_REMINDER } from '@/lib/notification-settings';
 const AREA_ALERT_MARK = 'మా గాయత్రి వన్ ద్వారా';
 const CURSOR_KEY = 'area_alert_cursor';
-const AREA_ALERT_GAP_MS = 3 * 60 * 60_000;
 const MAX_EVENTS_PER_RUN = 20;
 const MAX_RECIPIENTS_PER_EVENT = 200;
 const MAX_REMINDERS_PER_RUN = 300;
@@ -58,8 +58,16 @@ async function newEvents(db: Db, since: string): Promise<CustomerEvent[]> {
   ].sort((a, b) => a.at.localeCompare(b.at)).slice(0, MAX_EVENTS_PER_RUN);
 }
 
+async function loadSettings(db: Db) {
+  const { data } = await db.from('app_settings').select('value').eq('key', NOTIFICATION_SETTINGS_KEY).maybeSingle();
+  return parseNotificationSettings(data?.value);
+}
+
 /** Real social proof: when someone actually gets a customer, tell others of that work in the same town. */
 export async function sendAreaAlerts(db: Db, now = new Date()) {
+  const settings = await loadSettings(db);
+  if (!settings.areaAlertsEnabled) return { events: 0, sent: 0 };
+  const gapMs = settings.areaAlertGapHours * 60 * 60_000;
   const cursor = await db.from('app_settings').select('value').eq('key', CURSOR_KEY).maybeSingle();
   if (cursor.error) throw cursor.error;
   if (!cursor.data) {
@@ -92,7 +100,7 @@ export async function sendAreaAlerts(db: Db, now = new Date()) {
     const nearby = (located.data ?? []).filter(row => normalize(row.location) === target).map(row => row.id).slice(0, MAX_RECIPIENTS_PER_EVENT);
     if (!nearby.length) continue;
 
-    const recent = await db.from('notifications').select('user_id').in('user_id', nearby).like('message', `%${AREA_ALERT_MARK}%`).gt('created_at', new Date(now.getTime() - AREA_ALERT_GAP_MS).toISOString());
+    const recent = await db.from('notifications').select('user_id').in('user_id', nearby).like('message', `%${AREA_ALERT_MARK}%`).gt('created_at', new Date(now.getTime() - gapMs).toISOString());
     if (recent.error) continue;
     const alreadyTold = new Set((recent.data ?? []).map(row => row.user_id));
     const message = areaAlertMessage(vehicle ? 'vehicle' : workKind(program.data.category, program.data.occupation), area.trim());
@@ -109,9 +117,11 @@ export async function sendAreaAlerts(db: Db, now = new Date()) {
 
 /** One polite activation reminder a day (after 9 AM India time) for users who have not paid. */
 export async function sendPaymentReminders(db: Db, now = new Date()) {
-  if (indiaHour(now) < 9) return { sent: 0 };
+  const settings = await loadSettings(db);
+  if (!settings.paymentReminderEnabled || indiaHour(now) < settings.paymentReminderHour) return { sent: 0 };
+  const message = settings.paymentReminderText;
   const dayStart = indiaDayStart(now);
-  const told = await db.from('notifications').select('user_id').eq('message', PAYMENT_REMINDER).gte('created_at', dayStart);
+  const told = await db.from('notifications').select('user_id').eq('message', message).gte('created_at', dayStart);
   if (told.error) throw told.error;
   const alreadyTold = new Set((told.data ?? []).map(row => row.user_id));
   const members = await db.from('account_programs').select('user_id').limit(5000);
@@ -125,7 +135,7 @@ export async function sendPaymentReminders(db: Db, now = new Date()) {
       db.rpc('has_role', { _user_id: user_id, _role: 'admin' }),
     ]);
     if (paid.error || admin.error || paid.data || admin.data) continue;
-    const inserted = await db.from('notifications').insert({ user_id, message: PAYMENT_REMINDER });
+    const inserted = await db.from('notifications').insert({ user_id, message });
     if (!inserted.error) sent += 1;
   }
   return { sent };

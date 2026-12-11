@@ -7,7 +7,8 @@ export async function dispatchPush() {
   if (expiredCalls.error) throw expiredCalls.error;
   const {cleanupExpiredEvidence}=await import('./evidence-cleanup.server');
   await cleanupExpiredEvidence().catch(error => console.error('evidence cleanup failed', error instanceof Error ? error.message : error));
-  const key = process.env['LOVABLE_API_KEY']; const connection = process.env['FIREBASE_MESSAGING_API_KEY'];
+  const { firebaseServiceAccount, sendFcm } = await import('./fcm.server');
+  const firebase = firebaseServiceAccount();
   const expiredGroups = await db.rpc('cleanup_expired_bell_groups');
   if (expiredGroups.error) throw expiredGroups.error;
   const { cleanupRemovedAccountFiles } = await import('./storage-cleanup.server');
@@ -34,8 +35,8 @@ export async function dispatchPush() {
   await sendLiveTripNotices(db).catch(error => console.error('live trip notices failed', error instanceof Error ? error.message : error));
   await sendPaymentReminders(db).catch(error => console.error('payment reminders failed', error instanceof Error ? error.message : error));
   // In-app notifications are already written by the dispatch steps above. Phone push waits for
-  // the owner's own Firebase keys; deliveries stay pending so they are not lost meanwhile.
-  if (!key || !connection) return { processed: 0, push: 'not_configured' as const };
+  // the owner's own Firebase service account; deliveries stay pending so they are not lost meanwhile.
+  if (!firebase) return { processed: 0, push: 'not_configured' as const };
   const claimed = await db.rpc('claim_push_deliveries');
   if (claimed.error) throw claimed.error;
   const rows = claimed.data ?? [];
@@ -58,10 +59,7 @@ export async function dispatchPush() {
     const safeData = phoneNoticeData(notice.data, route?.data?.module === 'vehicle' ? route.data : null);
     let status = 503, body = '';
     try {
-      const response = await fetch('https://connector-gateway.lovable.dev/firebase_messaging/v1/projects/_/messages:send', {
-        method: 'POST', headers: { Authorization: `Bearer ${key}`, 'X-Connection-Api-Key': connection, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: { token: device.data.token, data: { ...safeData, silent: String(policy.silent) }, webpush: { headers: { TTL: '300', Urgency: 'high' } } } }),
-      });
+      const response = await sendFcm(firebase, { token: device.data.token, data: { ...safeData, silent: String(policy.silent) }, webpush: { headers: { TTL: '300', Urgency: 'high' } } });
       status = response.status;
       if (!response.ok) { body = await response.text(); console.error(`FCM send failed [${status}]: ${body.replaceAll(device.data.token, '[device]')}`); }
     } catch { body = 'Network unavailable'; }

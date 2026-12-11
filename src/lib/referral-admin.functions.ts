@@ -39,7 +39,7 @@ export const askReferrals = createServerFn({ method: "POST" })
     await assertAdmin(context.supabase, context.userId);
     if (!data.q) throw new Error("ప్రశ్న రాయండి / Type a question");
     const rows = await loadRows(context.supabase);
-    const { generateResponse } = await import("@lovable.dev/ai-gateway");
+    const { generateResponse } = await import("@/lib/ai-gateway.server");
     const now = new Date().toISOString().slice(0, 10);
     const res = await generateResponse({
       model: "openai/gpt-6-astra",
