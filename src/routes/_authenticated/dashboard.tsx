@@ -33,6 +33,7 @@ import { IncomingBellList } from "@/components/IncomingBellList";
 import { z } from "zod";
 import { DashboardGroups } from "@/components/DashboardGroups";
 import { POST_LIST_COLUMNS } from "@/lib/post-access";
+import { DashboardMyItems } from "@/components/DashboardMyItems";
 import type { Post } from "@/components/PostCard";
 import { jobIsVisible } from "@/lib/post-publication";
 import { dashboardCounts } from "@/lib/dashboard-counts";
@@ -394,7 +395,7 @@ function Dashboard() {
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Link to="/post" className={tile}>
+        <Link to="/post/new" className={tile}>
           <PlusCircle className="size-6 text-primary" />
           <span className="text-xs">కొత్త పోస్ట్</span>
         </Link>
@@ -413,7 +414,7 @@ function Dashboard() {
           </span>
         </Link>
 
-        <Link to="/feed" search={{}} className={tile}>
+        <Link to="/my-posts" className={tile}>
           <Briefcase className="size-6 text-emerald-600" />
           <span className="text-xs">నా పోస్టులు ({data?.posts ?? 0})</span>
         </Link>
@@ -490,6 +491,7 @@ function Dashboard() {
 
       <DashboardGroups />
       <Prime99Payment />
+      {me && <DashboardMyItems userId={me.id} />}
       <AccountProfile />
       <CommunicationSettings />
       <NotificationSettings />

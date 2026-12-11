@@ -1,9 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
+import { NOTIFICATION_SETTINGS_KEY, parseNotificationSettings } from '@/lib/notification-settings';
 
 type Db = SupabaseClient<Database>;
 
-const STOP_ALERT_MS = 10 * 60_000;
 const STILL_SHARING_MS = 5 * 60_000;
 
 async function customersOf(db: Db, postId: string) {
@@ -31,8 +31,16 @@ async function notifyOnce(db: Db, recipients: string[], message: string, since: 
   return sent.error ? 0 : rows.length;
 }
 
+async function loadSettings(db: Db) {
+  const { data } = await db.from('app_settings').select('value').eq('key', NOTIFICATION_SETTINGS_KEY).maybeSingle();
+  return parseNotificationSettings(data?.value);
+}
+
 /** Tells booked customers when the vehicle starts, and owner + customers when it stops for 10 minutes. */
 export async function sendLiveTripNotices(db: Db, now = new Date(), stillSharingMs = STILL_SHARING_MS) {
+  const settings = await loadSettings(db);
+  if (!settings.liveTripAlertsEnabled) return { started: 0, stopped: 0 };
+  const stopAlertMs = settings.stopAlertMinutes * 60_000;
   let started = 0;
   let stopped = 0;
   const sharingSince = new Date(now.getTime() - stillSharingMs).toISOString();
@@ -46,9 +54,9 @@ export async function sendLiveTripNotices(db: Db, now = new Date(), stillSharing
 
     started += await notifyOnce(db, customers, `మీరు బుక్ చేసిన వాహనం${route} బయలుదేరింది. లైవ్ ట్రాకింగ్ చూడండి`, row.started_at);
 
-    if (now.getTime() - new Date(row.moved_at).getTime() >= STOP_ALERT_MS) {
+    if (now.getTime() - new Date(row.moved_at).getTime() >= stopAlertMs) {
       const recipients = [...new Set([post.data?.user_id ?? row.driver_id, ...customers])];
-      stopped += await notifyOnce(db, recipients, `వాహనం${route} 10 నిమిషాలుగా ఒకే చోట ఆగి ఉంది`, row.moved_at);
+      stopped += await notifyOnce(db, recipients, `వాహనం${route} ${settings.stopAlertMinutes} నిమిషాలుగా ఒకే చోట ఆగి ఉంది`, row.moved_at);
     }
   }
   return { started, stopped };

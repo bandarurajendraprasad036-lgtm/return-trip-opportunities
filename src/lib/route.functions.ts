@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 
 // Free OpenStreetMap services: Nominatim for place names, the public OSRM server for road routes.
 const USER_AGENT = 'GayatriOne/1.0 (+https://gayatrione.com)';
@@ -59,6 +60,16 @@ async function geocodeOnce(name: string): Promise<RoutePoint | null> {
   remember(placeCache, key, found);
   return found;
 }
+
+/** Coordinates for a town name, used when the admin adds a town. Admins only. */
+export const lookupPlace = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ name: z.string().trim().min(2).max(80) }).strict().parse(data))
+  .handler(async ({ data, context }): Promise<RoutePoint | null> => {
+    const { data: isAdmin, error } = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
+    if (error || !isAdmin) throw new Error('Admin only');
+    return geocode(data.name);
+  });
 
 export const getRoute = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => input.parse(data))

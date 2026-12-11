@@ -7,11 +7,20 @@ export function pushDeviceId() {
   if (!id) { id = crypto.randomUUID(); localStorage.setItem('gayatri-push-device', id); }
   return id;
 }
+/** The owner's own Firebase web app (gayatrione-49e05); these values are public by design. */
+function firebaseWebConfig() {
+  const appId = import.meta.env['VITE_FIREBASE_APP_ID'] ?? '';
+  return {
+    apiKey: import.meta.env['VITE_FIREBASE_API_KEY'] ?? '',
+    projectId: import.meta.env['VITE_FIREBASE_PROJECT_ID'] ?? '',
+    appId,
+    messagingSenderId: import.meta.env['VITE_FIREBASE_MESSAGING_SENDER_ID'] || (appId.split(':')[1] ?? ''),
+  };
+}
 export async function enablePush(): Promise<{ status: PushStatus; token?: string }> {
-  const appId = import.meta.env['VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_APP_ID'];
-  const vapidKey = import.meta.env['VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_VAPID_KEY'];
-  const config = { apiKey: import.meta.env['VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_WEB_API_KEY'], projectId: import.meta.env['VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_PROJECT_ID'], appId, messagingSenderId: appId?.split(':')[1] ?? '' };
-  if (!config.apiKey || !config.projectId || !appId || !vapidKey || !config.messagingSenderId) return { status: 'not-configured' };
+    const vapidKey = import.meta.env['VITE_FIREBASE_VAPID_KEY'];
+  const config = firebaseWebConfig();
+  if (!config.apiKey || !config.projectId || !config.appId || !vapidKey || !config.messagingSenderId) return { status: 'not-configured' };
   if (!('Notification' in window) || !('serviceWorker' in navigator)) return { status: 'unsupported' };
   if (window.top !== window.self) return { status: 'open-in-new-tab' };
   try {
@@ -32,8 +41,7 @@ export const deviceSound = () => !bellMuted();
 // Listening must never request permission or register another device.
 export async function listenForegroundPush(receive: (id: string) => void): Promise<() => void> {
   if (typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') return () => {};
-  const appId = import.meta.env['VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_APP_ID'];
-  const config = { apiKey: import.meta.env['VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_WEB_API_KEY'], projectId: import.meta.env['VITE_LOVABLE_CONNECTOR_FIREBASE_MESSAGING_PROJECT_ID'], appId, messagingSenderId: appId?.split(':')[1] ?? '' };
+    const config = firebaseWebConfig();
   if (!config.apiKey || !config.projectId || !config.appId || !config.messagingSenderId) return () => {};
   const { getMessaging, isSupported, onMessage } = await import('firebase/messaging');
   if (!(await isSupported())) return () => {};

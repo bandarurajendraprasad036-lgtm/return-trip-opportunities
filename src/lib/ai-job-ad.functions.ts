@@ -11,7 +11,7 @@ export const draftJobAd = createServerFn({ method: "POST" })
     return { text, kind: input?.kind === "employer" ? "employer" as const : "seeker" as const };
   })
   .handler(async ({ data }) => {
-    const { generateResponse, GatewayError } = await import("@lovable.dev/ai-gateway");
+    const { generateResponse, GatewayError } = await import("@/lib/ai-gateway.server");
     const who = data.kind === "seeker" ? "a job seeker describing their skills and the work they want" : "an employer describing the worker they need";
     try {
       const res = await generateResponse({

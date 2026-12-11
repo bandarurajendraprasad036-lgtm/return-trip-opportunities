@@ -41,7 +41,7 @@ export const sendSupportMessage = createServerFn({ method: "POST" })
     let reply = "";
     let handoff = false;
     try {
-      const { generateResponse } = await import("@lovable.dev/ai-gateway");
+      const { generateResponse } = await import("@/lib/ai-gateway.server");
       const res = await generateResponse({
         model: "openai/gpt-6-astra",
         instructions: `You are the Gayatri One support assistant replying on behalf of admin. Reply in the user's language, Telugu first, short and simple. STRICT PRIVACY: never reveal site statistics or private names, phones or identities. Answer only what is asked using these facts:\n${HELP}\nCurrent active posts:\n${listing || "(none)"}\nList matching posts with place/date and tell the user to tap contact; never output direct chat URLs or user IDs. Never invent posts. Set handoff=true for money, payment or uncertain questions.`,
