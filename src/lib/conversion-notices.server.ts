@@ -1,0 +1,132 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@/integrations/supabase/types';
+
+type Db = SupabaseClient<Database>;
+
+export const PAYMENT_REMINDER = 'నమస్కారం అండి 🙏 మీకు నిరంతరం ఉపాధి & వాహన సమాచారం అందించడానికి మా \'గాయత్రి వన్\' సంస్థ నడవాలి. దయచేసి అర్థం చేసుకొని మీ అకౌంట్ యాక్టివేట్ చేసుకోగలరని మనవి';
+const AREA_ALERT_MARK = 'మా గాయత్రి వన్ ద్వారా';
+const CURSOR_KEY = 'area_alert_cursor';
+const AREA_ALERT_GAP_MS = 3 * 60 * 60_000;
+const MAX_EVENTS_PER_RUN = 20;
+const MAX_RECIPIENTS_PER_EVENT = 200;
+const MAX_REMINDERS_PER_RUN = 300;
+const IST_OFFSET_MS = 330 * 60_000;
+
+const normalize = (value: string | null | undefined) => (value ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** Start of today in India, as a UTC ISO string. */
+function indiaDayStart(now: Date) {
+  const india = new Date(now.getTime() + IST_OFFSET_MS);
+  india.setUTCHours(0, 0, 0, 0);
+  return new Date(india.getTime() - IST_OFFSET_MS).toISOString();
+}
+
+function indiaHour(now: Date) {
+  return new Date(now.getTime() + IST_OFFSET_MS).getUTCHours();
+}
+
+/** Wording follows the owner's request; it is only ever sent for a real customer contact. */
+export function areaAlertMessage(kind: 'plumber' | 'electrician' | 'vehicle' | 'other', area: string) {
+  const place = area ? `${area} లో ` : '';
+  switch (kind) {
+    case 'plumber': return `ఇప్పుడే ${place}ఒక కొత్త ఇంటి పని కోసం మరో ప్లంబర్‌కు ${AREA_ALERT_MARK} గిరాకీ లభించింది. మీ సేవలను కూడా యాక్టివేట్ చేసుకోండి`;
+    case 'electrician': return `ఇప్పుడే ${place}ఒక కొత్త ఇంటి పని కోసం మరో ఎలక్ట్రీషియన్‌కు ${AREA_ALERT_MARK} పని లభించింది. మీ సేవలను కూడా యాక్టివేట్ చేసుకోండి`;
+    case 'vehicle': return `ఇప్పుడే ${AREA_ALERT_MARK} ${place}ఒకరికి రిటర్న్ వెహికల్ బుకింగ్ లభించింది`;
+    default: return `ఇప్పుడే ${AREA_ALERT_MARK} ${place}ఒకరికి గిరాకీ లభించింది`;
+  }
+}
+
+export function workKind(category: string, occupation: string): 'plumber' | 'electrician' | 'other' {
+  const text = `${category} ${occupation}`.toLowerCase();
+  if (/ప్లంబ|plumb/.test(text)) return 'plumber';
+  if (/ఎలక్ట్రి|electric/.test(text)) return 'electrician';
+  return 'other';
+}
+
+type CustomerEvent = { at: string; ownerId: string; memberId: string; postId: string | null };
+
+async function newEvents(db: Db, since: string): Promise<CustomerEvent[]> {
+  const [posts, services] = await Promise.all([
+    db.from('post_chat_pairs').select('created_at,owner_id,member_id,post_id').gt('created_at', since).order('created_at').limit(MAX_EVENTS_PER_RUN),
+    db.from('service_chat_pairs').select('created_at,owner_id,member_id').gt('created_at', since).order('created_at').limit(MAX_EVENTS_PER_RUN),
+  ]);
+  if (posts.error) throw posts.error;
+  if (services.error) throw services.error;
+  return [
+    ...(posts.data ?? []).map(row => ({ at: row.created_at, ownerId: row.owner_id, memberId: row.member_id, postId: row.post_id })),
+    ...(services.data ?? []).map(row => ({ at: row.created_at, ownerId: row.owner_id, memberId: row.member_id, postId: null })),
+  ].sort((a, b) => a.at.localeCompare(b.at)).slice(0, MAX_EVENTS_PER_RUN);
+}
+
+/** Real social proof: when someone actually gets a customer, tell others of that work in the same town. */
+export async function sendAreaAlerts(db: Db, now = new Date()) {
+  const cursor = await db.from('app_settings').select('value').eq('key', CURSOR_KEY).maybeSingle();
+  if (cursor.error) throw cursor.error;
+  if (!cursor.data) {
+    // First run starts from now so past activity is never announced as new.
+    await db.from('app_settings').upsert({ key: CURSOR_KEY, value: now.toISOString() }, { onConflict: 'key' });
+    return { events: 0, sent: 0 };
+  }
+  const events = await newEvents(db, cursor.data.value);
+  let sent = 0;
+  for (const event of events) {
+    const [owner, program, post] = await Promise.all([
+      db.from('profiles').select('location').eq('id', event.ownerId).maybeSingle(),
+      db.from('account_programs').select('category,occupation,member_kind').eq('user_id', event.ownerId).maybeSingle(),
+      event.postId ? db.from('posts').select('module,from_place,location').eq('id', event.postId).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    ]);
+    if (owner.error || program.error || post.error) continue;
+    const vehicle = post.data?.module === 'vehicle';
+    const area = (vehicle ? post.data?.from_place : null) || owner.data?.location || post.data?.location || '';
+    if (!area.trim() || !program.data) continue;
+
+    const recipients = db.from('account_programs').select('user_id').neq('user_id', event.ownerId).neq('user_id', event.memberId).limit(MAX_RECIPIENTS_PER_EVENT * 3);
+    const sameWork = vehicle
+      ? await recipients.eq('member_kind', program.data.member_kind)
+      : await recipients.eq('category', program.data.category);
+    if (sameWork.error || !sameWork.data?.length) continue;
+    const ids = sameWork.data.map(row => row.user_id);
+    const located = await db.from('profiles').select('id,location').in('id', ids);
+    if (located.error) continue;
+    const target = normalize(area);
+    const nearby = (located.data ?? []).filter(row => normalize(row.location) === target).map(row => row.id).slice(0, MAX_RECIPIENTS_PER_EVENT);
+    if (!nearby.length) continue;
+
+    const recent = await db.from('notifications').select('user_id').in('user_id', nearby).like('message', `%${AREA_ALERT_MARK}%`).gt('created_at', new Date(now.getTime() - AREA_ALERT_GAP_MS).toISOString());
+    if (recent.error) continue;
+    const alreadyTold = new Set((recent.data ?? []).map(row => row.user_id));
+    const message = areaAlertMessage(vehicle ? 'vehicle' : workKind(program.data.category, program.data.occupation), area.trim());
+    const rows = nearby.filter(id => !alreadyTold.has(id)).map(user_id => ({ user_id, message }));
+    if (rows.length) {
+      const inserted = await db.from('notifications').insert(rows);
+      if (!inserted.error) sent += rows.length;
+    }
+  }
+  const last = events[events.length - 1];
+  if (last) await db.from('app_settings').update({ value: last.at }).eq('key', CURSOR_KEY);
+  return { events: events.length, sent };
+}
+
+/** One polite activation reminder a day (after 9 AM India time) for users who have not paid. */
+export async function sendPaymentReminders(db: Db, now = new Date()) {
+  if (indiaHour(now) < 9) return { sent: 0 };
+  const dayStart = indiaDayStart(now);
+  const told = await db.from('notifications').select('user_id').eq('message', PAYMENT_REMINDER).gte('created_at', dayStart);
+  if (told.error) throw told.error;
+  const alreadyTold = new Set((told.data ?? []).map(row => row.user_id));
+  const members = await db.from('account_programs').select('user_id').limit(5000);
+  if (members.error) throw members.error;
+  let sent = 0;
+  for (const { user_id } of members.data ?? []) {
+    if (sent >= MAX_REMINDERS_PER_RUN) break;
+    if (alreadyTold.has(user_id)) continue;
+    const [paid, admin] = await Promise.all([
+      db.rpc('has_paid_bell', { _user: user_id }),
+      db.rpc('has_role', { _user_id: user_id, _role: 'admin' }),
+    ]);
+    if (paid.error || admin.error || paid.data || admin.data) continue;
+    const inserted = await db.from('notifications').insert({ user_id, message: PAYMENT_REMINDER });
+    if (!inserted.error) sent += 1;
+  }
+  return { sent };
+}

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock('sonner', () => ({ toast }));
 vi.mock('@/lib/session', () => ({ useMe: () => ({ data: { id: 'owner', profile: { referral_code: 'OWN1' } }, isPending: false, isError: false, refetch: vi.fn() }) }));
-vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }), useQuery: () => ({ data: false }) }));
 vi.mock('@tanstack/react-start', () => ({ useServerFn: () => vi.fn() }));
 vi.mock('@tanstack/react-router', () => ({ Link: ({ children }: {children: React.ReactNode}) => <a>{children}</a> }));
 vi.mock('@/components/GoogleSignIn', () => ({ GoogleSignIn: () => null }));

@@ -1,0 +1,86 @@
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+
+// Free OpenStreetMap services: Nominatim for place names, the public OSRM server for road routes.
+const USER_AGENT = 'GayatriOne/1.0 (+https://gayatrione.com)';
+const point = z.object({ latitude: z.number().finite().min(-90).max(90), longitude: z.number().finite().min(-180).max(180) });
+const input = z.object({
+  from: z.string().trim().min(1).max(80),
+  to: z.string().trim().min(1).max(80),
+  fromPoint: point.nullish(),
+  toPoint: point.nullish(),
+  postId: z.string().uuid().nullish(),
+}).strict();
+
+export type RoutePoint = { latitude: number; longitude: number };
+export type RouteResult = { km: number; minutes: number; line: [number, number][]; from: RoutePoint; to: RoutePoint };
+
+const placeCache = new Map<string, RoutePoint | null>();
+const routeCache = new Map<string, RouteResult | null>();
+const MAX_CACHE = 500;
+
+function remember<T>(cache: Map<string, T>, key: string, value: T) {
+  if (cache.size >= MAX_CACHE) { const first = cache.keys().next().value; if (first !== undefined) cache.delete(first); }
+  cache.set(key, value);
+}
+
+/** Full name first, then its first word ("శ్రీరాంపూర్ మంచిర్యాల" → "శ్రీరాంపూర్"), since OSM rarely knows combined local names. */
+async function geocode(name: string): Promise<RoutePoint | null> {
+  const found = await geocodeOnce(name);
+  if (found) return found;
+  const first = name.split(/[,\s]+/).find(Boolean);
+  return first && first !== name ? geocodeOnce(first) : null;
+}
+
+/** Exact town points the owner picked when posting; only for live posts, and only the route is returned. */
+async function postPoints(postId: string): Promise<{ from: RoutePoint; to: RoutePoint } | null> {
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const post = await supabaseAdmin.from('posts').select('id').eq('id', postId).eq('status', 'active').maybeSingle();
+  if (post.error || !post.data) return null;
+  const { data, error } = await supabaseAdmin.from('vehicle_post_points').select('from_lat,from_lng,to_lat,to_lng').eq('post_id', postId).maybeSingle();
+  if (error || !data) return null;
+  return { from: { latitude: data.from_lat, longitude: data.from_lng }, to: { latitude: data.to_lat, longitude: data.to_lng } };
+}
+
+async function geocodeOnce(name: string): Promise<RoutePoint | null> {
+  const key = name.toLowerCase();
+  if (placeCache.has(key)) return placeCache.get(key) ?? null;
+  const url = new URL('https://nominatim.openstreetmap.org/search');
+  url.searchParams.set('format', 'jsonv2');
+  url.searchParams.set('q', name);
+  url.searchParams.set('countrycodes', 'in');
+  url.searchParams.set('limit', '1');
+  url.searchParams.set('accept-language', 'te,en');
+  const response = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(10000) });
+  if (!response.ok) return null;
+  const rows = await response.json() as { lat?: string; lon?: string }[];
+  const first = rows[0];
+  const found = first?.lat && first.lon ? { latitude: Number(first.lat), longitude: Number(first.lon) } : null;
+  remember(placeCache, key, found);
+  return found;
+}
+
+export const getRoute = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => input.parse(data))
+  .handler(async ({ data }): Promise<RouteResult | null> => {
+    const saved = data.postId ? await postPoints(data.postId) : null;
+    const from = data.fromPoint ?? saved?.from ?? await geocode(data.from);
+    const to = data.toPoint ?? saved?.to ?? await geocode(data.to);
+    if (!from || !to) return null;
+    const key = [from.latitude, from.longitude, to.latitude, to.longitude].map(value => value.toFixed(4)).join(',');
+    if (routeCache.has(key)) return routeCache.get(key) ?? null;
+    const url = `https://router.project-osrm.org/route/v1/driving/${from.longitude},${from.latitude};${to.longitude},${to.latitude}?overview=simplified&geometries=geojson`;
+    const response = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(12000) });
+    if (!response.ok) return null;
+    const body = await response.json() as { code?: string; routes?: { distance: number; duration: number; geometry?: { coordinates?: [number, number][] } }[] };
+    const route = body.code === 'Ok' ? body.routes?.[0] : undefined;
+    const result: RouteResult | null = route ? {
+      km: Math.round(route.distance / 100) / 10,
+      minutes: Math.max(1, Math.round(route.duration / 60)),
+      line: (route.geometry?.coordinates ?? []).map(([lng, lat]) => [lat, lng]),
+      from,
+      to,
+    } : null;
+    remember(routeCache, key, result);
+    return result;
+  });
