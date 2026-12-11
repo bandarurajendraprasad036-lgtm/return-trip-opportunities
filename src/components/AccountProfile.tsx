@@ -1,522 +1,478 @@
-import { useState, useEffect, useRef } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { Plus, ShieldCheck, Search, Check } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { useMe } from "@/lib/session";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { toast } from "sonner";
-import { BilingualLabel } from "@/components/BilingualLabel";
-import { AadhaarBox } from "@/components/AadhaarBox";
-import { PrivacyToggles } from "@/components/PrivacyToggles";
-import { AdminChatButton } from "@/components/AdminChatButton";
-import { SavedVehicleRoutes } from "@/components/SavedVehicleRoutes";
-import { ProviderContacts } from "@/components/ProviderContacts";
-import { TECHNICIAN_WORKS } from "@/lib/november-profile";
-import { VEHICLE_TYPES, isCar } from "@/lib/vehicle-types";
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Check, Plus } from 'lucide-react';
+import { toast } from 'sonner';
+import { supabase } from '@/integrations/supabase/client';
+import { useMe } from '@/lib/session';
+import { useAccountProgram } from '@/lib/use-account-program';
+import { hasValidMobile } from '@/lib/phone';
+import { isCar, VEHICLE_TYPES } from '@/lib/vehicle-types';
+import { parseVehicleCategory, vehicleCategory } from '@/lib/profile-vehicle';
+import { markAccountBellActivated } from '@/lib/bell-activation';
+import { FINAL_PROFILE_PARAGRAPHS } from '@/lib/november-profile';
+import {
+  ACCOUNT_ROLES,
+  BUSINESS_CATEGORIES,
+  LEGACY_SEEKER_ROLE,
+  SERVICE_CATEGORIES,
+  findExistingCategory,
+  isVehicleRole,
+  normalizeCategory,
+  roleToStorage,
+  storageToRole,
+  type AccountRole,
+  type CategoryOption,
+} from '@/lib/account-roles';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { BilingualLabel } from '@/components/BilingualLabel';
+import { IndiaPlaceInput } from '@/components/IndiaPlaceInput';
+import { PhoneNumberChange } from '@/components/PhoneNumberChange';
+import { ProfilePhotoBox } from '@/components/ProfilePhotoBox';
+import { AadhaarBox } from '@/components/AadhaarBox';
+import { PrivacyToggles } from '@/components/PrivacyToggles';
+import { AdminChatButton } from '@/components/AdminChatButton';
+import { AdminProfileEditor } from '@/components/AdminProfileEditor';
+import { SavedVehicleRoutes } from '@/components/SavedVehicleRoutes';
+import { ProviderContacts } from '@/components/ProviderContacts';
+import { SubscribeAfterProfile } from '@/components/SubscribeAfterProfile';
+import { useAddedCategories } from '@/components/AddCategoryBox';
 
-interface AccountProfileProps {
-  completionOnly?: boolean;
-}
+const AUTOSAVE_DELAY_MS = 1200;
+type SaveStatus = 'idle' | 'saving' | 'saved';
 
-type AccountKind = "service" | "business" | "owner" | "driver" | "customer";
-
-const PAMPHLET_SERVICES = [
-  { value: "Electrician", te: "ఎలక్ట్రికల్ వర్క్స్", en: "Electrical Works" },
-  { value: "Plumber", te: "ప్లంబింగ్ వర్క్స్", en: "Plumbing Works" },
-  { value: "AC Servicing", te: "ఏసి సర్వీసింగ్", en: "AC Servicing" },
-  { value: "Lift Servicing", te: "లిఫ్ట్ సర్వీసింగ్", en: "Lift Servicing" },
-  { value: "Carpenter", te: "కార్పెంటర్ వర్క్స్", en: "Carpenter Works" },
-  { value: "Painter", te: "పెయింటింగ్ వర్క్స్", en: "Painting Works" },
-  { value: "Pest Control", te: "పెస్ట్ కంట్రోల్ వర్క్స్", en: "Pest Control Works" },
-  { value: "Water Tank Cleaning", te: "వాటర్ ట్యాంక్ క్లీనింగ్", en: "Water Tank Cleaning" },
-  { value: "House Shifting", te: "ఇల్లు షిఫ్టింగ్ (ప్యాకర్స్ & మూవర్స్)", en: "House Shifting (Packers & Movers)" },
-  { value: "Washing Machine & Fridge Servicing", te: "వాషింగ్ మెషీన్ మరియు రిఫ్రిజిరేటర్ సర్వీసింగ్", en: "Washing Machine & Refrigerator Servicing" },
-  { value: "RO Water Servicing", te: "RO వాటర్ సర్వీసింగ్", en: "RO Water Servicing" },
-  { value: "Waterproofing Works", te: "వాటర్ ప్రూఫింగ్ వర్క్స్", en: "Waterproofing Works" },
-  { value: "AMC Works", te: "AMC వర్క్స్ (మెయింటెనెన్స్)", en: "AMC Works" },
-  { value: "House Cleaning", te: "హౌస్ క్లీనింగ్ సర్వీసెస్", en: "House Cleaning Services" },
-  { value: "Gardening & Landscaping", te: "గార్డెనింగ్ మరియు ల్యాండ్ స్కేపింగ్ వర్క్స్", en: "Gardening & Landscaping Works" },
-];
-
-const SYNONYM_MAP: Record<string, string[]> = {
-  electrician: ["కరెంటు పని", "కరెంట్ పని", "కరెంటు", "కరెంట్", "ఎలక్ట్రీషియన్", "ఎలక్ట్రిషన్", "ఎలక్ట్రికల్", "వైరింగ్", "wiring", "current", "electrical"],
-  plumber: ["ప్లంబర్", "ప్లంబింగ్", "నల్లా పని", "నల్లా", "పైపుల పని", "plumbing", "nalla"],
-  "ac servicing": ["ఏసీ రిపేర్", "ఏసి", "ఏసీ", "ac repair", "air conditioner"],
-  "lift servicing": ["లిఫ్ట్", "ఎలివేటర్", "lift", "elevator"],
-  carpenter: ["కార్పెంటర్", "వడ్రంగి", "చెక్క పని", "wood work", "furniture"],
-  painter: ["పెయింటర్", "పెయింటింగ్", "రంగులు", "రంగుల పని", "painting", "rangu"],
-  "pest control": ["పెస్ట్ కంట్రోల్", "చెదలు", "పురుగుల మందు", "pest"],
-  "water tank cleaning": ["వాటర్ ట్యాంక్", "ట్యాంక్ క్లీనింగ్", "నీళ్ల ట్యాంక్", "tank cleaning"],
-  "house shifting": ["ఇల్లు షిఫ్టింగ్", "ప్యాకర్స్", "మూవర్స్", "సామాన్లు మార్చడం", "packers", "movers", "shifting"],
-  "washing machine & fridge servicing": ["వాషింగ్ మెషీన్", "ఫ్రిడ్జ్", "రిఫ్రిజిరేటర్", "fridge", "refrigerator", "washing machine"],
-  "ro water servicing": ["ro", "ఆర్వో", "వాటర్ ఫిల్టర్", "వాటర్ ప్యూరిఫైయర్", "water purifier", "ro water"],
-  "waterproofing works": ["వాటర్ ప్రూఫింగ్", "లీకేజీ", "స్లాబ్ లీకేజీ", "waterproofing", "leakage"],
-  "amc works": ["amc", "ఏఎంసి", "మెయింటెనెన్స్", "maintenance"],
-  "house cleaning": ["హౌస్ క్లీనింగ్", "ఇల్లు శుభ్రం", "క్లీనింగ్", "cleaning"],
-  "gardening & landscaping": ["గార్డెనింగ్", "ల్యాండ్ స్కేపింగ్", "తోటపని", "మొక్కలు", "gardening", "landscaping"],
-  mason: ["తాపీ పని", "తాపీ మేస్త్రి", "మేస్త్రి", "బిల్డింగ్ పని", "mestri", "thapi"],
-  mechanic: ["మెకానిక్", "బండి రిపేర్", "గారేజ్", "garage", "repair"],
-  welder: ["వెల్డర్", "వెల్డింగ్", "ఇనుప పని", "welding"],
-};
-
-function normalizeText(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9\u0C00-\u0C7F]/g, "").trim();
-}
-
-const ALL_BASE_CATEGORIES = [
-  ...PAMPHLET_SERVICES,
-  ...TECHNICIAN_WORKS.filter(
-    (tw) =>
-      !PAMPHLET_SERVICES.some(
-        (ps) => normalizeText(ps.value) === normalizeText(tw.value)
-      )
-  ),
-];
-
-function findExistingMatch(
-  input: string,
-  existingCategories: string[]
-): { matchedValue: string; displayLabel: string } | null {
-  const cleanInput = normalizeText(input);
-  if (!cleanInput || cleanInput.length < 2) return null;
-
-  for (const item of ALL_BASE_CATEGORIES) {
-    const normVal = normalizeText(item.value);
-    const normEn = normalizeText(item.en);
-    const normTe = normalizeText(item.te);
-
-    if (
-      cleanInput === normVal ||
-      cleanInput === normEn ||
-      cleanInput === normTe ||
-      (cleanInput.length >= 4 &&
-        (normEn.includes(cleanInput) ||
-          cleanInput.includes(normEn) ||
-          normTe.includes(cleanInput) ||
-          cleanInput.includes(normTe)))
-    ) {
-      return {
-        matchedValue: item.value,
-        displayLabel: `${item.te} / ${item.en}`,
-      };
-    }
-  }
-
-  for (const [key, synonyms] of Object.entries(SYNONYM_MAP)) {
-    const normKey = normalizeText(key);
-    const isMatch =
-      cleanInput.includes(normKey) ||
-      normKey.includes(cleanInput) ||
-      synonyms.some((syn) => {
-        const normSyn = normalizeText(syn);
-        return (
-          cleanInput === normSyn ||
-          (cleanInput.length >= 3 &&
-            (cleanInput.includes(normSyn) || normSyn.includes(cleanInput)))
-        );
-      });
-
-    if (isMatch) {
-      const foundInList = ALL_BASE_CATEGORIES.find(
-        (item) =>
-          normalizeText(item.value).includes(normKey) ||
-          normalizeText(item.en).includes(normKey)
-      );
-      if (foundInList) {
-        return {
-          matchedValue: foundInList.value,
-          displayLabel: `${foundInList.te} / ${foundInList.en}`,
-        };
-      }
-      const foundInDb = existingCategories.find((cat) =>
-        normalizeText(cat).includes(normKey)
-      );
-      if (foundInDb) {
-        return { matchedValue: foundInDb, displayLabel: foundInDb };
-      }
-      return { matchedValue: key, displayLabel: key };
-    }
-  }
-
-  for (const dbCat of existingCategories) {
-    const normDb = normalizeText(dbCat);
-    if (
-      cleanInput === normDb ||
-      (cleanInput.length >= 4 &&
-        (normDb.includes(cleanInput) || cleanInput.includes(normDb)))
-    ) {
-      return { matchedValue: dbCat, displayLabel: dbCat };
-    }
-  }
-
-  return null;
-}
-
-export function AccountProfile({ completionOnly = false }: AccountProfileProps) {
-  const { data: me, isLoading } = useMe();
+export function AccountProfile({ completionOnly = false }: { completionOnly?: boolean }) {
+  const { data: me } = useMe();
+  const { data: program, isLoading } = useAccountProgram(me?.id);
+  const { data: addedServiceRows = [] } = useAddedCategories('service-providers');
   const qc = useQueryClient();
 
-  const [fullName, setFullName] = useState("");
-  const [location, setLocation] = useState("");
-  const [kind, setKind] = useState<AccountKind>("service");
-  const [category, setCategory] = useState("");
-  const [customCategoryText, setCustomCategoryText] = useState("");
-  const [dbCategories, setDbCategories] = useState<string[]>([]);
-  const [vehicleType, setVehicleType] = useState("");
-  const [tons, setTons] = useState("");
+  const [name, setName] = useState('');
+  const [location, setLocation] = useState('');
+  const [role, setRole] = useState<AccountRole>('service');
+  const [category, setCategory] = useState('');
+  const [legacyOccupation, setLegacyOccupation] = useState('');
+  const [vehicleType, setVehicleType] = useState('');
+  const [tons, setTons] = useState('');
   const [publicService, setPublicService] = useState(false);
-
-  const [customCategory, setCustomCategory] = useState(false);
+  const [customCategoryOpen, setCustomCategoryOpen] = useState(false);
+  const [customCategoryText, setCustomCategoryText] = useState('');
   const [customVehicle, setCustomVehicle] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [, setSubscribeOpen] = useState(false);
+  const [status, setStatus] = useState<SaveStatus>('idle');
+  const [subscribeOpen, setSubscribeOpen] = useState(false);
 
-  const [adminModeOpen, setAdminModeOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [foundUsers, setFoundUsers] = useState<any[]>([]);
-  const [editingUser, setEditingUser] = useState<any | null>(null);
-  const [adminSaving, setAdminSaving] = useState(false);
-
-  const isHydrated = useRef(false);
-  const isAdmin = Boolean(
-    (me as any)?.is_admin ||
-      (me as any)?.role === "admin" ||
-      (me as any)?.kind === "admin"
-  );
+  const hydratedFor = useRef<string | null>(null);
+  const loadedAsSeeker = useRef(false);
+  const dirty = useRef(false);
+  const saveSeq = useRef(0);
 
   useEffect(() => {
-    async function loadExistingCategories() {
-      try {
-        const { data } = await supabase
-          .from("profiles")
-          .select("category")
-          .not("category", "is", null);
-        if (data) {
-          const unique = Array.from(
-            new Set(
-              data
-                .map((row: { category: string | null }) => row.category?.trim())
-                .filter((val): val is string => Boolean(val))
-            )
-          );
-          setDbCategories(unique);
-        }
-      } catch {
-        // Ignore
+    if (!me || isLoading || hydratedFor.current === me.id) return;
+    hydratedFor.current = me.id;
+    setName(me.profile?.full_name || '');
+    setLocation(me.profile?.location || '');
+    if (program) {
+      const loadedRole = storageToRole(program.member_kind, program.occupation);
+      loadedAsSeeker.current = loadedRole === 'seeker';
+      setRole(loadedRole);
+      setLegacyOccupation(program.occupation);
+      if (isVehicleRole(loadedRole)) {
+        const vehicle = parseVehicleCategory(program.category);
+        setVehicleType(vehicle.vehicleType);
+        setTons(vehicle.tons);
+        setCustomVehicle(Boolean(vehicle.vehicleType) && !VEHICLE_TYPES.some(type => type.value === vehicle.vehicleType));
+      } else {
+        setCategory(program.category);
       }
+    } else if (['cars', 'goods', 'return'].includes(sessionStorage.getItem('gayatri-interest') || '')) {
+      setRole('business');
     }
-    loadExistingCategories();
-  }, []);
+  }, [me, program, isLoading]);
 
   useEffect(() => {
-    if (!me) return;
-    setFullName(me.full_name || "");
-    setLocation(me.location || me.town || "");
-    if (me.kind && me.kind !== "admin") {
-      setKind(me.kind as AccountKind);
-    }
-    setCategory(me.category || "");
-    setVehicleType(me.vehicle_type || "");
-    setTons(me.tons ? String(me.tons) : "");
-    setPublicService(Boolean(me.public_service));
-    setTimeout(() => {
-      isHydrated.current = true;
-    }, 300);
-  }, [me]);
+    if (!me || window.location.hash !== '#account-profile') return;
+    const timer = window.setTimeout(() => document.getElementById('account-profile')?.scrollIntoView({ block: 'start' }), 300);
+    return () => window.clearTimeout(timer);
+  }, [me, program]);
 
-  const vehicleProfile = kind === "owner" || kind === "driver";
-  const providerProfile = kind === "service" || kind === "business";
+  const vehicleProfile = isVehicleRole(role);
+  const categoryOptions = useMemo<CategoryOption[]>(() => {
+    const base = role === 'business' ? BUSINESS_CATEGORIES : SERVICE_CATEGORIES;
+    const seen = new Set(base.map(item => normalizeCategory(item.value)));
+    const extras: CategoryOption[] = [];
+    const add = (raw: string | undefined, skipSimilar: boolean) => {
+      const value = raw?.trim();
+      if (!value) return;
+      const key = normalizeCategory(value);
+      if (seen.has(key) || (skipSimilar && findExistingCategory(value, [...base, ...extras]))) return;
+      seen.add(key);
+      extras.push({ value, te: value, en: value });
+    };
+    if (role !== 'business') addedServiceRows.forEach(row => add(row.name, true));
+    add(category, false);
+    return [...base, ...extras];
+  }, [role, category, addedServiceRows]);
 
-  const silentAutoSave = async (overrideCategory?: string) => {
-    if (!me?.id) return;
-    try {
-      const rawCat =
-        overrideCategory !== undefined
-          ? overrideCategory
-          : vehicleProfile
-          ? vehicleType.trim()
-          : category.trim();
-
-      const payload: Record<string, unknown> = {
-        full_name: fullName.trim() || null,
-        location: location.trim() || null,
-        kind,
-        occupation: rawCat || null,
-        category: rawCat || null,
-  useEffect(() => {
-    if (!isHydrated.current || !me?.id) return;
-    const timer = setTimeout(() => {
-      silentAutoSave();
-    }, 1000);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fullName, location, kind, category, vehicleType, tons, publicService]);
-
-  const handleAddCustomCategory = async () => {
-    const trimmed = customCategoryText.trim();
-    if (!trimmed) return;
-
-    const match = findExistingMatch(trimmed, dbCategories);
-    if (match) {
-      toast.info(
-        `ఆల్రెడీ ఈ విభాగం ఉంది (${match.displayLabel})! లిస్ట్ నుండి సెలెక్ట్ చేయబడింది.`
-      );
-      setCategory(match.matchedValue);
-      setCustomCategoryText("");
-      setCustomCategory(false);
-      await silentAutoSave(match.matchedValue);
-      return;
-    }
-
-    setCategory(trimmed);
-    setDbCategories((prev) => Array.from(new Set([...prev, trimmed])));
-    setCustomCategoryText("");
-    setCustomCategory(false);
-    await silentAutoSave(trimmed);
-    toast.success(`కొత్త విభాగం "${trimmed}" జతచేయబడింది!`);
+  const edit = <T,>(setter: (value: T) => void) => (value: T) => {
+    dirty.current = true;
+    setStatus('idle');
+    setter(value);
   };
 
-  const handleSaveProfile = async (event: React.FormEvent) => {
+  const buildPayload = () => {
+    const savedCategory = vehicleProfile ? vehicleCategory(vehicleType, isCar(vehicleType) ? '' : tons) : category.trim();
+    if (!name.trim() || !location.trim() || !savedCategory) return null;
+    if (!completionOnly && !hasValidMobile(me?.profile?.phone)) return null;
+    const { kind, occupation } = roleToStorage(role, savedCategory, legacyOccupation);
+    return {
+      _name: name.trim().slice(0, 80),
+      _location: location.trim().slice(0, 80),
+      _occupation: occupation.slice(0, 100),
+      _category: savedCategory.slice(0, 100),
+      _kind: kind,
+    };
+  };
+
+  const persist = async () => {
+    const payload = buildPayload();
+    if (!payload || !me) return false;
+    const seq = ++saveSeq.current;
+    setStatus('saving');
+    const saved = await supabase.rpc('complete_account_profile', payload);
+    if (seq !== saveSeq.current) return !saved.error;
+    if (saved.error) {
+      setStatus('idle');
+      return false;
+    }
+    dirty.current = false;
+    setStatus('saved');
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ['account-program', me.id] }),
+      qc.invalidateQueries({ queryKey: ['me'] }),
+    ]);
+    return true;
+  };
+
+  useEffect(() => {
+    if (!dirty.current) return;
+    const timer = window.setTimeout(() => void persist(), AUTOSAVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+    // persist reads the latest state on each render; only field changes should restart the timer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [name, location, role, category, vehicleType, tons]);
+
+  const addCustomCategory = () => {
+    const text = customCategoryText.trim().replace(/\s+/g, ' ');
+    if (text.length < 2) return;
+    const existing = findExistingCategory(text, categoryOptions);
+    const chosen = existing?.value ?? text.slice(0, 40);
+    if (existing) {
+      toast.info(`ఆల్రెడీ ఈ విభాగం ఉంది: ${existing.te} / ${existing.en}`);
+    } else {
+      toast.success(`కొత్త విభాగం "${chosen}" జతచేయబడింది`);
+    }
+    edit(setCategory)(chosen);
+    setCustomCategoryText('');
+    setCustomCategoryOpen(false);
+  };
+
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (busy || !me) return;
+    if (!completionOnly && !hasValidMobile(me.profile?.phone)) {
+      toast.info('ముందుగా మీ 10 అంకెల మొబైల్ నంబర్ భద్రపరచండి');
+      return;
+    }
+    if (!buildPayload()) {
+      toast.info(vehicleProfile ? 'పేరు, ఊరు, వాహనం, సరైన టన్నులు నింపండి' : 'పేరు, ఊరు, విభాగం నింపండి');
+      return;
+    }
     setBusy(true);
     try {
-      let selectedCategory = vehicleProfile
-        ? vehicleType.trim()
-        : category.trim();
-
-      if (!vehicleProfile && customCategory && customCategoryText.trim()) {
-        const match = findExistingMatch(customCategoryText.trim(), dbCategories);
-        if (match) {
-          toast.info(
-            `ఆల్రెడీ ఈ విభాగం ఉంది (${match.displayLabel})! లిస్ట్ నుండి సెలెక్ట్ చేయబడింది.`
-          );
-          selectedCategory = match.matchedValue;
-        } else {
-          selectedCategory = customCategoryText.trim();
-        }
-        setCategory(selectedCategory);
-        setCustomCategoryText("");
-        setCustomCategory(false);
+      dirty.current = true;
+      const ok = await persist();
+      if (!ok) {
+        toast.info('కొద్దిసేపటి తర్వాత మళ్లీ నొక్కండి');
+        return;
       }
-
-      await silentAutoSave(selectedCategory);
-      toast.success("మీ వివరాలు భద్రపడ్డాయి · Profile saved");
-      await qc.invalidateQueries({ queryKey: ["me"] });
+      if (role === 'service' && publicService) {
+        await supabase.rpc('save_service_listing', {
+          _name: '',
+          _service: category.trim(),
+          _town: location.trim(),
+          _category: category.trim(),
+          _published: true,
+        });
+      }
+      toast.success('మీ వివరాలు భద్రపడ్డాయి · Profile saved');
+      if (completionOnly || me.isAdmin) return;
+      const paid = await supabase.rpc('has_paid_bell', { _user: me.id });
+      if (paid.data) {
+        await supabase.from('notification_preferences').upsert({ user_id: me.id, enabled: true });
+        await markAccountBellActivated(me.id);
+      } else {
+        setSubscribeOpen(true);
+      }
     } finally {
       setBusy(false);
     }
   };
 
-  const handleAdminSearch = async () => {
-    const q = searchQuery.trim();
-    if (!q) return;
-    const { data } = await supabase
-      .from("profiles")
-      .select("*")
-      .or(`full_name.ilike.%${q}%,phone.ilike.%${q}%,location.ilike.%${q}%`)
-      .limit(10);
-    setFoundUsers(data || []);
-  };
-
-  const handleAdminSaveUser = async () => {
-    if (!editingUser?.id) return;
-    setAdminSaving(true);
+  const applyServicePriority = async () => {
+    setBusy(true);
     try {
-      const isVeh =
-        editingUser.kind === "owner" || editingUser.kind === "driver";
-      const { error } = await supabase
-        .from("profiles")
-        .update({
-          full_name: editingUser.full_name || null,
-          location: editingUser.location || null,
-          kind: editingUser.kind || "service",
-          category: editingUser.category || null,
-          occupation: editingUser.category || null,
-          vehicle_type: isVeh ? editingUser.vehicle_type || null : null,
-          tons: isVeh && editingUser.tons ? Number(editingUser.tons) : null,
-          public_service: Boolean(editingUser.public_service),
-        })
-        .eq("id", editingUser.id);
-
-      if (!error) {
-        toast.success("యూజర్ ప్రొఫైల్ అడ్మిన్ ద్వారా అప్‌డేట్ చేయబడింది");
-        setEditingUser(null);
-        handleAdminSearch();
-      } else {
-        toast.error("అప్‌డేట్ కాలేదు");
+      const result = await supabase.rpc('apply_service_priority', { _area: location.trim(), _category: category.trim() });
+      if (result.error) {
+        if (result.error.message.includes('PAID_BELL_REQUIRED')) setSubscribeOpen(true);
+        else toast.info('ముందుగా సేవా వివరాలు భద్రపరచండి');
+        return;
       }
+      await qc.invalidateQueries({ queryKey: ['service-priority'] });
+      toast.success('మీ దరఖాస్తు నమోదైంది; ఈ ప్రాంతంలో మొదటి పది అర్హమైన దరఖాస్తులకే ప్రత్యేక స్థానం');
     } finally {
-      setAdminSaving(false);
+      setBusy(false);
     }
   };
 
-  const allExtraCategories = dbCategories.filter(
-    (dbCat) =>
-      !ALL_BASE_CATEGORIES.some(
-        (item) => normalizeText(item.value) === normalizeText(dbCat)
-      )
-  );
+  const categoryHeading =
+    role === 'customer'
+      ? { te: 'మీకు ఏ సేవ కావాలి?', en: 'Which Service Do You Need?' }
+      : role === 'business'
+        ? { te: 'మీ వ్యాపార విభాగం', en: 'Your Business Category' }
+        : { te: 'మీ పని విభాగం', en: 'Your Work Category' };
 
   return (
     <>
-      <section className="space-y-4 rounded-2xl border bg-card p-4 shadow-card">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-bold">
-            <BilingualLabel te="నా ప్రొఫైల్ వివరాలు" en="My Profile Details" />
-          </h2>
-
-          {isAdmin && (
-            <Button
-              type="button"
-              size="sm"
-              variant={adminModeOpen ? "default" : "outline"}
-              className="gap-1 text-xs"
-              onClick={() => setAdminModeOpen((v) => !v)}
-            >
-              <ShieldCheck className="h-4 w-4" />
-              అడ్మిన్ ఎడిట్
-            </Button>
-          )}
+      <SubscribeAfterProfile open={subscribeOpen} onOpenChange={setSubscribeOpen} />
+      <section id="account-profile" className="profile-panel flex flex-col gap-4 border-y px-3 py-5">
+        <div className="flex flex-col gap-2">
+          <ProfilePhotoBox />
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xl font-bold">నా వివరాలు · My profile</h2>
+            <p className="flex min-h-5 items-center gap-1 text-xs text-muted-foreground" aria-live="polite">
+              {status === 'saving' && 'భద్రపరుస్తోంది…'}
+              {status === 'saved' && (
+                <>
+                  <Check className="size-3.5 text-primary" aria-hidden="true" />
+                  భద్రపడింది
+                </>
+              )}
+            </p>
+          </div>
+          {!completionOnly &&
+            FINAL_PROFILE_PARAGRAPHS.map(paragraph => (
+              <p key={paragraph} className="profile-copy">
+                {paragraph}
+              </p>
+            ))}
         </div>
 
-        {isAdmin && adminModeOpen && (
-          <div className="space-y-3 rounded-xl border border-primary/40 bg-primary/5 p-3">
-            <p className="text-xs font-semibold text-primary">
-              అడ్మిన్ కంట్రోల్: ఏ యూజర్ వివరాలైనా ఇక్కడే మార్చండి
-            </p>
-            <div className="flex gap-2">
-              <Input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="పేరు, ఫోన్ నంబర్ లేదా ఊరు రాయండి..."
-                className="h-10 bg-card text-sm"
-              />
-              <Button
-                type="button"
-                size="sm"
-                className="h-10 px-3"
-                onClick={handleAdminSearch}
+        {me?.isAdmin && !completionOnly && <AdminProfileEditor />}
+
+        <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+          <div className="profile-section flex flex-col gap-3 rounded-xl p-3">
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="account-name">మీ పేరు · Your name</Label>
+              <Input id="account-name" translate="no" value={name} onChange={event => edit(setName)(event.target.value)} required maxLength={80} />
+            </div>
+            {!completionOnly && <PhoneNumberChange currentPhone={me?.profile?.phone ?? ''} />}
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="account-area">మీ ఊరు · Your place</Label>
+              <IndiaPlaceInput id="account-area" value={location} onChange={edit(setLocation)} maxLength={80} placeholder="మీ ఊరి పేరు రాయండి" />
+            </div>
+          </div>
+
+          <div className="profile-section-secondary flex flex-col gap-3 rounded-xl p-3">
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="account-kind">
+                <BilingualLabel te="మీరు ఏం చేస్తారు? / మీ విభాగం" en="What Do You Do? / Your Role" />
+              </Label>
+              <select
+                id="account-kind"
+                className="h-12 w-full rounded-md border bg-card px-3"
+                value={role}
+                onChange={event => {
+                  const next = event.target.value as AccountRole;
+                  const changesGroup = (next === 'business') !== (role === 'business');
+                  edit(setRole)(next);
+                  if (changesGroup && !isVehicleRole(next)) setCategory('');
+                }}
               >
-                <Search className="h-4 w-4" />
-              </Button>
+                {ACCOUNT_ROLES.map(item => (
+                  <option translate="no" key={item.value} value={item.value}>
+                    {item.te} / {item.en}
+                  </option>
+                ))}
+                {loadedAsSeeker.current && (
+                  <option translate="no" value={LEGACY_SEEKER_ROLE.value}>
+                    {LEGACY_SEEKER_ROLE.te} / {LEGACY_SEEKER_ROLE.en}
+                  </option>
+                )}
+              </select>
             </div>
 
-            {foundUsers.length > 0 && !editingUser && (
-              <div className="max-h-48 space-y-1 overflow-y-auto">
-                {foundUsers.map((u) => (
-                  <div
-                    key={u.id}
-                    className="flex items-center justify-between rounded-lg border bg-card p-2 text-xs"
+            {!vehicleProfile && (
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="account-category">
+                  <BilingualLabel te={categoryHeading.te} en={categoryHeading.en} />
+                </Label>
+                <div className="flex gap-2">
+                  <select
+                    id="account-category"
+                    value={category}
+                    onChange={event => edit(setCategory)(event.target.value)}
+                    required
+                    className="h-12 min-w-0 flex-1 rounded-md border bg-card px-3"
                   >
-                    <div>
-                      <div className="font-bold">
-                        {u.full_name || "పేరు లేదు"} ({u.phone || "ఫోన్ లేదు"})
-                      </div>
-                      <div className="text-muted-foreground">
-                        {u.location || "-"} • {u.kind || "-"} •{" "}
-                        {u.category || u.vehicle_type || "-"}
-                      </div>
-                    </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setEditingUser({ ...u })}
-                    >
-                      ఎడిట్
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {editingUser && (
-              <div className="space-y-2 rounded-lg border bg-card p-3 text-xs">
-                <div className="flex items-center justify-between font-bold">
-                  <span>యూజర్ సవరణ: {editingUser.phone}</span>
-                  <button
+                    <option value="">ఎంచుకోండి · Choose</option>
+                    {categoryOptions.map(item => (
+                      <option translate="no" key={item.value} value={item.value}>
+                        {item.te === item.en ? item.te : `${item.te} / ${item.en}`}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
                     type="button"
-                    className="text-muted-foreground underline"
-                    onClick={() => setEditingUser(null)}
+                    variant="outline"
+                    size="icon"
+                    className="size-12"
+                    aria-label="కొత్త విభాగం జతచేయండి"
+                    aria-expanded={customCategoryOpen}
+                    onClick={() => setCustomCategoryOpen(value => !value)}
                   >
-                    మూసివేయండి
-                  </button>
+                    <Plus aria-hidden="true" />
+                  </Button>
                 </div>
-                <Input
-                  value={editingUser.full_name || ""}
-                  onChange={(e) =>
-                    setEditingUser({ ...editingUser, full_name: e.target.value })
-                  }
-                  placeholder="పేరు"
-                  className="h-9"
-                />
-                <Input
-                  value={editingUser.location || ""}
-                  onChange={(e) =>
-                    setEditingUser({ ...editingUser, location: e.target.value })
-                  }
-                  placeholder="ఊరు / ప్రాంతం"
-                  className="h-9"
-                />
-                <select
-                  value={editingUser.kind || "service"}
-                  onChange={(e) =>
-                    setEditingUser({ ...editingUser, kind: e.target.value })
-                  }
-                  className="h-9 w-full rounded-md border bg-card px-2"
-                >
-                  <option value="service">సర్వీస్ / టెక్నీషియన్</option>
-                  <option value="business">వ్యాపారస్తులు</option>
-                  <option value="owner">వాహన యజమాని</option>
-                  <option value="driver">డ్రైవర్</option>
-                  <option value="customer">వినియోగదారు</option>
-                </select>
-                <Input
-                  value={editingUser.category || ""}
-                  onChange={(e) =>
-                    setEditingUser({ ...editingUser, category: e.target.value })
-                  }
-                  placeholder="పని / వ్యాపార విభాగం (Category)"
-                  className="h-9"
-                />
-                {(editingUser.kind === "owner" ||
-                  editingUser.kind === "driver") && (
+                {customCategoryOpen && (
                   <div className="flex gap-2">
                     <Input
-                      value={editingUser.vehicle_type || ""}
-                      onChange={(e) =>
-                        setEditingUser({
-                          ...editingUser,
-                          vehicle_type: e.target.value,
-                        })
-                      }
-                      placeholder="వాహనం పేరు"
-                      className="h-9"
+                      aria-label="కొత్త విభాగం పేరు"
+                      translate="no"
+                      value={customCategoryText}
+                      onChange={event => setCustomCategoryText(event.target.value)}
+                      onKeyDown={event => {
+                        if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229) return;
+                        event.preventDefault();
+                        addCustomCategory();
+                      }}
+                      placeholder="లిస్ట్‌లో లేని విభాగం రాయండి - ఉదా: Software, టైలర్"
+                      maxLength={40}
+                      className="min-w-0 flex-1"
                     />
-                    <Input
-                      type="number"
-                      value={editingUser.tons || ""}
-                      onChange={(e) =>
-                        setEditingUser({ ...editingUser, tons: e.target.value })
-                      }
-                      placeholder="టన్నులు"
-                      className="h-9 w-24"
-                    />
+                    <Button type="button" className="min-h-10" disabled={customCategoryText.trim().length < 2} onClick={addCustomCategory}>
+                      జతచేయండి
+                    </Button>
                   </div>
                 )}
-                <label className="flex items-center gap-2 pt-1">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(editingUser.public_service)}
-                    onChange={(e) =>
-                      setEditingUser({
-                        ...editingUser,
-                        public_service: e.target.checked,
-                      })
-                    }
+              </div>
+            )}
+          </div>
+
+          {vehicleProfile && (
+            <div className="profile-vehicle-panel flex flex-col gap-3 rounded-xl p-3">
+              <div className="flex flex-col gap-1">
+                <Label htmlFor="account-vehicle">ఏ వాహనం పేరు? · Which vehicle?</Label>
+                <div className="flex gap-2">
+                  <select
+                    id="account-vehicle"
+                    className="h-12 min-w-0 flex-1 rounded-md border bg-card px-3"
+                    value={vehicleType}
+                    onChange={event => {
+                      edit(setVehicleType)(event.target.value);
+                      if (isCar(event.target.value)) setTons('');
+                    }}
+                    required
+                  >
+                    <option value="">ఎంచుకోండి · Choose</option>
+                    {vehicleType && !VEHICLE_TYPES.some(type => type.value === vehicleType) && (
+                      <option translate="no" value={vehicleType}>
+                        {vehicleType}
+                      </option>
+                    )}
+                    {VEHICLE_TYPES.map(type => (
+                      <option key={type.value} value={type.value}>
+                        {type.te} · {type.en}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    className="size-12"
+                    aria-label="సొంత వాహనం పేరు రాయండి"
+                    aria-expanded={customVehicle}
+                    onClick={() => setCustomVehicle(value => !value)}
+                  >
+                    <Plus aria-hidden="true" />
+                  </Button>
+                </div>
+                {customVehicle && (
+                  <Input
+                    aria-label="సొంత వాహనం పేరు"
+                    translate="no"
+                    value={VEHICLE_TYPES.some(type => type.value === vehicleType) ? '' : vehicleType}
+                    onChange={event => {
+                      edit(setVehicleType)(event.target.value);
+                      if (isCar(event.target.value)) setTons('');
+                    }}
+                    placeholder="వాహనం పేరు రాయండి - ఉదా: Ashok Leyland Dost, DCM"
+                    maxLength={60}
                   />
-                  <span>పబ్లిక్ సర్వీస్ జాబితాలో చూపించు</span>
-                </label>
-                <Button
+                )}
+              </div>
+              {!isCar(vehicleType) && (
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor="account-tons">ఎన్ని టన్నులు? · How many tons?</Label>
+                  <Input
+                    id="account-tons"
+                    type="number"
+                    inputMode="decimal"
+                    min="0.1"
+                    max="100"
+                    step="0.1"
+                    value={tons}
+                    onChange={event => edit(setTons)(event.target.value)}
+                    placeholder="ఉదా: 3"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {role === 'service' && (
+            <label className="profile-copy flex items-start gap-2 rounded-xl border p-3 text-sm">
+              <input type="checkbox" className="mt-1" checked={publicService} onChange={event => setPublicService(event.target.checked)} />
+              నా పని, ఊరు, వర్గం సేవల జాబితాలో అందరికీ చూపించండి; వ్యక్తిగత పేరు, నంబరు, ఫోటో జోడించవద్దు · Publish my service, town and category only
+            </label>
+          )}
+          {role === 'service' && (
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-12 w-full whitespace-normal"
+              disabled={busy || !location.trim() || !category.trim()}
+              onClick={() => void applyServicePriority()}
+            >
+              నేను సర్వీస్ పాయింట్ లో ఉన్నాను
+            </Button>
+          )}
+
+          <Button type="submit" disabled={busy || isLoading} className="min-h-12 w-full">
+            వివరాలు భద్రపరచండి · Save profile
+          </Button>
+        </form>
+
+        <AadhaarBox />
+        <PrivacyToggles />
+        <div data-subscription-exempt>
+          <AdminChatButton />
+        </div>
+      </section>
+      {vehicleProfile && <SavedVehicleRoutes owner={role === 'owner'} />}
+      {!completionOnly && <ProviderContacts />}
+    </>
+  );
+}

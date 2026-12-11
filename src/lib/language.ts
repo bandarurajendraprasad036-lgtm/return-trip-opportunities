@@ -35,6 +35,10 @@ export function useLanguage() {
   return useSyncExternalStore(listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => selected, () => DEFAULT_LANGUAGE);
 }
 const messages = catalog as Record<string, Partial<Record<Language, string>>>;
+/** Every built-in interface text with its English meaning, for the admin text editor search. */
+export function interfaceTexts(): { source: string; en: string }[] {
+  return Object.entries(messages).map(([source, entry]) => ({ source, en: entry.en ?? '' }));
+}
 export function translateText(value: string, language: Language): string {
   const normalized = value.replace(/\s+/g, ' ').trim();
   let result = serviceCatalog[normalized]?.[language] ?? messages[normalized]?.[language];

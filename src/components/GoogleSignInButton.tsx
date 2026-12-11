@@ -2,38 +2,71 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 
-export function GoogleSignInButton() {
+function oauthRedirect() {
+  // In v0 previews the dev redirect proxy forwards Google's callback into the sandbox.
+  const devRedirect = import.meta.env["VITE_DEV_SUPABASE_REDIRECT_URL"] as string | undefined;
+  return devRedirect || `${window.location.origin}/auth/callback`;
+}
+
+export function GoogleSignInButton({ destination }: { destination?: "/feed" | "/admin-login" }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [openedInNewTab, setOpenedInNewTab] = useState(false);
 
   const handleGoogleLogin = async () => {
     setLoading(true);
     setError(null);
-    try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: window.location.origin,
-        },
-      });
-      if (error) throw error;
-    } catch (err: any) {
-      setError(err?.message || "Google లాగిన్ విఫలమైంది. దయచేసి మళ్ళీ ప్రయత్నించండి.");
+    if (destination === "/admin-login") sessionStorage.setItem("gayatri-auth-destination", destination);
+    // Google refuses to render inside frames (e.g. the v0 preview), so framed pages sign in in a new tab.
+    // The tab is opened synchronously so the browser does not treat it as an unwanted popup.
+    const framed = window.self !== window.top;
+    const authTab = framed ? window.open("about:blank", "_blank") : null;
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: oauthRedirect(), skipBrowserRedirect: framed },
+    });
+    if (!error && framed && data.url) {
+      if (authTab) authTab.location.href = data.url;
+      else window.open(data.url, "_blank");
+      setLoading(false);
+      setOpenedInNewTab(true);
+      return;
+    }
+    authTab?.close();
+    if (error) {
+      setError(
+        error.message.toLowerCase().includes("provider is not enabled")
+          ? "Google లాగిన్ ఇంకా ఆన్ కాలేదు. కొద్దిసేపటి తర్వాత ప్రయత్నించండి."
+          : "Google లాగిన్ మొదలు కాలేదు. మళ్ళీ ప్రయత్నించండి.",
+      );
       setLoading(false);
     }
   };
 
   return (
-    <div className="space-y-3">
+    <section className="flex flex-col gap-3" aria-label="Google లాగిన్">
+      <h2 className="text-xl font-bold text-balance">మీ Gmail తో లాగిన్ అవ్వండి</h2>
+      <p className="text-base leading-relaxed text-muted-foreground">
+        లాగిన్ అయ్యాక మీ 10 అంకెల మొబైల్ నంబర్ తప్పనిసరిగా ఇవ్వాలి. అడ్మిన్ మీకు ఫోన్ చేసి చెక్ చేస్తారు.
+      </p>
       <Button
         type="button"
         onClick={handleGoogleLogin}
         disabled={loading}
-        className="h-auto min-h-12 w-full text-lg font-bold"
+        className="h-auto min-h-14 w-full text-lg font-bold"
       >
-        {loading ? "ప్రవేశిస్తోంది..." : "Googleతో కొనసాగించండి"}
+        {loading ? "Google కి వెళ్తోంది…" : "Google తో కొనసాగించండి"}
       </Button>
-      {error && <p className="text-sm font-medium text-destructive">{error}</p>}
-    </div>
+      {openedInNewTab && (
+        <p role="status" className="text-base leading-relaxed">
+          Google లాగిన్ కొత్త ట్యాబ్‌లో తెరుచుకుంది. అక్కడ మీ Gmail ఎంచుకుని, ఆ ట్యాబ్‌లోనే యాప్ వాడండి.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-base font-medium text-destructive">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }

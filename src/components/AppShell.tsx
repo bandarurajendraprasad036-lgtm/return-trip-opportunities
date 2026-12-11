@@ -20,7 +20,7 @@ export function AppShell({ children, hideTopActions = false }: { children: React
   const qc = useQueryClient();
   const { data: unread = 0 } = useQuery({
     queryKey: ["unread", me?.id],
-    refetchInterval: me?.isAdmin ? 3000 : false,
+    refetchInterval: me?.isAdmin ? 3000 : 30000,
     enabled: !!me,
     queryFn: async () => {
       const { count } = await supabase
@@ -29,6 +29,19 @@ export function AppShell({ children, hideTopActions = false }: { children: React
         .eq("is_read", false);
       return count ?? 0;
     },
+  });
+
+  useQuery({
+    queryKey: ["notification-tick"],
+    queryFn: async () => {
+      const { tickNotifications } = await import("@/lib/notification-tick.functions");
+      const result = await tickNotifications();
+      if (result.ran) qc.invalidateQueries({ queryKey: ["unread"] });
+      return result;
+    },
+    refetchInterval: 60000,
+    refetchIntervalInBackground: false,
+    retry: false,
   });
 
   useEffect(() => {

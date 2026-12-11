@@ -1,11 +1,9 @@
 /** App-shell caching is never registered in development or editor previews. */
 export function isOfflinePreview(hostname: string, inFrame: boolean, production: boolean, disabled: boolean) {
   const host = hostname.toLowerCase();
-  const label = host.split(".")[0] ?? "";
-  const lovableDomain = /\.(lovable\.app|gpt-eng\.com|gptengineer\.run)$/.test(host);
+  // v0 workspaces and Vercel preview deployments must never keep a stale cached app shell.
   return !production || inFrame || disabled ||
-    (lovableDomain && (/^(?:id-preview|preview)(?:-[a-z0-9]+)?--.+$/.test(label) || /^project--.+-dev$/.test(label))) ||
-    ["lovableproject.com", "lovableproject-dev.com", "beta.lovable.dev"].some(domain => host === domain || host.endsWith(`.${domain}`));
+    ["v0.build", "vercel.run", "vercel.app", "vusercontent.net"].some(domain => host === domain || host.endsWith(`.${domain}`));
 }
 
 export async function setupOfflineSupport() {

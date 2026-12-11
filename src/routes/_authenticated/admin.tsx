@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { useMe } from "@/lib/session";
 import { toast } from "sonner";
 import { AdminRegionalBroadcast } from "@/components/AdminRegionalBroadcast";
+import { AdminTextEditor } from "@/components/AdminTextEditor";
 import { ProviderContacts } from "@/components/ProviderContacts";
 import { DashboardChat } from "@/components/DashboardChatView";
 import { CallManager } from "@/components/CallManager";
@@ -201,6 +202,9 @@ function Admin() {
 
       {/* 2. జిల్లా / రాష్ట్రం / దేశవ్యాప్త ప్రాంతీయ నోటిఫికేషన్లు */}
       <AdminRegionalBroadcast />
+
+      {/* యాప్‌లోని ఏ రాతనైనా మార్చడం / దాచడం */}
+      <AdminTextEditor />
 
       {/* 3. యూజర్ డ్యాష్‌బోర్డ్ స్క్రిప్ట్ ఎడిటర్ */}
       <section className="space-y-2 rounded-xl border bg-card p-3">

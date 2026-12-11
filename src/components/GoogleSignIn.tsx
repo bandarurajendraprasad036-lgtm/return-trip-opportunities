@@ -1,4 +1,6 @@
-import { PhoneSignIn } from '@/components/PhoneSignIn';
+import { useEffect } from 'react';
+import { GoogleSignInButton } from '@/components/GoogleSignInButton';
+import { rememberAuthReturn } from '@/lib/auth-navigation';
 
 export function GoogleSignIn({
   destination,
@@ -8,10 +10,8 @@ export function GoogleSignIn({
   redirectPath?: '/' | '/admin-login';
   returnTo?: string;
 }) {
-  return (
-    <PhoneSignIn
-      destination={destination === '/admin-login' ? '/admin-login' : '/dashboard'}
-      {...(returnTo ? { returnTo } : {})}
-    />
-  );
+  useEffect(() => {
+    if (returnTo) rememberAuthReturn(returnTo);
+  }, [returnTo]);
+  return <GoogleSignInButton {...(destination ? { destination } : {})} />;
 }

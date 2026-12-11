@@ -1,7 +1,7 @@
 import { Brand } from "@/components/Brand";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { DesignFooter } from "@/components/DesignFooter";
-import { PhoneSignIn } from "@/components/PhoneSignIn";
+import { GoogleSignIn } from "@/components/GoogleSignIn";
 import { useMe } from "@/lib/session";
 import { Button } from '@/components/ui/button';
 
@@ -28,10 +28,10 @@ function AuthPage() {
             నిర్వాహకుల ప్రవేశం
           </Link>
         )}
-        <p className="mt-3 text-lg">మీ మొబైల్ నంబర్‌తో కొనసాగించండి</p>
+        <p className="mt-3 text-lg">మీ Gmail తో కొనసాగించండి</p>
       </header>
       <main className="flex-1 space-y-5 px-5 py-8">
-        <PhoneSignIn destination="/dashboard" />
+        <GoogleSignIn />
         <Button asChild variant="outline" className="h-auto min-h-12 w-full whitespace-normal">
           <Link to="/feed">ధృవీకరణ లేకుండా అతిథిగా కొనసాగించండి</Link>
         </Button>

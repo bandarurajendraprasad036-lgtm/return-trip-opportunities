@@ -1,4 +1,5 @@
 import { Referral } from "@/components/Referral";
+import { DailyInvitePrompt } from "@/components/DailyInvitePrompt";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -14,7 +15,6 @@ import { useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
 import { setupOfflineSupport } from "@/lib/offline";
 import { PushSoundSync } from '@/components/PushSoundSync';
 import {AccountBlockGate} from '@/components/AccountBlockGate';
@@ -51,9 +51,6 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -158,7 +155,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <PageReturnControls />
-      <AccountBlockGate><ProfileAccessGate><Outlet /></ProfileAccessGate><PushSoundSync /><Referral /></AccountBlockGate>
+      <AccountBlockGate><ProfileAccessGate><Outlet /></ProfileAccessGate><PushSoundSync /><Referral /><DailyInvitePrompt /></AccountBlockGate>
       <AccountIncomingNotice />
       <SubscriptionActionGate />
       <Toaster position="top-center" richColors />

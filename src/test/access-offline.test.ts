@@ -13,15 +13,15 @@ describe("Required mobile before advertisements", () => {
 });
 describe("Offline registration safety", () => {
   it("blocks editor previews, iframes, dev and the off switch", () => {
-    expect(isOfflinePreview("id-preview--example.lovable.app", false, true, false)).toBe(true);
-    expect(isOfflinePreview("preview-2--example.lovable.app", false, true, false)).toBe(true);
-    expect(isOfflinePreview("project--example-dev.lovable.app", false, true, false)).toBe(true);
+    expect(isOfflinePreview("workspace-abc.v0.build", false, true, false)).toBe(true);
+    expect(isOfflinePreview("sb-123.vercel.run", false, true, false)).toBe(true);
+    expect(isOfflinePreview("return-trip-opportunities-git-x.vercel.app", false, true, false)).toBe(true);
     expect(isOfflinePreview("gayatrione.in", true, true, false)).toBe(true);
     expect(isOfflinePreview("localhost", false, false, false)).toBe(true);
     expect(isOfflinePreview("gayatrione.in", false, true, true)).toBe(true);
   });
   it("allows published domains", () => {
-    expect(isOfflinePreview("return-trip-opportunities.lovable.app", false, true, false)).toBe(false);
+    expect(isOfflinePreview("www.gayatrione.com", false, true, false)).toBe(false);
     expect(isOfflinePreview("gayatrione.in", false, true, false)).toBe(false);
   });
 });

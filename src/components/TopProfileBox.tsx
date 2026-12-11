@@ -3,7 +3,7 @@ import { ScanLine, Plus, UserRound } from 'lucide-react';
 import { useMe } from '@/lib/session';
 import { supabase } from '@/integrations/supabase/client';
 import { AccountProfile } from '@/components/AccountProfile';
-import { PhoneSignIn } from '@/components/PhoneSignIn';
+import { GoogleSignIn } from '@/components/GoogleSignIn';
 import { PhoneNumberChange } from '@/components/PhoneNumberChange';
 import { Button } from '@/components/ui/button';
 import { useRouterState } from '@tanstack/react-router';
@@ -27,7 +27,7 @@ export function TopProfileBox({ compact = false }: { compact?: boolean }) {
     <h2 className="text-xl font-bold">{ready ? 'పేమెంట్ చేయండి / చందా పొందండి' : 'మీ పూర్తి వివరాలు'}</h2>
     {loading ? <p role="status">మీ వివరాలు చూస్తున్నాం…</p> : ready ? <Prime99Payment /> : <>
       <p className="text-lg">{PROFILE_ACCESS_MESSAGE}</p>
-      {me ? <><AccountProfile completionOnly /><PhoneNumberChange currentPhone={me.profile?.phone ?? ''} verificationRequired /></> : <PhoneSignIn />}
+      {me ? <><AccountProfile completionOnly /><PhoneNumberChange currentPhone={me.profile?.phone ?? ''} verificationRequired /></> : <GoogleSignIn />}
     </>}
   </section>;
 
@@ -38,7 +38,7 @@ export function TopProfileBox({ compact = false }: { compact?: boolean }) {
       <Button type="button" variant={open === 'profile' ? 'default' : 'outline'} className="h-auto min-h-24 flex-col gap-1 whitespace-normal py-3 text-lg" aria-expanded={open === 'profile'} aria-controls="home-profile-details" onClick={() => setSelected(open === 'profile' ? null : 'profile')}><UserRound className="size-6" /><span>మీ వివరాలు</span><span className="text-base">నింపండి</span></Button>
     </div>
     {open !== 'payment' && <Button type="button" variant="outline" className="h-auto min-h-20 w-full justify-start gap-3 whitespace-normal border-2 border-primary px-3 py-3 text-left text-lg" aria-controls="home-payment-details" onClick={() => setSelected('payment')}><Plus className="size-9 shrink-0" /><span className="min-w-0 break-words"><span className="block">మీ పేమెంట్ స్కానర్ స్క్రీన్ షాట్ అటాచ్ చేయండి</span><span className="mt-1 block text-base">నింపండి</span></span></Button>}
-    {open === 'payment' && <div id="home-payment-details"><Prime99Payment compact />{!loading && !me && <PhoneSignIn />}</div>}
+    {open === 'payment' && <div id="home-payment-details"><Prime99Payment compact />{!loading && !me && <GoogleSignIn />}</div>}
     {open === 'profile' && <div id="home-profile-details">
       {me?.isAdmin && <AdminInbox />}
       {me && <div className="mb-3"><AdminChatButton /></div>}
@@ -47,7 +47,7 @@ export function TopProfileBox({ compact = false }: { compact?: boolean }) {
         {!ready && <p className="mb-3 text-lg">{PROFILE_ACCESS_MESSAGE}</p>}
         <AccountProfile completionOnly={!ready} />
         {!ready && <PhoneNumberChange currentPhone={me.profile?.phone ?? ''} verificationRequired />}
-      </> : <PhoneSignIn />}
+      </> : <GoogleSignIn />}
     </div>}
   </section>;
 }

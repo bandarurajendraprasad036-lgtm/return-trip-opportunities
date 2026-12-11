@@ -6,16 +6,27 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { VitePWA } from "vite-plugin-pwa";
+import { loadEnv } from "vite";
 
-// gayatrione.com is also built by a separate Vercel project whose variables point at an old,
-// wrong database (every request returned 401). Force that build onto this app's own backend.
-// Only public browser values are set here; nothing secret.
-if (process.env["VERCEL"]) {
-  process.env["VITE_SUPABASE_URL"] = "https://txzzxuvjwkqhcjeshfai.supabase.co";
-  process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] = "sb_publishable_mt_ficWmT4BtHokB-lP8Dw_wPQsvLBV";
-  process.env["VITE_SUPABASE_PROJECT_ID"] = "txzzxuvjwkqhcjeshfai";
-  process.env["SUPABASE_URL"] = "https://txzzxuvjwkqhcjeshfai.supabase.co";
-  process.env["SUPABASE_PUBLISHABLE_KEY"] = "sb_publishable_mt_ficWmT4BtHokB-lP8Dw_wPQsvLBV";
+// The owner's Supabase project (connected through the Vercel Supabase integration) is the only
+// backend. Its NEXT_PUBLIC_* variables win over stale VITE_*/Lovable values left in .env files or
+// older Vercel settings, so browser and server code always talk to the same database.
+// Only public browser values are copied into VITE_*; the service-role key stays server-only.
+const fileEnv = loadEnv(process.env["NODE_ENV"] === "production" ? "production" : "development", process.cwd(), "");
+const pick = (...names: string[]) => names.map(name => process.env[name] || fileEnv[name]).find(Boolean);
+const ownSupabaseUrl = pick("NEXT_PUBLIC_SUPABASE_URL");
+const ownSupabaseKey = pick("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "NEXT_PUBLIC_SUPABASE_ANON_KEY");
+if (ownSupabaseUrl && ownSupabaseKey) {
+  const projectId = new URL(ownSupabaseUrl).hostname.split(".")[0] ?? "";
+  process.env["VITE_SUPABASE_URL"] = ownSupabaseUrl;
+  process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] = ownSupabaseKey;
+  process.env["VITE_SUPABASE_PROJECT_ID"] = projectId;
+  process.env["SUPABASE_URL"] = ownSupabaseUrl;
+  process.env["SUPABASE_PUBLISHABLE_KEY"] = ownSupabaseKey;
+  const devRedirect = process.env["NODE_ENV"] === "production" ? undefined : pick("NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL");
+  if (devRedirect) process.env["VITE_DEV_SUPABASE_REDIRECT_URL"] = devRedirect;
+  const serviceKey = pick("SUPABASE_SERVICE_ROLE_KEY");
+  if (serviceKey) process.env["SUPABASE_SERVICE_ROLE_KEY"] = serviceKey;
 }
 
 export default defineConfig({
