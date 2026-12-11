@@ -15,6 +15,21 @@ export function areaFromResults(results: GeocodeResult[]): AreaResult | null {
   return address ? { area: '', address } : null;
 }
 
+export type NominatimReverse = { display_name?: string; address?: Record<string, string | undefined>; error?: string };
+
+/** Most specific place name first, so users see their own colony or village rather than the district. */
+const OSM_AREA_FIELDS = ['neighbourhood', 'quarter', 'suburb', 'hamlet', 'village', 'town', 'city_district', 'municipality', 'city', 'county'];
+
+export function areaFromNominatim(result: NominatimReverse): AreaResult | null {
+  if (result.error) return null;
+  const address = result.display_name?.trim() ?? '';
+  for (const field of OSM_AREA_FIELDS) {
+    const value = result.address?.[field]?.trim();
+    if (value) return { area: value, address };
+  }
+  return address ? { area: '', address } : null;
+}
+
 export type PositionPoint = { latitude: number; longitude: number };
 export function movedMeters(a: PositionPoint, b: PositionPoint) {
   const rad = Math.PI / 180;

@@ -6,9 +6,8 @@ export async function dispatchPush() {
   const expiredCalls = await db.rpc('expire_app_calls');
   if (expiredCalls.error) throw expiredCalls.error;
   const {cleanupExpiredEvidence}=await import('./evidence-cleanup.server');
-  await cleanupExpiredEvidence();
+  await cleanupExpiredEvidence().catch(error => console.error('evidence cleanup failed', error instanceof Error ? error.message : error));
   const key = process.env['LOVABLE_API_KEY']; const connection = process.env['FIREBASE_MESSAGING_API_KEY'];
-  if (!key || !connection) throw new Error('Push connection not configured');
   const expiredGroups = await db.rpc('cleanup_expired_bell_groups');
   if (expiredGroups.error) throw expiredGroups.error;
   const { cleanupRemovedAccountFiles } = await import('./storage-cleanup.server');
@@ -29,6 +28,9 @@ export async function dispatchPush() {
   if (approximate.error) throw approximate.error;
   const availability = await db.rpc('dispatch_vehicle_availability');
   if (availability.error) throw availability.error;
+  // In-app notifications are already written by the dispatch steps above. Phone push waits for
+  // the owner's own Firebase keys; deliveries stay pending so they are not lost meanwhile.
+  if (!key || !connection) return { processed: 0, push: 'not_configured' as const };
   const claimed = await db.rpc('claim_push_deliveries');
   if (claimed.error) throw claimed.error;
   const rows = claimed.data ?? [];
