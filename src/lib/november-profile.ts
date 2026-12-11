@@ -8,7 +8,6 @@ export const PROFILE_NEEDS = [
 export const PROFILE_OCCUPATIONS = [
   { value: 'Business', te: 'బిజినెస్', en: 'Business' },
   { value: 'Job', te: 'ఉద్యోగం', en: 'Job' },
-  { value: 'Driver', te: 'డ్రైవర్', en: 'Driver' },
   { value: 'Technician', te: 'టెక్నీషియన్', en: 'Technician' },
 ] as const;
 export const TECHNICIAN_WORKS = [

@@ -9,7 +9,6 @@ export const ACCOUNT_ROLES: { value: Exclude<AccountRole, 'seeker'>; te: string;
   { value: 'service', te: 'సర్వీస్ / టెక్నీషియన్', en: 'Service / Technician' },
   { value: 'business', te: 'వ్యాపారస్తులు', en: 'Business' },
   { value: 'owner', te: 'వాహన యజమాని', en: 'Vehicle Owner' },
-  { value: 'driver', te: 'డ్రైవర్', en: 'Driver' },
   { value: 'customer', te: 'వినియోగదారు', en: 'Customer' },
 ];
 
