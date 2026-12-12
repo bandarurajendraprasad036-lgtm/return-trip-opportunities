@@ -92,6 +92,7 @@ export function DashboardNotifications() {
           </p>
           <p className="px-1 text-xs text-muted-foreground">{new Date(n.created_at).toLocaleString("en-IN")}</p>
           {(n.vehicle_bell || n.post?.module === 'vehicle' || n.message.includes(' → ')) && <PrivateBellDisplay />}
+          {n.message.includes('సువర్ణావకాశం') && <a href="/dashboard#award-join" className="mx-1 inline-flex min-h-11 items-center rounded-md bg-primary px-4 font-bold text-primary-foreground">ఇప్పుడే జాయిన్ అవ్వండి</a>}
           {n.post && n.post.module !== 'vehicle' && <PostCard post={n.post} meId={me?.id} highlight />}
           {(() => { const bell = bells.find(b => b.notification_id === n.id); return bell ? <BellNoticeDetails notice={bell} /> : null; })()}
         </div>

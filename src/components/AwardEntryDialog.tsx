@@ -14,7 +14,7 @@ import { ProfilePhotoBox } from '@/components/ProfilePhotoBox';
 import { ReferralCodePicker } from '@/components/ReferralCodePicker';
 import { GoogleSignIn } from '@/components/GoogleSignIn';
 
-export function AwardEntryDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function AwardEntryDialog({ open, onOpenChange, initialCategory }: { open: boolean; onOpenChange: (open: boolean) => void; initialCategory?: string }) {
   const { data: me } = useMe();
   const qc = useQueryClient();
   const { data: categories = [] } = useAwardCategories();
@@ -29,6 +29,9 @@ export function AwardEntryDialog({ open, onOpenChange }: { open: boolean; onOpen
   const [profession, setProfession] = useState('');
   const [town, setTown] = useState('');
   const [about, setAbout] = useState('');
+  useEffect(() => {
+    if (open && initialCategory && !entry.data) setCategory(initialCategory);
+  }, [open, initialCategory, entry.data]);
   useEffect(() => {
     if (!entry.data) return;
     setCategory(entry.data.category as AwardCategory); setState(entry.data.state as AwardState);
