@@ -11,7 +11,7 @@ import { useMe } from '@/lib/session';
 import { useAddedCategories } from './AddCategoryBox';
 import { addDiscoveryCategory } from '@/lib/discovery-category.functions';
 import { freeWorkClientAction } from '@/lib/free-work-client';
-import { FREE_WORK_LABELS, type FreeWorkSection } from '@/lib/free-work';
+import { ANYWHERE_AREA, FREE_WORK_LABELS, MAX_SERVICE_CATEGORIES, isJobSection, type FreeWorkSection } from '@/lib/free-work';
 import { resolveServiceCategory } from '@/lib/service-category-display';
 import { AdminBellRowAction } from '@/components/AdminBellRowAction';
 import { bellErrorMessage, SIGN_IN_MESSAGE, signedInUserId } from '@/lib/bell-request';
@@ -26,6 +26,7 @@ export function FreeWorkBox({ section, area: chosenArea }: { section: FreeWorkSe
   const [busy, setBusy] = useState(false);
   const [limitReached, setLimitReached] = useState(false);
   const [categoryFeedback, setCategoryFeedback] = useState('');
+  const [anywhere, setAnywhere] = useState(false);
   const saving = useRef(false);
   const { data: me } = useMe();
   const { data: categories = [] } = useAddedCategories(section);
@@ -39,7 +40,7 @@ export function FreeWorkBox({ section, area: chosenArea }: { section: FreeWorkSe
   const action = async (action: 'category' | 'ring' | 'chat', category = selected, row?: { id: string; source: string }): Promise<boolean> => {
     if (!me && !await signedInUserId()) { toast.error(SIGN_IN_MESSAGE); return false; }
     // No chosen village yet: use the place already saved in the member's own profile.
-    const area = chosenArea.trim().replaceAll('/', '').trim() ? chosenArea : (me?.profile?.location ?? '');
+    const area = isJobSection(section) && anywhere ? ANYWHERE_AREA : chosenArea.trim().replaceAll('/', '').trim() ? chosenArea : (me?.profile?.location ?? '');
     if (action === 'category' && !area.trim().replaceAll('/', '').trim()) { toast.error('మీ ఊరు / వాడ పేరు రాయండి'); return false; }
     setBusy(true);
     try {
@@ -54,7 +55,10 @@ export function FreeWorkBox({ section, area: chosenArea }: { section: FreeWorkSe
         else toast.success(`${count} మందికి సూచన పంపే ఏర్పాటు చేశాం; సుమారు ఒక నిమిషంలో వారి యాప్ నోటిఫికేషన్లలో చేరుతుంది. వారు తమ ఫోన్‌లో "గంట సూచనలు అనుమతించండి" నొక్కి ఉంటేనే ఫోన్‌కు శబ్దంతో వస్తుంది. వారు చూశారో లేదో ఇక్కడ తెలియదు.`, { duration: 12000 });
       }
       return true;
-    } catch (error) { if (postingLimit(error)) setLimitReached(true); toast.error(bellErrorMessage(error), { duration: 8000 }); return false; }
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('SERVICE_LIMIT')) { toast.error(`ఒకరు గరిష్టంగా ${MAX_SERVICE_CATEGORIES} సర్వీసులు మాత్రమే ఎంచుకోవచ్చు`); return false; }
+      if (postingLimit(error)) setLimitReached(true); toast.error(bellErrorMessage(error), { duration: 8000 }); return false;
+    }
     finally { setBusy(false); }
   };
   const saveCategory = async () => {
@@ -77,6 +81,16 @@ export function FreeWorkBox({ section, area: chosenArea }: { section: FreeWorkSe
       {!me && <Button asChild variant="outline" className="h-auto w-full whitespace-normal"><Link to="/auth">ప్రవేశించండి</Link></Button>}
       <IncomingBellList section={section} hideEmpty />
       {limitReached && <PostingLimitShare />}
+      {isJobSection(section) ? <fieldset className="space-y-2 rounded-md border border-primary p-3">
+        <legend className="px-1 font-bold">నేను ఎక్కడ పని చేస్తాను?</legend>
+        <div className="grid grid-cols-2 gap-2">
+          <Button type="button" variant={anywhere ? 'outline' : 'default'} aria-pressed={!anywhere} className="h-auto min-h-12 whitespace-normal" onClick={() => setAnywhere(false)}>ఈ ఊరిలో మాత్రమే</Button>
+          <Button type="button" variant={anywhere ? 'default' : 'outline'} aria-pressed={anywhere} className="h-auto min-h-12 whitespace-normal" onClick={() => setAnywhere(true)}>ఎక్కడైనా · Anywhere</Button>
+        </div>
+        <p className="text-sm leading-relaxed">ఉద్యోగం + ఊరు (లేదా ఎక్కడైనా) రెండూ సరిపోతేనే గంట వెళ్తుంది. డిసెంబర్ 31, 2026 వరకు జాబ్ ఇవ్వడం ఉచితం; రోజుకు 5 సూచనలు.</p>
+      </fieldset> : section === 'service-providers' && <p className="rounded-md border border-primary p-3 text-sm leading-relaxed">
+        మీరు 2 నుండి {MAX_SERVICE_CATEGORIES} సర్వీసులు ఎంచుకోవచ్చు (ఉదా: ప్లంబర్ + ఎలక్ట్రీషియన్). మీ ఏరియాలో ఎవరైనా గంట కొడితే ఉచితంగా సూచన వస్తుంది; రోజుకు 5 సార్లు.
+      </p>}
       <section className="space-y-2 rounded-md border border-primary p-3" data-box="categories">
         <h3 className="font-bold">కేటగిరీలు</h3>
         <div className="flex flex-wrap gap-2">{categories.map(row => <div key={row.id} className="flex max-w-full items-center rounded-md border border-primary bg-card">

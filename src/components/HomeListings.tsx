@@ -54,11 +54,12 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
   const [toCoords, setToCoords] = useState<Coordinates | null>(null);
   const [fromEdited, setFromEdited] = useState(false);
   const [toEdited, setToEdited] = useState(false);
-  const [route, setRoute] = useState<{ from: string; to: string; km: number | null }>({
+  const [route, setRoute] = useState<{ from: string; to: string; km: number | null; date?: string; fromPoint?: Coordinates | null; toPoint?: Coordinates | null }>({
     from: '',
     to: '',
     km: null,
   });
+  const [tripDate, setTripDate] = useState('');
   const [vehicleSection, setVehicleSection] = useState<HomeVehicleSection | null>(null);
   const [workArea, setWorkArea] = useMasterArea();
   const { data: me } = useMe();
@@ -110,7 +111,21 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
     },
   });
 
-  const vehicleRows = homeVehicleResults(posts, { from: route.from, to: route.to, area: '' }, today, vehicleSection);
+  const { data: alongRoute } = useQuery({
+    queryKey: ['route-vehicles', route.fromPoint, route.toPoint, route.date ?? ''],
+    enabled: Boolean(route.fromPoint && route.toPoint),
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('search_route_vehicles', {
+        _from_lat: route.fromPoint!.latitude, _from_lng: route.fromPoint!.longitude,
+        _to_lat: route.toPoint!.latitude, _to_lng: route.toPoint!.longitude,
+        ...(route.date ? { _date: route.date } : {}),
+      });
+      if (error) throw error;
+      return new Set((data ?? []).map(row => row.post_id));
+    },
+  });
+
+  const vehicleRows = homeVehicleResults(posts, { from: route.from, to: route.to, area: '', date: route.date, alongRoute }, today, vehicleSection);
 
   const status = () => {
     if (!searched) return <p className="home-empty">ఊరి పేరు రాయండి · Enter your place</p>;
@@ -177,6 +192,9 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
               from: cleanFrom,
               to: cleanTo,
               km: estimateRoadKm(fromCoords, toCoords),
+              date: tripDate,
+              fromPoint: fromCoords,
+              toPoint: toCoords,
             });
             setVehicleSection(null);
           }}
@@ -220,6 +238,21 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
                 placeholder="ఊరి పేరు / ల్యాండ్‌మార్క్"
               />
             </div>
+            <div className="home-route-row">
+              <label htmlFor="home-date">
+                తేదీ<span>DATE</span>
+              </label>
+              <input
+                id="home-date"
+                type="date"
+                value={tripDate}
+                min={today || undefined}
+                onChange={event => setTripDate(event.target.value)}
+                className="h-11 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-base text-foreground"
+                aria-describedby="home-date-help"
+              />
+            </div>
+            <p id="home-date-help" className="text-xs">తేదీ ఖాళీగా వదిలితే అన్ని తేదీల వాహనాలు. ఊరి పేరు లిస్ట్ నుండి ఎంచుకుంటే మధ్య దారిలోని రిటర్న్ వాహనాలు కూడా కనిపిస్తాయి.</p>
           </div>
           <Button type="submit" aria-label="వెతకండి · Search">
             <Search />

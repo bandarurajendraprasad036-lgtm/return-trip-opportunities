@@ -31,6 +31,7 @@
   --color-rose-gold: var(--rose-gold);
   --color-bell-yellow: var(--bell-yellow);
   --color-on-royal: var(--on-royal);
+  --color-live: var(--live);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -88,6 +89,7 @@
   --rose-gold: var(--gold);
   --bell-yellow: var(--gold);
   --on-royal: var(--gold);
+  --live: #22c55e;
   --radius: 1.25rem;
   --background: var(--royal);
   --foreground: oklch(0.97 0 0);
@@ -244,6 +246,11 @@ body { color-scheme: dark; letter-spacing: 0; }
 .work-display-column .home-post-row h3 { display:block; min-height:0; border:0; border-radius:0; padding:0; text-align:left; font-size:1rem; }
 @media (max-width:340px) { .home-route-row { grid-template-columns:4rem minmax(0,1fr); gap:.25rem; } .home-quick-box { padding:.125rem; } }
 
+@keyframes bell-shake { 0%, 100% { transform: rotate(0); } 10%, 30%, 50%, 70%, 90% { transform: rotate(-16deg); } 20%, 40%, 60%, 80% { transform: rotate(16deg); } }
+@keyframes live-blink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+.bell-shake { animation: bell-shake 2s ease-in-out 1; transform-origin: 50% 10%; }
+.live-dot { animation: live-blink 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .bell-shake, .live-dot { animation: none; } }
 @keyframes unfinished-action-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
 .unfinished-action { animation: unfinished-action-pulse 1.8s ease-in-out infinite; }
 .home-action-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; margin: .75rem 0; }

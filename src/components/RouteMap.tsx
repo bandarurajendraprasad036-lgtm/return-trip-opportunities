@@ -33,6 +33,7 @@ export function RouteMapView({ route, fromLabel = 'బయలుదేరే చ�
 
   useEffect(() => {
     let map: { remove: () => void } | null = null;
+    let observer: ResizeObserver | undefined;
     let cancelled = false;
     void import('leaflet').then(({ default: L }) => {
       if (cancelled || !container.current) return;
@@ -42,10 +43,16 @@ export function RouteMapView({ route, fromLabel = 'బయలుదేరే చ�
       const path = L.polyline(line, { color: '#f5b800', weight: 5 }).addTo(instance);
       L.circleMarker([route.from.latitude, route.from.longitude], { radius: 8, color: '#16a34a', fillOpacity: 1 }).addTo(instance).bindTooltip(fromLabel, { permanent: fromLabel !== 'బయలుదేరే చోటు' });
       L.circleMarker([route.to.latitude, route.to.longitude], { radius: 8, color: '#dc2626', fillOpacity: 1 }).addTo(instance).bindTooltip('గమ్యం');
-      instance.fitBounds(path.getBounds(), { padding: [24, 24] });
+      const fit = () => { instance.invalidateSize(); instance.fitBounds(path.getBounds(), { padding: [24, 24] }); };
+      fit();
+      // Inside a dialog the box is still animating open (zero size) when Leaflet starts,
+      // which leaves grey tiles; re-measure whenever the box size settles or changes.
+      observer = new ResizeObserver(() => fit());
+      observer.observe(container.current);
+      window.setTimeout(fit, 300);
       map = instance;
     }).catch(() => setFailed(true));
-    return () => { cancelled = true; map?.remove(); };
+    return () => { cancelled = true; observer?.disconnect(); map?.remove(); };
   }, [route, fromLabel]);
 
   return failed

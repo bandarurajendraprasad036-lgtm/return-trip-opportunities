@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Inbox, Volume2, VolumeX, X } from "lucide-react";
+import { BellRing, X } from "lucide-react";
+import { BellLiveBadge } from '@/components/BellLiveBadge';
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { playBell } from '@/lib/bell';
@@ -66,7 +67,7 @@ export function IncomingNotice({ userId }: { userId: string }) {
   const toggleSound=()=>change(muted);
   if (!notice) return null;
   return <aside role="status" className="fixed right-3 top-3 z-50 w-[min(320px,calc(100%-24px))] rounded-lg border border-secondary bg-card p-3 shadow-card">
-    <div className="flex items-center gap-2"><Inbox className="size-5 shrink-0 text-primary" /><p className="min-w-0 flex-1 text-sm font-bold">నోటిఫికేషన్</p><Button variant="ghost" size="icon" aria-label="మూసివేయండి · Dismiss" onClick={() => setNotice(null)}><X /></Button></div>
+    <div className="flex items-center gap-2"><BellRing key={notice.id ?? notice.body} className="bell-shake size-6 shrink-0 text-primary" aria-hidden="true" /><p className="min-w-0 flex-1 text-sm font-bold">నోటిఫికేషన్</p><BellLiveBadge /><Button variant="ghost" size="icon" aria-label="మూసివేయండి · Dismiss" onClick={() => setNotice(null)}><X /></Button></div>
     <p className="line-clamp-3 break-words py-2 text-sm">{notice.callEvent ? notice.body : 'గాయత్రి వన్‌లో కొత్త సమాచారం ఉంది'}</p>
     {notice.vehicleBell && <PrivateBellDisplay />}
     <Button asChild size="sm" onClick={() => setNotice(null)}><Link to="/dashboard" search={{ view: "notifications" }}>నా పేజీలో చూడండి</Link></Button>

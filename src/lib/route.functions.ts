@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { hasTelugu, teluguToLatin } from '@/lib/telugu-latin';
 
 // Free OpenStreetMap services: Nominatim for place names, the public OSRM server for road routes.
 const USER_AGENT = 'GayatriOne/1.0 (+https://gayatrione.com)';
@@ -30,7 +31,15 @@ async function geocode(name: string): Promise<RoutePoint | null> {
   const found = await geocodeOnce(name);
   if (found) return found;
   const first = name.split(/[,\s]+/).find(Boolean);
-  return first && first !== name ? geocodeOnce(first) : null;
+  const byFirst = first && first !== name ? await geocodeOnce(first) : null;
+  if (byFirst) return byFirst;
+  // OSM often lacks Telugu names (సిద్దిపేట); its English spelling (Siddipet) is usually there.
+  if (!hasTelugu(name)) return null;
+  const latin = teluguToLatin(name);
+  const byLatin = await geocodeOnce(latin);
+  if (byLatin) return byLatin;
+  const latinFirst = latin.split(/[,\s]+/).find(Boolean);
+  return latinFirst && latinFirst !== latin ? geocodeOnce(latinFirst) : null;
 }
 
 /** Exact town points the owner picked when posting; only for live posts, and only the route is returned. */

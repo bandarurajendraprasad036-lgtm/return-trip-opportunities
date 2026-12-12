@@ -14,6 +14,108 @@ export type Database = {
   }
   public: {
     Tables: {
+      award_entries: {
+        Row: {
+          about: string | null
+          category: string
+          created_at: string
+          profession: string | null
+          state: string
+          town: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          about?: string | null
+          category: string
+          created_at?: string
+          profession?: string | null
+          state: string
+          town?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          about?: string | null
+          category?: string
+          created_at?: string
+          profession?: string | null
+          state?: string
+          town?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      award_votes: {
+        Row: {
+          category: string
+          created_at: string
+          device_id: string
+          nominee_id: string
+          voter_id: string
+          voter_mobile: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          device_id: string
+          nominee_id: string
+          voter_id: string
+          voter_mobile: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          device_id?: string
+          nominee_id?: string
+          voter_id?: string
+          voter_mobile?: string
+        }
+        Relationships: []
+      }
+      referral_code_aliases: {
+        Row: {
+          code: string
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      vehicle_post_paths: {
+        Row: {
+          km: number | null
+          minutes: number | null
+          path: number[]
+          post_id: string
+          updated_at: string
+        }
+        Insert: {
+          km?: number | null
+          minutes?: number | null
+          path: number[]
+          post_id: string
+          updated_at?: string
+        }
+        Update: {
+          km?: number | null
+          minutes?: number | null
+          path?: number[]
+          post_id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       aadhaar_checks: {
         Row: {
           checked_at: string
@@ -3611,6 +3713,30 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      award_board: { Args: { _category: string; _state?: string }; Returns: Json }
+      award_leaders: { Args: Record<PropertyKey, never>; Returns: Json }
+      award_profile: { Args: { _uid: string }; Returns: Json }
+      cast_award_vote: { Args: { _device: string; _nominee: string }; Returns: undefined }
+      enqueue_path_route_alerts: { Args: { _post: string }; Returns: number }
+      leave_free_work: { Args: { _entry: string }; Returns: undefined }
+      mobile_verified: { Args: { _uid: string }; Returns: boolean }
+      my_free_work_entries: {
+        Args: Record<PropertyKey, never>
+        Returns: { area: string; category: string; created_at: string; id: string; section: string }[]
+      }
+      my_mobile_verified: { Args: Record<PropertyKey, never>; Returns: boolean }
+      referral_code_available: { Args: { _code: string }; Returns: string }
+      remove_my_award_entry: { Args: Record<PropertyKey, never>; Returns: undefined }
+      route_alert_access: { Args: { _user: string }; Returns: boolean }
+      save_my_award_entry: {
+        Args: { _about?: string; _category: string; _profession?: string; _state: string; _town?: string }
+        Returns: undefined
+      }
+      search_route_vehicles: {
+        Args: { _date?: string; _from_lat: number; _from_lng: number; _to_lat: number; _to_lng: number }
+        Returns: { along: number; post_id: string }[]
+      }
+      set_my_referral_code: { Args: { _code: string }; Returns: string }
       account_allowed: { Args: { _uid: string }; Returns: boolean }
       account_id_for_login_phone: { Args: { _phone: string }; Returns: string }
       activate_program_sharing: {

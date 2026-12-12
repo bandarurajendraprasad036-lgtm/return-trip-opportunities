@@ -1,32 +1,56 @@
 import { useEffect, useRef, useState } from "react";
-import { Volume2, VolumeX } from "lucide-react";
+import { MapPin, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import voice from "@/assets/gayatri-one-welcome.mp3.asset.json";
 import { indianDay } from "@/lib/daily-devotional";
 import { welcomeDue } from "@/lib/vehicle-experience";
 
+/** Home row four: "మన ఊరు" welcome voice (auto-plays once a day) beside the location change shortcut. */
 export function DailyWelcome() {
   const player = useRef<HTMLAudioElement | null>(null);
-  const [needsTap, setNeedsTap] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const audio = () => {
+    if (!player.current) {
+      const next = new Audio(voice.url);
+      next.addEventListener("playing", () => {
+        setPlaying(true);
+        try { localStorage.setItem("gayatri-welcome-day", indianDay(new Date())); } catch { /* Optional persistence. */ }
+      });
+      next.addEventListener("pause", () => setPlaying(false));
+      next.addEventListener("ended", () => setPlaying(false));
+      player.current = next;
+    }
+    return player.current;
+  };
   useEffect(() => {
     let last: string | null = null;
     try { last = localStorage.getItem("gayatri-welcome-day"); } catch { /* Storage can be disabled. */ }
-    if (!welcomeDue(last, new Date())) return;
-    const audio = new Audio(voice.url);
-    player.current = audio;
-    const mark = () => {
-      setPlaying(true); setNeedsTap(false);
-      try { localStorage.setItem("gayatri-welcome-day", indianDay(new Date())); } catch { /* Optional persistence. */ }
-    };
-    audio.addEventListener("playing", mark);
-    audio.onended = () => setPlaying(false);
-    void audio.play().catch(() => setNeedsTap(true));
-    return () => { audio.pause(); audio.removeEventListener("playing", mark); };
+    // Browsers may block sound before a tap; the button below then plays it.
+    if (welcomeDue(last, new Date())) void audio().play().catch(() => {});
+    return () => player.current?.pause();
   }, []);
-  if (!needsTap && !playing) return null;
-  return <div className="flex justify-center pt-2"><Button variant="ghost" className="h-auto gap-2 whitespace-normal text-gold hover:bg-transparent hover:text-on-royal" onClick={() => {
-    if (playing) { player.current?.pause(); setPlaying(false); }
-    else void player.current?.play().catch(() => setNeedsTap(true));
-  }}>{playing ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}{playing ? "ఆపండి · Stop" : "స్వాగతం వినండి · Listen to welcome"}</Button></div>;
+  const toggle = () => {
+    const a = audio();
+    if (playing) a.pause();
+    else { a.currentTime = 0; void a.play().catch(() => {}); }
+  };
+  const changeLocation = () => {
+    const input = document.getElementById("work-area");
+    input?.scrollIntoView({ behavior: "smooth", block: "center" });
+    window.setTimeout(() => input?.focus(), 350);
+  };
+  return <div className="grid grid-cols-2 gap-3 pt-3" aria-label="మన ఊరు మరియు లొకేషన్">
+    <Button type="button" variant="outline" aria-pressed={playing} onClick={toggle}
+      className="h-auto min-h-20 flex-col gap-1 whitespace-normal border-2 border-gold py-3 text-base">
+      {playing ? <VolumeX className="size-6" aria-hidden="true" /> : <Volume2 className="size-6" aria-hidden="true" />}
+      <span className="font-extrabold">మన ఊరు</span>
+      <span className="text-sm">{playing ? "ఆపండి · Stop" : "స్వాగతం వినండి"}</span>
+    </Button>
+    <Button type="button" variant="outline" onClick={changeLocation}
+      className="h-auto min-h-20 flex-col gap-1 whitespace-normal border-2 border-gold py-3 text-base">
+      <MapPin className="size-6" aria-hidden="true" />
+      <span className="font-extrabold">లొకేషన్</span>
+      <span className="text-sm">చేంజ్ చేసుకోండి</span>
+    </Button>
+  </div>;
 }
