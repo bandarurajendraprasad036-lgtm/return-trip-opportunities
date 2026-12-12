@@ -41,6 +41,7 @@ import { DashboardCountCards } from "@/components/DashboardCountCards";
 import { toast } from "sonner";
 import { DASHBOARD_NOTICES_KEY, parseDashboardNotices } from "@/lib/dashboard-notices";
 import { AwardRankGap } from "@/components/AwardRankGap";
+import { AwardOpportunityBanner, MyFreeOffersCard } from "@/components/FreeOffers";
 import { InviteWhatsApp } from "@/components/InviteWhatsApp";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -207,6 +208,8 @@ function Dashboard() {
         ))}
       </div>
 
+      <MyFreeOffersCard />
+      <AwardOpportunityBanner />
       <AwardRankGap />
 
       {data?.counts && (

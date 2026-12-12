@@ -38,7 +38,7 @@ export async function dispatchPush() {
   const { sendLiveTripNotices } = await import('./live-notices.server');
   await sendLiveTripNotices(db).catch(error => console.error('live trip notices failed', error instanceof Error ? error.message : error));
   await sendPaymentReminders(db).catch(error => console.error('payment reminders failed', error instanceof Error ? error.message : error));
-  for (const job of ['dispatch_award_gap_notices', 'dispatch_award_daily_leader'] as const) {
+  for (const job of ['dispatch_award_gap_notices', 'dispatch_award_daily_leader', 'dispatch_award_opportunity_notices'] as const) {
     const result = await db.rpc(job);
     if (result.error) await raiseAdminAlert(db, 'database', job, 'అవార్డు నోటిఫికేషన్ జాబ్ విఫలమైంది', `Award notice job ${job} failed`, result.error.message);
   }

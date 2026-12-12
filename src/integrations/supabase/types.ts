@@ -3878,6 +3878,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      area_pioneer_slots: { Args: { _town: string }; Returns: number }
+      award_my_opportunity: { Args: Record<PropertyKey, never>; Returns: Json }
+      dispatch_award_opportunity_notices: { Args: Record<PropertyKey, never>; Returns: number }
+      founding_slots_left: { Args: Record<PropertyKey, never>; Returns: number }
+      my_free_offers: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_add_village_listings: { Args: { _rows: Json }; Returns: number }
       admin_delete_award_category: { Args: { _key: string }; Returns: string }
       admin_remove_village_listing: { Args: { _id: string }; Returns: undefined }
