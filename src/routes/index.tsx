@@ -88,9 +88,9 @@ function Index() {
           </BellJoin> : <img src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత బంగారు గంట" className="home-engraved-bell" width={768} height={768} />}
         </div>
 
-        <TopProfileBox compact />
-
         <div className="pt-3"><AwardsBox /></div>
+
+        <div className="pt-3"><TopProfileBox compact /></div>
 
         <DailyWelcome />
       </section>

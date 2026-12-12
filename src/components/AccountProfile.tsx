@@ -28,7 +28,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { BilingualLabel } from '@/components/BilingualLabel';
 import { IndiaPlaceInput } from '@/components/IndiaPlaceInput';
-import { PhoneNumberChange } from '@/components/PhoneNumberChange';
+import { MyPhoneVerification } from '@/components/MyPhoneVerification';
 import { ProfilePhotoBox } from '@/components/ProfilePhotoBox';
 import { AadhaarBox } from '@/components/AadhaarBox';
 import { PrivacyToggles } from '@/components/PrivacyToggles';
@@ -277,7 +277,7 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
               <Label htmlFor="account-name">మీ పేరు · Your name</Label>
               <Input id="account-name" translate="no" value={name} onChange={event => edit(setName)(event.target.value)} required maxLength={80} />
             </div>
-            {!completionOnly && <PhoneNumberChange currentPhone={me?.profile?.phone ?? ''} />}
+            {!completionOnly && <MyPhoneVerification />}
             <div className="flex flex-col gap-1">
               <Label htmlFor="account-area">మీ ఊరు · Your place</Label>
               <IndiaPlaceInput id="account-area" value={location} onChange={edit(setLocation)} maxLength={80} placeholder="మీ ఊరి పేరు రాయండి" />

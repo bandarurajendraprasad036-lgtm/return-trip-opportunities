@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({ me: null as null | { id: string; profile: { referral_code: string } }, pending: false, error: false, login: vi.fn() }));
 vi.mock('@/components/ReferralCodePicker', () => ({ ReferralCodePicker: () => null }));
+vi.mock('@/components/PhoneOtp', () => ({ PhoneOtp: () => null }));
 vi.mock('@/lib/session', () => ({ useMe: () => ({ data: state.me, isPending: state.pending, isError: state.error, refetch: vi.fn() }) }));
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }), useQuery: () => ({ data: false }) }));
 vi.mock('@tanstack/react-start', () => ({ useServerFn: () => vi.fn() }));

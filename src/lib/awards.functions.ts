@@ -3,7 +3,7 @@ import { getRequest } from '@tanstack/react-start/server';
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import type { Database } from '@/integrations/supabase/types';
-import { AWARD_CATEGORY_KEYS, type AwardBoard, type AwardLeader, type AwardProfile } from '@/lib/awards';
+import type { AwardBoard, AwardLeader, AwardProfile } from '@/lib/awards';
 
 /** Guests read the board anonymously; a signed-in caller's own token adds their rank. */
 function boardClient() {
@@ -37,7 +37,7 @@ async function signPhoto(url: string, path: string | null | undefined) {
 const scope = z.enum(['TG', 'AP', 'OTHER', 'ALL']);
 
 export const getAwardBoard = createServerFn({ method: 'GET' })
-  .inputValidator((data: unknown) => z.object({ category: z.enum(AWARD_CATEGORY_KEYS), state: scope }).strict().parse(data))
+  .inputValidator((data: unknown) => z.object({ category: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/), state: scope }).strict().parse(data))
   .handler(async ({ data }): Promise<AwardBoard> => {
     const { client, url } = boardClient();
     const result = await client.rpc('award_board', { _category: data.category, _state: data.state });
@@ -62,4 +62,21 @@ export const getAwardProfile = createServerFn({ method: 'GET' })
     if (!result.data) return null;
     const { photo_path, ...profile } = result.data as unknown as AwardProfile & { photo_path: string };
     return { ...profile, photo: await signPhoto(url, photo_path) };
+  });
+
+export type AwardOverallLeader = { user_id: string; name: string; score: number; category: string; state: string };
+export const getAwardOverallLeader = createServerFn({ method: 'GET' }).handler(async (): Promise<AwardOverallLeader | null> => {
+  const { client } = boardClient();
+  const result = await client.rpc('award_overall_leader');
+  if (result.error) throw new Error('విజేతల పట్టిక తెరుచుకోలేదు');
+  return (result.data as unknown as AwardOverallLeader | null) ?? null;
+});
+
+export const getAwardVoters = createServerFn({ method: 'GET' })
+  .inputValidator((data: unknown) => z.object({ userId: z.string().uuid() }).strict().parse(data))
+  .handler(async ({ data }): Promise<{ name: string; voted_at: string }[]> => {
+    const { client } = boardClient();
+    const result = await client.rpc('award_voters', { _nominee: data.userId });
+    if (result.error) throw new Error('ఓటర్ల జాబితా తెరుచుకోలేదు');
+    return result.data ?? [];
   });

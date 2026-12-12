@@ -1,5 +1,7 @@
 import { Brand } from "@/components/Brand";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { PhoneOtp } from "@/components/PhoneOtp";
+import { takeAuthReturn } from "@/lib/auth-navigation";
 import { DesignFooter } from "@/components/DesignFooter";
 import { GoogleSignIn } from "@/components/GoogleSignIn";
 import { useMe } from "@/lib/session";
@@ -19,6 +21,7 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const { data: me } = useMe();
+  const navigate = useNavigate();
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col bg-background">
       <header className="bg-royal px-5 py-8 text-on-royal">
@@ -28,12 +31,16 @@ function AuthPage() {
             నిర్వాహకుల ప్రవేశం
           </Link>
         )}
-        <p className="mt-3 text-lg">మీ Gmail తో కొనసాగించండి</p>
+        <p className="mt-3 text-lg">మొబైల్ నంబర్ (SMS కోడ్) లేదా Gmail తో కొనసాగించండి</p>
       </header>
-      <main className="flex-1 space-y-5 px-5 py-8">
-        <GoogleSignIn />
+      <main className="flex flex-1 flex-col gap-5 px-5 py-8">
+        {me ? <Button asChild className="h-12"><Link to="/" search={{}}>మీరు లాగిన్ అయ్యారు · హోమ్‌కు వెళ్లండి</Link></Button> : <>
+          <PhoneOtp mode="login" purpose="login" title="మొబైల్ నంబర్‌తో లాగిన్ / కొత్త ఖాతా" onDone={() => void navigate({ href: takeAuthReturn('/'), replace: true })} />
+          <p className="text-center text-sm">లేదా</p>
+          <GoogleSignIn />
+        </>}
         <Button asChild variant="outline" className="h-auto min-h-12 w-full whitespace-normal">
-          <Link to="/feed">ధృవీకరణ లేకుండా అతిథిగా కొనసాగించండి</Link>
+          <Link to="/" search={{}}>లాగిన్ లేకుండా చూడండి · Browse without login</Link>
         </Button>
       </main>
       <DesignFooter />

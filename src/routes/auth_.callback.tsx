@@ -28,15 +28,8 @@ function Callback() {
       if (done) return;
       done = true;
       sessionStorage.removeItem('gayatri-auth-destination');
-      const u = (await supabase.auth.getUser()).data.user;
-      const p = u
-        ? (await supabase.from('profiles').select('phone,full_name,location').eq('id', u.id).maybeSingle()).data
-        : null;
-      if (u && to !== '/admin-login' && (!p?.phone || !p?.location?.trim())) {
-        takeAuthReturn('/');
-        void navigate({ to: '/my-details', replace: true });
-        return;
-      }
+      // Browse-first: return to where the person was. Details are asked only when they ring the bell or vote,
+      // so a missing phone/town no longer bounces every login to the details page.
       void navigate({ href: takeAuthReturn(to), replace: true });
     };
 

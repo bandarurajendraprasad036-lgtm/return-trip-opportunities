@@ -13,8 +13,8 @@ export const AWARD_CATEGORIES = [
   { key: 'other', label: 'Other Profession' },
 ] as const;
 
-export type AwardCategory = (typeof AWARD_CATEGORIES)[number]['key'];
-export const AWARD_CATEGORY_KEYS = AWARD_CATEGORIES.map(c => c.key) as [AwardCategory, ...AwardCategory[]];
+/** Category keys come from the admin-managed list, so any key string is valid here. */
+export type AwardCategory = string;
 
 export const AWARD_STATES = [
   { key: 'TG', label: 'తెలంగాణ' },
@@ -25,13 +25,6 @@ export type AwardState = (typeof AWARD_STATES)[number]['key'];
 export type AwardBoardScope = AwardState | 'ALL';
 
 export const AWARD_DEADLINE = Date.parse('2027-03-31T23:59:59+05:30');
-export const AWARD_GRAND_TARGET = 20_000;
-
-export function awardCategoryLabel(key: string, profession?: string | null) {
-  const found = AWARD_CATEGORIES.find(c => c.key === key);
-  if (key === 'other' && profession) return `Other Profession · ${profession}`;
-  return found?.label ?? key;
-}
 
 export const awardStateLabel = (key: string) => AWARD_STATES.find(s => s.key === key)?.label ?? key;
 
@@ -51,6 +44,8 @@ export type AwardProfile = {
 const VOTE_ERRORS: Record<string, string> = {
   SIGN_IN_REQUIRED: 'ముందుగా పైన గంట కొట్టి లాగిన్ అవ్వండి',
   MOBILE_REQUIRED: 'ముందుగా మీ 10 అంకెల మొబైల్ నంబర్ నింపండి',
+  MOBILE_NOT_VERIFIED: 'ఓటు వేయడానికి మీ మొబైల్ నంబర్‌ను SMS కోడ్‌తో ధృవీకరించండి',
+  CATEGORY_REQUIRED: 'కేటగిరీ ఎంచుకోండి',
   CONTEST_CLOSED: 'మార్చ్ 31, 2027 గడువు ముగిసింది',
   DEVICE_REQUIRED: 'ఈ బ్రౌజర్ నుండి ఓటు వేయలేము; మళ్లీ ప్రయత్నించండి',
   NOMINEE_NOT_FOUND: 'ఈ పోటీదారు ఇప్పుడు లేరు',

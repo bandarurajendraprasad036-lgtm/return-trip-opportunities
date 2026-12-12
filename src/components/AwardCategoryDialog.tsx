@@ -6,7 +6,11 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
-import { AWARD_STATES, awardCategoryLabel, awardDeviceId, awardErrorMessage, type AwardBoardScope, type AwardCategory, type AwardState } from '@/lib/awards';
+import { AWARD_STATES, awardDeviceId, awardErrorMessage, type AwardBoardScope, type AwardCategory, type AwardState } from '@/lib/awards';
+import { categoryLabel, useAwardCategories } from '@/lib/use-award-categories';
+import { MyPhoneVerification } from '@/components/MyPhoneVerification';
+import { PhoneOtp } from '@/components/PhoneOtp';
+import { useNavigate } from '@tanstack/react-router';
 import { getAwardBoard } from '@/lib/awards.functions';
 import { AwardProfileDialog } from '@/components/AwardProfileDialog';
 
@@ -19,6 +23,9 @@ export function AwardCategoryDialog({ category, initialState, onOpenChange, onJo
   const [profile, setProfile] = useState<string | null>(null);
   const { data: me } = useMe();
   const qc = useQueryClient();
+  const navigate = useNavigate();
+  const { data: categories } = useAwardCategories();
+  const [needsVerify, setNeedsVerify] = useState<string | null>(null);
   const myVote = useQuery({
     queryKey: ['award-my-vote', category, me?.id],
     enabled: !!me,
@@ -39,20 +46,20 @@ export function AwardCategoryDialog({ category, initialState, onOpenChange, onJo
       if (error) throw error;
     },
     onSuccess: async () => {
-      toast.success('మీ ఓటు నమోదైంది. మొబైల్ ధృవీకరణ అయ్యాక లెక్కలోకి వస్తుంది.');
-      await Promise.all([qc.invalidateQueries({ queryKey: ['award-board'] }), qc.invalidateQueries({ queryKey: ['award-leaders'] }), myVote.refetch()]);
+      toast.success('✅ మీ ఓటు నమోదు అయింది! ఇప్పుడు మీ వివరాలు ఇవ్వండి', { duration: 6000 });
+      await Promise.all(['award-board', 'award-leaders', 'award-overall-leader', 'award-voters'].map(key => qc.invalidateQueries({ queryKey: [key] })));
+      onOpenChange(false);
+      await navigate({ to: '/dashboard', hash: 'account-profile' });
     },
-    onError: error => {
-      const message = awardErrorMessage(error);
-      toast.error(message);
-      if (message.includes('గంట కొట్టి') || message.includes('మొబైల్ నంబర్ నింపండి')) {
-        onOpenChange(false);
-        document.getElementById('top-profile-box')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
+    onError: (error, nominee) => {
+      const text = error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? '');
+      // Not yet verified: verify right here with the SMS code, then the same vote is retried.
+      if (text.includes('MOBILE_NOT_VERIFIED') || text.includes('MOBILE_REQUIRED') || text.includes('SIGN_IN_REQUIRED')) { setNeedsVerify(nominee); return; }
+      toast.error(awardErrorMessage(error));
     },
   });
 
-  const label = awardCategoryLabel(category);
+  const label = categoryLabel(categories, category);
   const rows = board.data?.rows ?? [];
   return <>
     <Dialog open onOpenChange={onOpenChange}>
@@ -63,6 +70,13 @@ export function AwardCategoryDialog({ category, initialState, onOpenChange, onJo
           {([{ key: 'ALL', label: 'అన్నీ' }, ...AWARD_STATES] as const).map(s => <Button key={s.key} type="button" role="tab" aria-selected={scope === s.key}
             variant={scope === s.key ? 'default' : 'outline'} className="h-auto min-h-10 whitespace-normal px-1 text-xs" onClick={() => setScope(s.key)}>{s.label}</Button>)}
         </div>
+
+        {needsVerify && <div className="flex flex-col gap-2 rounded-lg border-2 border-gold p-3">
+          <p className="font-bold text-gold">మీకు నచ్చిన విజేతకు ఓటు వేయండి</p>
+          <p className="text-sm">ముందుగా మీ మొబైల్ నంబర్‌ను SMS కోడ్‌తో ధృవీకరించండి. తర్వాత మీ ఓటు వెంటనే నమోదవుతుంది.</p>
+          {me ? <MyPhoneVerification purpose="vote" onDone={() => { const nominee = needsVerify; setNeedsVerify(null); vote.mutate(nominee); }} />
+            : <PhoneOtp mode="login" purpose="vote" title="మొబైల్ నంబర్‌తో లాగిన్ అయ్యి ఓటు వేయండి" onDone={() => setNeedsVerify(null)} />}
+        </div>}
 
         {board.data?.me && <p className="rounded-lg border-2 border-gold p-3 text-base font-bold">
           మీ ర్యాంక్: #{board.data.me.rank} / {board.data.total} · పాయింట్లు {board.data.me.score} (ఓట్లు {board.data.me.votes} + రిఫరల్స్ {board.data.me.referrals})

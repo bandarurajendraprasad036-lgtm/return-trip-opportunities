@@ -40,6 +40,8 @@ import { dashboardCounts } from "@/lib/dashboard-counts";
 import { DashboardCountCards } from "@/components/DashboardCountCards";
 import { toast } from "sonner";
 import { DASHBOARD_NOTICES_KEY, parseDashboardNotices } from "@/lib/dashboard-notices";
+import { AwardRankGap } from "@/components/AwardRankGap";
+import { InviteWhatsApp } from "@/components/InviteWhatsApp";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   validateSearch: (
@@ -205,6 +207,8 @@ function Dashboard() {
         ))}
       </div>
 
+      <AwardRankGap />
+
       {data?.counts && (
         <DashboardCountCards
           counts={data.counts}
@@ -259,6 +263,8 @@ function Dashboard() {
           </Link>
         )}
       </div>
+
+      <InviteWhatsApp />
 
       <section className="space-y-2 rounded-xl border bg-card p-3 text-xs">
         <div className="flex items-center justify-between">

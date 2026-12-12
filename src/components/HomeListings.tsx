@@ -22,6 +22,7 @@ import { rememberAreaIfEmpty, useMasterArea } from '@/lib/master-area';
 import { WorkAreaInput } from '@/components/WorkAreaInput';
 import { canOpenWorkArea } from '@/lib/work-area';
 import { FreeWorkBox } from '@/components/FreeWorkBox';
+import { VillageTopList } from '@/components/VillageTopList';
 import { BELL_BOARD_REFRESH_MS } from '@/lib/bell-board-refresh';
 
 const sections: { key: HomeVehicleSection; te: string; en: string; className: string }[] = [
@@ -181,6 +182,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
           </div>
         )}
         {!actualArea && areaMessage && <p className="pb-1 text-xs text-muted-foreground">{areaMessage}</p>}
+        {activeLandmark && <VillageTopList town={activeLandmark} />}
 
         <form
           className="home-location-form"
