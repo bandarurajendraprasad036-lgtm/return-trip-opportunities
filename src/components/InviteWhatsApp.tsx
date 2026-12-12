@@ -34,6 +34,11 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
     } catch (error) {
       win?.close();
       toast.error(inviteErrorMessage(error));
+      const reason = error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : 'unknown';
+      // Only system problems and the daily limit ring the admin bell; typing mistakes and existing members do not.
+      if (!/VALID_MOBILE_REQUIRED|PROFESSION_REQUIRED|ALREADY_MEMBER/.test(reason)) {
+        void supabase.rpc('report_client_alert', { _kind: 'whatsapp', _code: reason.slice(0, 200) });
+      }
     } finally { setBusy(false); }
   };
 
