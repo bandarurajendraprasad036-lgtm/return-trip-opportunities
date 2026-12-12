@@ -39,6 +39,29 @@ async function verifyToken(idToken: string) {
   return verifiedPhoneFromFirebaseToken(idToken);
 }
 
+const lastOtpAlert = new Map<string, number>();
+const otpFailureInput = z.object({
+  code: z.string().regex(/^[A-Za-z0-9/_-]{1,60}$/),
+  host: z.string().regex(/^[a-z0-9.-]{1,80}$/i),
+}).strict();
+
+/**
+ * Rings the admin's red bell with the exact Firebase reason an SMS code was refused. Open to signed-out
+ * visitors (most failures happen before login); repeats of one code are throttled and the alert is deduplicated.
+ */
+export const reportOtpFailure = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => otpFailureInput.parse(data))
+  .handler(async ({ data }) => {
+    const key = data.code.toLowerCase();
+    const now = Date.now();
+    if (now - (lastOtpAlert.get(key) ?? 0) < 60_000) return { ok: true };
+    lastOtpAlert.set(key, now);
+    const quota = key === 'auth/quota-exceeded';
+    await alertAdmin(quota ? 'otp_quota' : 'otp_failure', key,
+      `🚨🔔 SMS OTP విఫలం: ${data.code}`, `Firebase rejected the SMS OTP: ${data.code}`, `code=${data.code} host=${data.host}`);
+    return { ok: true };
+  });
+
 /** Signed-in member: confirm their own mobile with the SMS code (needed for voting). */
 export const verifyMyPhone = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])

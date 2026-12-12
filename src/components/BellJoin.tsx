@@ -136,7 +136,7 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
     {!me && <FoundingOfferBanner />}
 
     <Dialog open={stage !== null} onOpenChange={value => { if (!value) setStage(null); }}>
-      <DialogContent className="max-h-[88svh] overflow-y-auto">
+      <DialogContent className="top-2 max-h-[min(85svh,calc(var(--keyboard-safe-height,100svh)-1rem))] translate-y-0 overflow-y-auto overscroll-contain pb-40 sm:top-[50%] sm:translate-y-[-50%]">
         {stage === 'joined' ? <>
           <DialogTitle>{'🎉 మీరు ఆల్రెడీ జాయిన్ అయ్యారు!'}</DialogTitle>
           <DialogDescription asChild><div className="flex flex-col gap-3 text-lg">

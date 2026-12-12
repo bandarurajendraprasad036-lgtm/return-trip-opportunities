@@ -63,7 +63,7 @@ export function AwardCategoryDialog({ category, initialState, onOpenChange, onJo
   const rows = board.data?.rows ?? [];
   return <>
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90svh] overflow-y-auto">
+      <DialogContent className="top-2 max-h-[min(90svh,calc(var(--keyboard-safe-height,100svh)-1rem))] translate-y-0 overflow-y-auto overscroll-contain pb-40 sm:top-[50%] sm:translate-y-[-50%]">
         <DialogTitle translate="no">{label}</DialogTitle>
         <DialogDescription>1st, 2nd, 3rd స్థానాలు మరియు టాప్ 20 · పేరు టచ్ చేస్తే పూర్తి ప్రొఫైల్</DialogDescription>
         <div role="tablist" aria-label="రాష్ట్రం" className="grid grid-cols-4 gap-1.5">
