@@ -269,3 +269,6 @@ body { color-scheme: dark; letter-spacing: 0; }
 
 html:not([lang="te"]) body { font-family: "Noto Sans", system-ui, sans-serif; }
 html[lang="ur"] p, html[lang="ur"] label { unicode-bidi: plaintext; }
+
+/* Invisible reCAPTCHA stays active; its floating badge covered the SMS form. Google's required notice is shown in the form instead. */
+.grecaptcha-badge { visibility: hidden !important; }

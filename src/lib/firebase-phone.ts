@@ -1,6 +1,7 @@
 import type { ConfirmationResult, RecaptchaVerifier } from 'firebase/auth';
 import { supabase } from '@/integrations/supabase/client';
 import { firebaseWebConfig } from '@/lib/firebase-push';
+import { reportOtpFailure } from '@/lib/phone-auth.functions';
 
 export type OtpPurpose = 'login' | 'register' | 'vote';
 
@@ -15,22 +16,32 @@ async function firebaseAuth() {
 }
 
 let verifier: RecaptchaVerifier | null = null;
+const resetVerifier = () => { try { verifier?.clear(); } catch { /* already gone */ } verifier = null; };
 
-/** Sends the SMS code after the server's quota and rate-limit gate agrees. */
-export async function sendPhoneCode(phone: string, purpose: OtpPurpose, buttonId: string): Promise<ConfirmationResult> {
+/** Only a mistyped number is the visitor's own error; every other refusal is something the admin must fix. */
+const USER_CAUSED = new Set(['auth/invalid-phone-number']);
+
+/**
+ * Sends the SMS code after the server's quota and rate-limit gate agrees.
+ * The invisible reCAPTCHA lives in its own hidden holder (not on the submit button), so it works the same on
+ * gayatrione.com and www.gayatrione.com and never fights the form's own submit.
+ */
+export async function sendPhoneCode(phone: string, purpose: OtpPurpose, recaptchaContainerId: string): Promise<ConfirmationResult> {
   const slot = await supabase.rpc('request_otp_slot', { _phone: phone, _purpose: purpose });
   if (slot.error) throw new Error(slot.error.message);
-  const auth = await firebaseAuth();
-  const { RecaptchaVerifier: Verifier, signInWithPhoneNumber } = await import('firebase/auth');
-  verifier?.clear();
-  verifier = new Verifier(auth, buttonId, { size: 'invisible' });
+  let code = 'unknown';
   try {
+    const auth = await firebaseAuth();
+    const { RecaptchaVerifier: Verifier, signInWithPhoneNumber } = await import('firebase/auth');
+    resetVerifier();
+    verifier = new Verifier(auth, recaptchaContainerId, { size: 'invisible' });
     return await signInWithPhoneNumber(auth, `+91${phone}`, verifier);
   } catch (error) {
-    const code = typeof error === 'object' && error && 'code' in error ? String((error as { code: unknown }).code) : 'unknown';
-    if (code === 'auth/quota-exceeded') void supabase.rpc('report_client_alert', { _kind: 'otp_quota', _code: code });
-    else if (!['auth/invalid-phone-number', 'auth/too-many-requests', 'auth/captcha-check-failed'].includes(code)) void supabase.rpc('report_client_alert', { _kind: 'otp_failure', _code: code });
-    verifier?.clear(); verifier = null;
+    code = typeof error === 'object' && error && 'code' in error ? String((error as { code: unknown }).code) : error instanceof Error ? error.message.slice(0, 60) : 'unknown';
+    resetVerifier();
+    if (!USER_CAUSED.has(code)) {
+      void reportOtpFailure({ data: { code: code.replace(/[^A-Za-z0-9/_-]/g, '').slice(0, 60) || 'unknown', host: window.location.hostname } }).catch(() => {});
+    }
     throw new Error(code);
   }
 }
@@ -44,13 +55,20 @@ export async function confirmPhoneCode(confirmation: ConfirmationResult, code: s
   return token;
 }
 
+const ADMIN_TOLD = 'నిర్వాహకులకు వెంటనే తెలియజేశాం.';
 const MESSAGES: Record<string, string> = {
   VALID_MOBILE_REQUIRED: 'సరైన 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి',
   MOBILE_ALREADY_REGISTERED: 'ఈ నంబర్ ఇప్పటికే వేరే ఖాతాలో ఉంది. ఒక నంబర్‌కు ఒక్క ఖాతా మాత్రమే.',
   MOBILE_ON_OTHER_ACCOUNT: 'ఈ నంబర్ వేరే Gmail ఖాతాలో ఉంది. ఆ Gmail తో లాగిన్ అయ్యి నంబర్ ధృవీకరించండి.',
   OTP_DAILY_LIMIT: 'ఈ రోజుకు కోడ్ పరిమితి (5) అయిపోయింది. రేపు ప్రయత్నించండి.',
-  OTP_QUOTA_EXCEEDED: 'ఈ నెల SMS కోడ్‌లు అయిపోయాయి. నిర్వాహకులకు తెలియజేశాం.',
-  'auth/quota-exceeded': 'ఈ నెల SMS కోడ్‌లు అయిపోయాయి. నిర్వాహకులకు తెలియజేశాం.',
+  OTP_QUOTA_EXCEEDED: `ఈ నెల SMS కోడ్‌లు అయిపోయాయి. ${ADMIN_TOLD}`,
+  'auth/quota-exceeded': `ఈ నెల SMS కోడ్‌లు అయిపోయాయి. ${ADMIN_TOLD}`,
+  'auth/billing-not-enabled': `SMS సేవ ఇంకా ప్రారంభం కాలేదు (Firebase బిల్లింగ్ ఆన్ కాలేదు). ${ADMIN_TOLD}`,
+  'auth/unauthorized-domain': `ఈ వెబ్‌సైట్ చిరునామాకు SMS అనుమతి లేదు. ${ADMIN_TOLD}`,
+  'auth/captcha-check-failed': 'భద్రతా తనిఖీ (reCAPTCHA) పూర్తి కాలేదు. పేజీ రిఫ్రెష్ చేసి మళ్లీ ప్రయత్నించండి.',
+  'auth/invalid-app-credential': 'భద్రతా తనిఖీ (reCAPTCHA) పూర్తి కాలేదు. పేజీ రిఫ్రెష్ చేసి మళ్లీ ప్రయత్నించండి.',
+  'auth/operation-not-allowed': `మొబైల్ SMS లాగిన్ ఇంకా ఆన్ కాలేదు. ${ADMIN_TOLD}`,
+  'auth/network-request-failed': 'ఇంటర్నెట్ కనెక్షన్ లేదు. నెట్ చెక్ చేసి మళ్లీ ప్రయత్నించండి.',
   'auth/invalid-verification-code': 'కోడ్ సరిగా లేదు. మళ్లీ చూసి టైప్ చేయండి.',
   'auth/code-expired': 'కోడ్ గడువు ముగిసింది. కొత్త కోడ్ తీసుకోండి.',
   'auth/too-many-requests': 'చాలా సార్లు ప్రయత్నించారు. కొద్దిసేపు ఆగి ప్రయత్నించండి.',
@@ -59,8 +77,18 @@ const MESSAGES: Record<string, string> = {
   STALE_TOKEN: 'కోడ్ గడువు ముగిసింది. మళ్లీ ప్రయత్నించండి.',
 };
 
+const errorText = (error: unknown) => error instanceof Error ? error.message : String(error ?? '');
+
 export function phoneErrorMessage(error: unknown) {
-  const text = error instanceof Error ? error.message : String(error ?? '');
+  const text = errorText(error);
   const key = Object.keys(MESSAGES).find(k => text.includes(k));
-  return key ? MESSAGES[key]! : 'ఇప్పుడు కుదరలేదు. మళ్లీ ప్రయత్నించండి.';
+  return key ? MESSAGES[key]! : `ఇప్పుడు కుదరలేదు. ${ADMIN_TOLD}`;
+}
+
+/** The exact technical reason (e.g. `auth/billing-not-enabled`) to show under the message; empty for plain input mistakes. */
+export function phoneErrorCode(error: unknown) {
+  const text = errorText(error);
+  if (text === 'VALID_MOBILE_REQUIRED') return '';
+  const match = text.match(/auth\/[a-z0-9-]+|[A-Z][A-Z0-9_]{3,}/);
+  return match?.[0] ?? text.slice(0, 60);
 }
