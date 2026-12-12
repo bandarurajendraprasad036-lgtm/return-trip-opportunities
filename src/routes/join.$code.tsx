@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Brand } from '@/components/Brand';
@@ -9,6 +9,7 @@ import { PhoneOtp } from '@/components/PhoneOtp';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
 import { inviteErrorMessage } from '@/lib/invites';
+import { inviteLogin } from '@/lib/phone-auth.functions';
 
 export const Route = createFileRoute('/join/$code')({
   head: () => ({ meta: [
@@ -28,6 +29,22 @@ function JoinPage() {
   const navigate = useNavigate();
   const claiming = useRef(false);
   const [claimError, setClaimError] = useState('');
+  const qc = useQueryClient();
+  const [joining, setJoining] = useState(false);
+  const [joinError, setJoinError] = useState('');
+
+  // The WhatsApp link itself signs the invited number in; no SMS code is spent on joining.
+  const join = async () => {
+    setJoining(true); setJoinError('');
+    try {
+      const { tokenHash } = await inviteLogin({ data: { code: code.toLowerCase() } });
+      const { error } = await supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash });
+      if (error) throw error;
+      await qc.invalidateQueries({ queryKey: ['me'] });
+    } catch (failure) {
+      setJoinError(inviteErrorMessage(failure));
+    } finally { setJoining(false); }
+  };
   const preview = useQuery({
     queryKey: ['invite-preview', code],
     queryFn: async () => (await supabase.rpc('invite_preview', { _code: code })).data as Preview | null,
@@ -59,11 +76,14 @@ function JoinPage() {
           <p className="text-sm">మొబైల్ (చివరి 4 అంకెలు): ******{p.phone_tail}</p>
         </section>
         {me ? (claimError ? <><p role="alert">{claimError}</p><Button asChild><Link to="/dashboard" hash="account-profile">నా పేజీ తెరవండి</Link></Button></> : <p role="status">మీ ఖాతాలో చేరుస్తున్నాం…</p>)
+          : !joinError && !p.claimed ? <Button type="button" className="h-14 text-lg" disabled={joining} onClick={() => void join()}>
+            {joining ? 'జాయిన్ చేస్తున్నాం…' : 'జాయిన్ అవ్వండి · Join'}
+          </Button>
           : <>
-            <p className="font-bold">జాయిన్ అవ్వడానికి ఒకటి ఎంచుకోండి:</p>
-            <GoogleSignIn returnTo={`/join/${code}`} />
+            {joinError && <p role="alert" className="leading-relaxed">{joinError}. మీ మొబైల్ నంబర్‌తో లాగిన్ అవ్వండి:</p>}
+            <PhoneOtp mode="login" purpose="login" title="మొబైల్ నంబర్ + SMS కోడ్" />
             <p className="text-center text-sm">లేదా</p>
-            <PhoneOtp mode="login" purpose="register" title="మొబైల్ నంబర్ + SMS కోడ్" />
+            <GoogleSignIn returnTo={`/join/${code}`} />
           </>}
       </>}
     <Button asChild variant="outline"><Link to="/" search={{}}>ముందు యాప్ చూడండి · Browse first</Link></Button>
