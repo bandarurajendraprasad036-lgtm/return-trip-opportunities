@@ -8,13 +8,16 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
-import { AWARD_CATEGORIES, AWARD_STATES, awardErrorMessage, type AwardCategory, type AwardState } from '@/lib/awards';
+import { AWARD_STATES, awardErrorMessage, type AwardCategory, type AwardState } from '@/lib/awards';
+import { useAwardCategories } from '@/lib/use-award-categories';
+import { ProfilePhotoBox } from '@/components/ProfilePhotoBox';
 import { ReferralCodePicker } from '@/components/ReferralCodePicker';
 import { GoogleSignIn } from '@/components/GoogleSignIn';
 
 export function AwardEntryDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { data: me } = useMe();
   const qc = useQueryClient();
+  const { data: categories = [] } = useAwardCategories();
   const entry = useQuery({
     queryKey: ['award-my-entry', me?.id],
     enabled: open && !!me,
@@ -65,12 +68,13 @@ export function AwardEntryDialog({ open, onOpenChange }: { open: boolean; onOpen
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 font-bold">కేటగిరీ</legend>
             <div className="grid grid-cols-2 gap-2">
-              {AWARD_CATEGORIES.map(c => <Button key={c.key} type="button" variant={category === c.key ? 'default' : 'outline'} aria-pressed={category === c.key}
+              {categories.map(c => <Button key={c.key} type="button" variant={category === c.key ? 'default' : 'outline'} aria-pressed={category === c.key}
                 className="h-auto min-h-11 whitespace-normal px-2 text-xs" translate="no" onClick={() => setCategory(c.key)}>{c.label}</Button>)}
             </div>
           </fieldset>
           {category === 'other' && <div className="flex flex-col gap-1.5"><Label htmlFor="award-profession">మీ వృత్తి పేరు</Label>
             <Input id="award-profession" value={profession} maxLength={60} required onChange={e => setProfession(e.target.value)} placeholder="ఉదా: Tailor" /></div>}
+          <div className="flex flex-col gap-1.5"><p className="font-bold">మీ ఫోటో (లీడర్‌బోర్డ్‌లో కనిపిస్తుంది)</p><ProfilePhotoBox /></div>
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 font-bold">రాష్ట్రం</legend>
             <div className="grid grid-cols-3 gap-2">

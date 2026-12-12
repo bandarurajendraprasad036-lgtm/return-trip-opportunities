@@ -1,16 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
 import { UserRound } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { awardCategoryLabel, awardStateLabel } from '@/lib/awards';
-import { getAwardProfile } from '@/lib/awards.functions';
+import { awardStateLabel } from '@/lib/awards';
+import { getAwardProfile, getAwardVoters } from '@/lib/awards.functions';
+import { categoryLabel, useAwardCategories } from '@/lib/use-award-categories';
 
 const day = (value: string) => new Date(value).toLocaleDateString('te-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
 
 export function AwardProfileDialog({ userId, onOpenChange }: { userId: string; onOpenChange: (open: boolean) => void }) {
-  const profile = useQuery({ queryKey: ['award-profile', userId], queryFn: () => getAwardProfile({ data: { userId } }) });
+  const profile = useQuery({ queryKey: ['award-profile', userId], queryFn: () => getAwardProfile({ data: { userId } }), refetchInterval: 30_000 });
+  const voters = useQuery({ queryKey: ['award-voters', userId], queryFn: () => getAwardVoters({ data: { userId } }), refetchInterval: 30_000 });
+  const { data: categories } = useAwardCategories();
   const p = profile.data;
   const facts: [string, React.ReactNode][] = p ? [
-    ['కేటగిరీ', <span key="c" translate="no">{awardCategoryLabel(p.category, p.profession)}</span>],
+    ['కేటగిరీ', <span key="c" translate="no">{categoryLabel(categories, p.category, p.profession)}</span>],
     ['రాష్ట్రం', awardStateLabel(p.state)],
     ['ఊరు', p.town || '—'],
     ['ర్యాంక్', p.rank ? `#${p.rank}` : '—'],
@@ -34,6 +37,13 @@ export function AwardProfileDialog({ userId, onOpenChange }: { userId: string; o
         </dl>
         {p.about && <p className="text-pretty leading-relaxed">{p.about}</p>}
         {p.service?.bio && <p className="text-pretty leading-relaxed">{p.service.bio}</p>}
+        <section aria-labelledby="award-voters" className="flex flex-col gap-2 border-t pt-3">
+          <h3 id="award-voters" className="font-bold text-gold">ఓటు వేసినవారు ({voters.data?.length ?? 0})</h3>
+          {voters.data?.length ? <ul className="flex flex-wrap gap-1.5">
+            {voters.data.map((v, i) => <li key={`${v.name}-${i}`} className="rounded-full border px-2.5 py-0.5 text-sm">{v.name}</li>)}
+          </ul> : <p className="text-sm">ఇంకా ధృవీకరించిన ఓట్లు లేవు.</p>}
+          <p className="text-xs">ఓటర్ల పేర్లు మాత్రమే చూపిస్తాం; మొబైల్ నంబర్లు ఎప్పుడూ కనిపించవు.</p>
+        </section>
       </>}
     </DialogContent>
   </Dialog>;

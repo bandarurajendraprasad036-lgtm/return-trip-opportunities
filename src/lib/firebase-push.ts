@@ -8,7 +8,7 @@ export function pushDeviceId() {
   return id;
 }
 /** The owner's own Firebase web app (gayatrione-49e05); these values are public by design. */
-function firebaseWebConfig() {
+export function firebaseWebConfig() {
   const appId = import.meta.env['VITE_FIREBASE_APP_ID'] ?? '';
   return {
     apiKey: import.meta.env['VITE_FIREBASE_API_KEY'] ?? '',

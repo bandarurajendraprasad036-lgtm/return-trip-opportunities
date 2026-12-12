@@ -14,6 +14,171 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_alerts: {
+        Row: {
+          details: string | null
+          dedupe_key: string
+          first_at: string
+          id: string
+          kind: string
+          last_at: string
+          message_en: string
+          message_te: string
+          occurrences: number
+          resolved_at: string | null
+          resolved_by: string | null
+        }
+        Insert: {
+          details?: string | null
+          dedupe_key: string
+          first_at?: string
+          id?: string
+          kind: string
+          last_at?: string
+          message_en: string
+          message_te: string
+          occurrences?: number
+          resolved_at?: string | null
+          resolved_by?: string | null
+        }
+        Update: {
+          details?: string | null
+          dedupe_key?: string
+          first_at?: string
+          id?: string
+          kind?: string
+          last_at?: string
+          message_en?: string
+          message_te?: string
+          occurrences?: number
+          resolved_at?: string | null
+          resolved_by?: string | null
+        }
+        Relationships: []
+      }
+      award_categories: {
+        Row: {
+          active: boolean
+          created_at: string
+          key: string
+          label: string
+          note: string | null
+          sort: number
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          key: string
+          label: string
+          note?: string | null
+          sort?: number
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          key?: string
+          label?: string
+          note?: string | null
+          sort?: number
+        }
+        Relationships: []
+      }
+      invites: {
+        Row: {
+          claimed_at: string | null
+          claimed_by: string | null
+          code: string
+          created_at: string
+          expires_at: string
+          inviter_id: string
+          phone: string
+          profession: string
+        }
+        Insert: {
+          claimed_at?: string | null
+          claimed_by?: string | null
+          code: string
+          created_at?: string
+          expires_at?: string
+          inviter_id: string
+          phone: string
+          profession: string
+        }
+        Update: {
+          claimed_at?: string | null
+          claimed_by?: string | null
+          code?: string
+          created_at?: string
+          expires_at?: string
+          inviter_id?: string
+          phone?: string
+          profession?: string
+        }
+        Relationships: []
+      }
+      phone_verifications: {
+        Row: {
+          phone: string
+          provider: string
+          user_id: string
+          verified_at: string
+        }
+        Insert: {
+          phone: string
+          provider?: string
+          user_id: string
+          verified_at?: string
+        }
+        Update: {
+          phone?: string
+          provider?: string
+          user_id?: string
+          verified_at?: string
+        }
+        Relationships: []
+      }
+      village_listings: {
+        Row: {
+          active: boolean
+          category: string
+          consent: boolean
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          name: string
+          phone: string
+          town: string
+          vehicle_type: string | null
+        }
+        Insert: {
+          active?: boolean
+          category: string
+          consent: boolean
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind: string
+          name: string
+          phone: string
+          town: string
+          vehicle_type?: string | null
+        }
+        Update: {
+          active?: boolean
+          category?: string
+          consent?: boolean
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          name?: string
+          phone?: string
+          town?: string
+          vehicle_type?: string | null
+        }
+        Relationships: []
+      }
       award_entries: {
         Row: {
           about: string | null
@@ -3713,6 +3878,23 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_add_village_listings: { Args: { _rows: Json }; Returns: number }
+      admin_delete_award_category: { Args: { _key: string }; Returns: string }
+      admin_remove_village_listing: { Args: { _id: string }; Returns: undefined }
+      admin_save_award_category: { Args: { _key: string; _label: string; _note?: string; _sort?: number }; Returns: string }
+      award_my_gap: { Args: Record<PropertyKey, never>; Returns: Json }
+      award_overall_leader: { Args: Record<PropertyKey, never>; Returns: Json }
+      award_voters: { Args: { _nominee: string }; Returns: { name: string; voted_at: string }[] }
+      claim_invite: { Args: { _code: string }; Returns: Json }
+      create_invite: { Args: { _phone: string; _profession: string }; Returns: string }
+      dispatch_award_daily_leader: { Args: Record<PropertyKey, never>; Returns: number }
+      dispatch_award_gap_notices: { Args: Record<PropertyKey, never>; Returns: number }
+      invite_preview: { Args: { _code: string }; Returns: Json }
+      raise_admin_alert: { Args: { _details?: string; _en: string; _key: string; _kind: string; _te: string }; Returns: string }
+      report_client_alert: { Args: { _code: string; _kind: string }; Returns: undefined }
+      request_otp_slot: { Args: { _phone: string; _purpose: string }; Returns: Json }
+      resolve_admin_alert: { Args: { _id: string }; Returns: undefined }
+      village_top: { Args: { _town: string }; Returns: Json }
       award_board: { Args: { _category: string; _state?: string }; Returns: Json }
       award_leaders: { Args: Record<PropertyKey, never>; Returns: Json }
       award_profile: { Args: { _uid: string }; Returns: Json }

@@ -10,6 +10,10 @@ import { toast } from "sonner";
 import { AdminRegionalBroadcast } from "@/components/AdminRegionalBroadcast";
 import { AdminTextEditor } from "@/components/AdminTextEditor";
 import { AdminDashboardNotices } from "@/components/AdminDashboardNotices";
+import { AdminAlertBell } from "@/components/AdminAlertBell";
+import { AdminAwardCategories } from "@/components/AdminAwardCategories";
+import { AdminVillageListings } from "@/components/AdminVillageListings";
+import { InviteWhatsApp } from "@/components/InviteWhatsApp";
 import { AdminListsEditor } from "@/components/AdminListsEditor";
 import { AdminPlacesEditor } from "@/components/AdminPlacesEditor";
 import { AdminNotificationSettings } from "@/components/AdminNotificationSettings";
@@ -180,10 +184,17 @@ function Admin() {
             </p>
           </div>
         </div>
-        <Button asChild variant="outline" size="sm" className="h-8 text-xs">
-          <Link to="/dashboard">యూజర్ డ్యాష్‌బోర్డ్</Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <AdminAlertBell />
+          <Button asChild variant="outline" size="sm" className="h-8 text-xs">
+            <Link to="/dashboard">యూజర్ డ్యాష్‌బోర్డ్</Link>
+          </Button>
+        </div>
       </div>
+
+      <AdminAwardCategories />
+      <AdminVillageListings />
+      <InviteWhatsApp title="అడ్మిన్: వాట్సాప్ ద్వారా కొత్తవారిని ఆహ్వానించండి" />
 
       {/* 1. అడ్మిన్ నోట్స్ / స్క్రిప్ట్ ఎడిటర్ */}
       <section className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3">

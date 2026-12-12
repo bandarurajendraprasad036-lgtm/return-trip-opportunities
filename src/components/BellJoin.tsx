@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, LayoutDashboard } from 'lucide-react';
+import { Bell } from 'lucide-react';
 import { InstallButton } from '@/components/AppHelpers';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog,DialogContent,DialogTitle,DialogDescription } from '@/components/ui/dialog';
 import { useMe } from '@/lib/session';
 import { GoogleSignIn } from '@/components/GoogleSignIn';
+import { PhoneOtp } from '@/components/PhoneOtp';
 import { markAccountBellActivated } from '@/lib/bell-activation';
 import { enablePush,pushDeviceId,deviceSound } from '@/lib/firebase-push';
 import { registerPushDevice } from '@/lib/push-client';
@@ -46,10 +47,9 @@ export function BellJoin({children}:{children?:React.ReactNode}) {
  <div className="home-action-row" aria-label="గంట కింద ఎంపికలు">
  <Button variant="outline" className={`home-action ${touched || homeRung ? '' : 'homeRow-reminder'}`} onClick={()=>void click()}><Bell className="size-5" /><span>గంట కొట్టండి</span></Button>
  <InstallButton homeRow remind />
- <Button asChild variant="outline" className="home-action"><Link to="/dashboard"><LayoutDashboard className="size-5" /><span>నా పేజీ తెరవండి</span></Link></Button>
  </div>
- <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-h-[85svh] overflow-y-auto"><DialogTitle>{joined?'🎉 మీరు ఆల్రెడీ జాయిన్ అయ్యారు!':isPending?'మీ ఖాతా చూస్తున్నాం…':isError?'మీ ఖాతా కనిపించలేదు':'డౌన్లోడ్ / Install'}</DialogTitle><DialogDescription asChild><div className="space-y-3 text-lg">{joined?<><p>ఇప్పుడు మీ వంతు!</p><p>మీ ద్వారా మరి కొంతమందిని జాయిన్ చేయండి!</p><p>మీ రిఫరల్ కోడ్ ద్వారా మరి కొంతమందిని జాయిన్ చేయండి!</p></>:isPending?<p>కొద్దిసేపు ఆగండి…</p>:isError?<p>మళ్లీ మీ ఖాతా చూడండి.</p>:<p>డౌన్లోడ్ / Install ఎంచుకోండి. మీ ఫోన్ అనుమతిస్తే గాయత్రి వన్ ఐకాన్ వస్తుంది.</p>}</div></DialogDescription>
- {joined?<><p className="text-xl font-bold">మీ రిఫరల్ కోడ్: <span translate="no">{code||'వస్తుంది'}</span></p><ReferralCodePicker /><Button disabled={!code} onClick={async()=>{if(!code)return;try{await navigator.clipboard.writeText(`${code}\n${referralLink(code)}`);toast.success('కాపీ చేశాం');}catch{share();}}}>📲 రిఫరల్ కోడ్ షేర్ చేయండి</Button><Button disabled={!code} variant="outline" onClick={share}>వాట్సాప్ లో షేర్ చేయండి</Button></>:isPending?null:isError?<Button onClick={()=>void refetch()}>మళ్లీ చూడండి</Button>:<>{install&&<Button onClick={async()=>{await install.prompt();setInstall(null);}}>డౌన్లోడ్ / Install</Button>}{!install&&!installed&&<p>బ్రౌజర్ మూడు చుక్కల దగ్గర డౌన్లోడ్ / Install ఎంచుకోండి. ఈ ఎంపిక మీ ఫోన్ లో అందుబాటులో ఉంటేనే డౌన్లోడ్ అవుతుంది.</p>}<GoogleSignIn returnTo="/#bell-referral"/><Button asChild variant="outline"><Link to="/dashboard" hash="account-profile" onClick={()=>setOpen(false)}>ప్రొఫైల్ (మీ వివరాలు) నింపండి</Link></Button></>}
+ <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-h-[85svh] overflow-y-auto"><DialogTitle>{joined?'🎉 మీరు ఆల్రెడీ జాయిన్ అయ్యారు!':isPending?'మీ ఖాతా చూస్తున్నాం…':isError?'మీ ఖాతా కనిపించలేదు':'డౌన్లోడ్ / Install'}</DialogTitle><DialogDescription asChild><div className="space-y-3 text-lg">{joined?<><p>ఇప్పుడు మీ వంతు!</p><p>మీ ద్వారా మరి కొంతమందిని జాయిన్ చేయండి!</p><p>మీ రిఫరల్ కోడ్ ద్వారా మరి కొంతమందిని జాయిన్ చేయండి!</p><Button className="w-full" onClick={()=>{setOpen(false);window.location.hash='awards';}}>మీకు నచ్చిన విజేతకు ఓటు వేయండి</Button></>:isPending?<p>కొద్దిసేపు ఆగండి…</p>:isError?<p>మళ్లీ మీ ఖాతా చూడండి.</p>:<p>డౌన్లోడ్ / Install ఎంచుకోండి. మీ ఫోన్ అనుమతిస్తే గాయత్రి వన్ ఐకాన్ వస్తుంది.</p>}</div></DialogDescription>
+ {joined?<><p className="text-xl font-bold">మీ రిఫరల్ కోడ్: <span translate="no">{code||'వస్తుంది'}</span></p><ReferralCodePicker /><Button disabled={!code} onClick={async()=>{if(!code)return;try{await navigator.clipboard.writeText(`${code}\n${referralLink(code)}`);toast.success('కాపీ చేశాం');}catch{share();}}}>📲 రిఫరల్ కోడ్ షేర్ చేయండి</Button><Button disabled={!code} variant="outline" onClick={share}>వాట్సాప్ లో షేర్ చేయండి</Button></>:isPending?null:isError?<Button onClick={()=>void refetch()}>మళ్లీ చూడండి</Button>:<>{install&&<Button onClick={async()=>{await install.prompt();setInstall(null);}}>డౌన్లోడ్ / Install</Button>}{!install&&!installed&&<p>బ్రౌజర్ మూడు చుక్కల దగ్గర డౌన్లోడ్ / Install ఎంచుకోండి. ఈ ఎంపిక మీ ఫోన్ లో అందుబాటులో ఉంటేనే డౌన్లోడ్ అవుతుంది.</p>}<PhoneOtp mode="login" purpose="register" title="మీ మొబైల్ నంబర్‌తో జాయిన్ అవ్వండి" onDone={()=>{window.location.hash='bell-referral';}}/><p className="text-center text-sm">లేదా</p><GoogleSignIn returnTo="/#bell-referral"/><Button asChild variant="outline"><Link to="/dashboard" hash="account-profile" onClick={()=>setOpen(false)}>ప్రొఫైల్ (మీ వివరాలు) నింపండి</Link></Button></>}
  </DialogContent></Dialog>
  <ProfileRequest open={profileRequest} onOpenChange={setProfileRequest} home /></>;
 }

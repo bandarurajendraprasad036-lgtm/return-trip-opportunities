@@ -34,6 +34,7 @@ import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authen
 import { Route as AuthenticatedServiceProfileRouteImport } from './routes/_authenticated/service-profile'
 import { Route as AuthenticatedVehicleDemandsRouteImport } from './routes/_authenticated/vehicle-demands'
 import { Route as AuthCallbackRouteImport } from './routes/auth_.callback'
+import { Route as JoinCodeRouteImport } from './routes/join.$code'
 import { Route as ProfileUserIdRouteImport } from './routes/profile.$userId'
 import { Route as AuthenticatedChatUserIdRouteImport } from './routes/_authenticated/chat.$userId'
 import { Route as AuthenticatedPostNewRouteImport } from './routes/_authenticated/post.new'
@@ -167,6 +168,11 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const JoinCodeRoute = JoinCodeRouteImport.update({
+  id: '/join/$code',
+  path: '/join/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfileUserIdRoute = ProfileUserIdRouteImport.update({
   id: '/profile/$userId',
   path: '/profile/$userId',
@@ -213,6 +219,7 @@ export interface FileRoutesByFullPath {
   '/service-profile': typeof AuthenticatedServiceProfileRoute
   '/vehicle-demands': typeof AuthenticatedVehicleDemandsRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/join/$code': typeof JoinCodeRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/chat/$userId': typeof AuthenticatedChatUserIdRoute
   '/post/new': typeof AuthenticatedPostNewRoute
@@ -243,6 +250,7 @@ export interface FileRoutesByTo {
   '/service-profile': typeof AuthenticatedServiceProfileRoute
   '/vehicle-demands': typeof AuthenticatedVehicleDemandsRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/join/$code': typeof JoinCodeRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/chat/$userId': typeof AuthenticatedChatUserIdRoute
   '/post/new': typeof AuthenticatedPostNewRoute
@@ -275,6 +283,7 @@ export interface FileRoutesById {
   '/_authenticated/service-profile': typeof AuthenticatedServiceProfileRoute
   '/_authenticated/vehicle-demands': typeof AuthenticatedVehicleDemandsRoute
   '/auth_/callback': typeof AuthCallbackRoute
+  '/join/$code': typeof JoinCodeRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/_authenticated/chat/$userId': typeof AuthenticatedChatUserIdRoute
   '/_authenticated/post/new': typeof AuthenticatedPostNewRoute
@@ -307,6 +316,7 @@ export interface FileRouteTypes {
     | '/service-profile'
     | '/vehicle-demands'
     | '/auth/callback'
+    | '/join/$code'
     | '/profile/$userId'
     | '/chat/$userId'
     | '/post/new'
@@ -337,6 +347,7 @@ export interface FileRouteTypes {
     | '/service-profile'
     | '/vehicle-demands'
     | '/auth/callback'
+    | '/join/$code'
     | '/profile/$userId'
     | '/chat/$userId'
     | '/post/new'
@@ -368,6 +379,7 @@ export interface FileRouteTypes {
     | '/_authenticated/service-profile'
     | '/_authenticated/vehicle-demands'
     | '/auth_/callback'
+    | '/join/$code'
     | '/profile/$userId'
     | '/_authenticated/chat/$userId'
     | '/_authenticated/post/new'
@@ -390,6 +402,7 @@ export interface RootRouteChildren {
   VehiclesRoute: typeof VehiclesRoute
   WorkRoute: typeof WorkRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  JoinCodeRoute: typeof JoinCodeRoute
   ProfileUserIdRoute: typeof ProfileUserIdRoute
   ApiPublicPushDispatchRoute: typeof ApiPublicPushDispatchRoute
 }
@@ -571,6 +584,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/join/$code': {
+      id: '/join/$code'
+      path: '/join/$code'
+      fullPath: '/join/$code'
+      preLoaderRoute: typeof JoinCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile/$userId': {
       id: '/profile/$userId'
       path: '/profile/$userId'
@@ -651,6 +671,7 @@ const rootRouteChildren: RootRouteChildren = {
   VehiclesRoute: VehiclesRoute,
   WorkRoute: WorkRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  JoinCodeRoute: JoinCodeRoute,
   ProfileUserIdRoute: ProfileUserIdRoute,
   ApiPublicPushDispatchRoute: ApiPublicPushDispatchRoute,
 }

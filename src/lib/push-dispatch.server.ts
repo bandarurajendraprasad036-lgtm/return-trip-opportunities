@@ -1,5 +1,6 @@
 import { pushFailure, pushPolicy } from './push-rules';
 import { phoneNoticeData } from './phone-notice';
+import { raiseAdminAlert } from './admin-alerts.server';
 
 export async function dispatchPush() {
   const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
@@ -37,6 +38,10 @@ export async function dispatchPush() {
   const { sendLiveTripNotices } = await import('./live-notices.server');
   await sendLiveTripNotices(db).catch(error => console.error('live trip notices failed', error instanceof Error ? error.message : error));
   await sendPaymentReminders(db).catch(error => console.error('payment reminders failed', error instanceof Error ? error.message : error));
+  for (const job of ['dispatch_award_gap_notices', 'dispatch_award_daily_leader'] as const) {
+    const result = await db.rpc(job);
+    if (result.error) await raiseAdminAlert(db, 'database', job, 'అవార్డు నోటిఫికేషన్ జాబ్ విఫలమైంది', `Award notice job ${job} failed`, result.error.message);
+  }
   // In-app notifications are already written by the dispatch steps above. Phone push waits for
   // the owner's own Firebase service account; deliveries stay pending so they are not lost meanwhile.
   if (!firebase) return { processed: 0, push: 'not_configured' as const };
@@ -67,6 +72,9 @@ export async function dispatchPush() {
       if (!response.ok) { body = await response.text(); console.error(`FCM send failed [${status}]: ${body.replaceAll(device.data.token, '[device]')}`); }
     } catch { body = 'Network unavailable'; }
     const failure = pushFailure(status, body);
+    if (!failure.stale && (status === 401 || status === 403 || status === 429 || status >= 500)) {
+      await raiseAdminAlert(db, 'push', `fcm-${status}`, `ఫోన్ నోటిఫికేషన్లు వెళ్లడం లేదు (Firebase ${status})`, `Phone push sending is failing (Firebase ${status})`, body.slice(0, 300));
+    }
     if (failure.stale) {
       const removed = await db.from('push_devices').delete().eq('id', row.device_id);
       if (removed.error) throw removed.error;
