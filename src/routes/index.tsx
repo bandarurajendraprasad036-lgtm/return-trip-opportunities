@@ -22,6 +22,7 @@ import { ReferralBoard } from '@/components/ReferralBoard';
 import { WeeklyWinners } from '@/components/WeeklyWinners';
 import { GuestCategories, TopProfileBox, useProfileAccess } from '@/components/TopProfileBox';
 import { ReelsFeed } from '@/components/ReelsFeed';
+import { AwardsBox } from '@/components/AwardsBox';
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -89,7 +90,8 @@ function Index() {
 
         <TopProfileBox compact />
 
-        <p className="text-center text-base opacity-90">మన ఊరు · మన బండి · మన పని</p>
+        <div className="pt-3"><AwardsBox /></div>
+
         <DailyWelcome />
       </section>
       <section className="space-y-2 px-4 pb-6 pt-0">

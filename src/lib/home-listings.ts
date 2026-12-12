@@ -37,13 +37,21 @@ export function homeLocalVehicles(posts: Post[], area: string) {
     normalized([post.from_place, post.to_place, post.location, post.district, post.state].filter(Boolean).join(' ')).includes(term)));
 }
 
+/** A trip without a date counts as today's return trip. */
+export function onTripDate(post: Post, date: string, today: string) {
+  return !date || post.trip_date === date || (!post.trip_date && date === today);
+}
+
 // Categories use the same submitted route or named area; never infer distance/booking.
-export function homeVehicleResults(posts: Post[], selection: { from: string; to: string; area: string }, today: string, section: HomeVehicleSection | null) {
+// `alongRoute` holds vehicles whose road passes through both searched towns in the travel direction.
+export function homeVehicleResults(posts: Post[], selection: { from: string; to: string; area: string; date?: string | undefined; alongRoute?: ReadonlySet<string> | undefined }, today: string, section: HomeVehicleSection | null) {
   if (section === null) return [];
   const start = normalized(selection.from), end = normalized(selection.to);
+  const along = selection.alongRoute ?? new Set<string>();
   const rows = selection.area.trim() ? homeLocalVehicles(posts, selection.area) : posts.filter(post =>
     jobIsVisible(post) && post.module === 'vehicle' && Boolean(start || end)
-    && (!start || normalized(post.from_place).includes(start))
-    && (!end || normalized(post.to_place).includes(end)));
-  return rows.filter(post => jobIsVisible(post) && (section === 'cars' ? isCar(post.vehicle_type) : !isCar(post.vehicle_type) && vehicleSection(post, today) === section));
+    && (along.has(post.id) || ((!start || normalized(post.from_place).includes(start))
+    && (!end || normalized(post.to_place).includes(end)))));
+  return rows.filter(post => jobIsVisible(post) && onTripDate(post, selection.date ?? '', today)
+    && (section === 'cars' ? isCar(post.vehicle_type) : !isCar(post.vehicle_type) && (along.has(post.id) ? section === 'return' : vehicleSection(post, today) === section)));
 }

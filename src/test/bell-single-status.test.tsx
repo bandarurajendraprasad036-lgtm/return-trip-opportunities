@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
+vi.mock('@/components/ReferralCodePicker', () => ({ ReferralCodePicker: () => null }));
 vi.mock('sonner', () => ({ toast }));
 vi.mock('@/lib/session', () => ({ useMe: () => ({ data: { id: 'owner', profile: { referral_code: 'OWN1' } }, isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }), useQuery: () => ({ data: false }) }));

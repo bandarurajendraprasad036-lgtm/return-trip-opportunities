@@ -22,6 +22,7 @@ import { restoreLanguage } from '@/lib/language';
 import { ProfileAccessGate } from '@/components/TopProfileBox';
 import { useMe } from '@/lib/session';
 import { IncomingNotice } from '@/components/IncomingNotice';
+import { NotificationsOffBanner as PhoneNotificationsOffBanner } from '@/components/NotificationsOffBanner';
 import { installBellAudioUnlock } from '@/lib/bell';
 import { SubscriptionActionGate } from '@/components/SubscriptionActionGate';
 import { PageReturnControls } from '@/components/PageReturnControls';
@@ -154,6 +155,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+      <NotificationsOffBanner />
       <PageReturnControls />
       <AccountBlockGate><ProfileAccessGate><Outlet /></ProfileAccessGate><PushSoundSync /><Referral /><DailyInvitePrompt /></AccountBlockGate>
       <AccountIncomingNotice />
@@ -161,6 +163,10 @@ function RootComponent() {
       <Toaster position="top-center" richColors />
     </QueryClientProvider>
   );
+}
+function NotificationsOffBanner() {
+  const { data: me } = useMe();
+  return me ? <PhoneNotificationsOffBanner /> : null;
 }
 function AccountIncomingNotice() {
   const { data: me } = useMe();

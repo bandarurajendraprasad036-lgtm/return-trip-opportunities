@@ -9,6 +9,7 @@ import { useMe } from "@/lib/session";
 import { toast } from "sonner";
 import { AdminRegionalBroadcast } from "@/components/AdminRegionalBroadcast";
 import { AdminTextEditor } from "@/components/AdminTextEditor";
+import { AdminDashboardNotices } from "@/components/AdminDashboardNotices";
 import { AdminListsEditor } from "@/components/AdminListsEditor";
 import { AdminPlacesEditor } from "@/components/AdminPlacesEditor";
 import { AdminNotificationSettings } from "@/components/AdminNotificationSettings";
@@ -208,6 +209,7 @@ function Admin() {
       <AdminRegionalBroadcast />
 
       {/* యాప్‌లోని ఏ రాతనైనా మార్చడం / దాచడం */}
+      <AdminDashboardNotices />
       <AdminTextEditor />
       <AdminListsEditor />
       <AdminPlacesEditor />

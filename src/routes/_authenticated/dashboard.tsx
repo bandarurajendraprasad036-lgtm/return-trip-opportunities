@@ -39,9 +39,7 @@ import { jobIsVisible } from "@/lib/post-publication";
 import { dashboardCounts } from "@/lib/dashboard-counts";
 import { DashboardCountCards } from "@/components/DashboardCountCards";
 import { toast } from "sonner";
-
-const DEFAULT_MULTI_LANG_SCRIPT =
-  "🌐 భాషా సదుపాయం: మీరు భారతదేశంలోని ఏ రాష్ట్రానికి వెళ్లినా (మహారాష్ట్ర, ఒడిశా, కర్ణాటక, తమిళనాడు మొదలైనవి), మీరు మీ తెలుగు భాషలో చాట్ చేస్తే అవతలి వారికి వారి ప్రాంతీయ భాషలో కనిపిస్తుంది — అలాగే వారు తమ భాషలో పంపిన మెసేజ్ మీకు తిరిగి స్వచ్ఛమైన తెలుగులో అర్థమయ్యేలా కనిపిస్తుంది!";
+import { DASHBOARD_NOTICES_KEY, parseDashboardNotices } from "@/lib/dashboard-notices";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   validateSearch: (
@@ -88,11 +86,6 @@ function Dashboard() {
   const { data: me } = useMe();
   const qc = useQueryClient();
 
-  const [editingIndex, setEditingIndex] = useState<number | null>(null);
-  const [scriptDraft, setScriptDraft] = useState("");
-  const [addingNewScript, setAddingNewScript] = useState(false);
-  const [newScriptText, setNewScriptText] = useState("");
-
   const [editingMyNote, setEditingMyNote] = useState(false);
   const [myNote, setMyNote] = useState("");
 
@@ -132,7 +125,7 @@ function Dashboard() {
         supabase
           .from("app_settings")
           .select("value")
-          .eq("key", "user_dashboard_script")
+          .eq("key", DASHBOARD_NOTICES_KEY)
           .maybeSingle(),
         ...BELL_BOARD_SECTIONS.map((section) =>
           supabase.rpc("my_incoming_bells", { _section: section })
@@ -147,12 +140,7 @@ function Dashboard() {
         for (const row of r.data ?? []) bells.add(`${row.source}:${row.id}`);
       }
       const posts = (postResult.data ?? []) as Post[];
-      const rawScript =
-        scriptResult.data?.value?.trim() || DEFAULT_MULTI_LANG_SCRIPT;
-      const scriptBlocks = rawScript
-        .split("\n---\n")
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const scriptBlocks = parseDashboardNotices(scriptResult.data?.value);
 
       return {
         posts: posts.filter((p) => jobIsVisible(p)).length,
@@ -165,48 +153,6 @@ function Dashboard() {
       };
     },
   });
-
-  const persistScriptBlocks = async (updatedBlocks: string[]) => {
-    const joined = updatedBlocks.join("\n---\n");
-    const { error } = await supabase
-      .from("app_settings")
-      .upsert(
-        { key: "user_dashboard_script", value: joined },
-        { onConflict: "key" }
-      );
-    if (error) {
-      toast.error("స్క్రిప్ట్ సేవ్ కాలేదు");
-      return false;
-    }
-    toast.success("యూజర్ డాష్‌బోర్డ్ స్క్రిప్ట్ అప్‌డేట్ అయింది");
-    await qc.invalidateQueries({ queryKey: ["dashboard"] });
-    return true;
-  };
-
-  const handleSaveEditedBlock = async (idx: number) => {
-    const current = [...(data?.scriptBlocks ?? [])];
-    if (!scriptDraft.trim()) return;
-    current[idx] = scriptDraft.trim();
-    if (await persistScriptBlocks(current)) {
-      setEditingIndex(null);
-      setScriptDraft("");
-    }
-  };
-
-  const handleAddNewBlock = async () => {
-    if (!newScriptText.trim()) return;
-    const current = [...(data?.scriptBlocks ?? []), newScriptText.trim()];
-    if (await persistScriptBlocks(current)) {
-      setAddingNewScript(false);
-      setNewScriptText("");
-    }
-  };
-
-  const handleDeleteBlock = async (idx: number) => {
-    if (!confirm("ఈ నోటీసు / స్క్రిప్ట్ తొలగించాలా?")) return;
-    const current = (data?.scriptBlocks ?? []).filter((_, i) => i !== idx);
-    await persistScriptBlocks(current);
-  };
 
   const saveMyPersonalNote = () => {
     if (!me?.id) return;
@@ -250,138 +196,11 @@ function Dashboard() {
     <div className="space-y-4 p-4 pb-24">
       <CallManager />
 
-      {me?.isAdmin && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/40 bg-primary/10 p-3">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="size-4 text-primary" />
-            <span className="text-xs font-bold text-primary">
-              అడ్మిన్ మోడ్ యాక్టివ్
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-7 gap-1 px-2 text-xs"
-              onClick={() => setAddingNewScript((v) => !v)}
-            >
-              <Plus className="size-3" /> Add Script
-            </Button>
-            <Button
-              asChild
-              size="sm"
-              variant="default"
-              className="h-7 gap-1 px-2.5 text-xs"
-            >
-              <Link to="/admin" search={{}}>
-                <ShieldCheck className="size-3.5" /> Admin Panel
-              </Link>
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {me?.isAdmin && addingNewScript && (
-        <div className="space-y-2 rounded-xl border bg-card p-3">
-          <p className="text-xs font-bold">కొత్త నోటీసు / స్క్రిప్ట్ జోడించండి</p>
-          <textarea
-            className="min-h-[80px] w-full rounded-lg border bg-background p-2 text-xs"
-            value={newScriptText}
-            onChange={(e) => setNewScriptText(e.target.value)}
-            placeholder="ఇక్కడ సమాచారం రాయండి..."
-          />
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              size="sm"
-              className="h-7 gap-1 text-xs"
-              onClick={handleAddNewBlock}
-            >
-              <Save className="size-3" /> సేవ్ చేయండి
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-7 text-xs"
-              onClick={() => {
-                setAddingNewScript(false);
-                setNewScriptText("");
-              }}
-            >
-              రద్దు
-            </Button>
-          </div>
-        </div>
-      )}
-
       <div className="space-y-2">
-        {(data?.scriptBlocks ?? [DEFAULT_MULTI_LANG_SCRIPT]).map((block, idx) => (
-          <div
-            key={idx}
-            className="rounded-xl border border-primary/25 bg-primary/5 p-3 text-xs leading-relaxed"
-          >
-            {editingIndex === idx ? (
-              <div className="space-y-2">
-                <textarea
-                  className="min-h-[80px] w-full rounded-lg border bg-background p-2 text-xs"
-                  value={scriptDraft}
-                  onChange={(e) => setScriptDraft(e.target.value)}
-                />
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="h-7 gap-1 text-xs"
-                    onClick={() => handleSaveEditedBlock(idx)}
-                  >
-                    <Save className="size-3" /> సేవ్
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 text-xs"
-                    onClick={() => setEditingIndex(null)}
-                  >
-                    రద్దు
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-start gap-2">
-                  <Megaphone className="mt-0.5 size-4 shrink-0 text-primary" />
-                  <p className="whitespace-pre-wrap">{block}</p>
-                </div>
-                {me?.isAdmin && (
-                  <div className="flex shrink-0 gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-6 px-1.5"
-                      onClick={() => {
-                        setEditingIndex(idx);
-                        setScriptDraft(block);
-                      }}
-                    >
-                      <Pencil className="size-3" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-6 px-1.5 text-destructive"
-                      onClick={() => handleDeleteBlock(idx)}
-                    >
-                      <Trash2 className="size-3" />
-                    </Button>
-                  </div>
-                )}
-              </div>
-            )}
+        {(data?.scriptBlocks ?? []).map((block, idx) => (
+          <div key={idx} className="flex items-start gap-2 rounded-xl border border-primary/25 bg-primary/5 p-3 text-sm leading-relaxed">
+            <Megaphone className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+            <p className="whitespace-pre-wrap">{block}</p>
           </div>
         ))}
       </div>

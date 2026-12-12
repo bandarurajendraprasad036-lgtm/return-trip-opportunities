@@ -23,7 +23,8 @@ import { capacityInput } from "@/lib/vehicle-experience";
 import { VEHICLE_TYPES, isCar } from '@/lib/vehicle-types';
 import { CAR_NAMES, GOODS_NAMES, WEIGHT_OPTIONS } from '@/lib/load-options';
 import { CarNamePicker } from '@/components/CarNamePicker';
-import { RouteSummary, useRoute } from '@/components/RouteMap';
+import { RouteMapView, RouteSummary, useRoute } from '@/components/RouteMap';
+import { useDebounced } from '@/hooks/use-debounced';
 import { useAdminList } from '@/lib/admin-lists';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { JobSuggestionInput } from '@/components/JobSuggestionInput';
@@ -145,7 +146,10 @@ function NewPost() {
   const [toPoint, setToPoint] = useState<Coordinates | null>(null);
   const carNames = useAdminList('car_names', CAR_NAMES);
   const goodsNames = useAdminList('goods_names', GOODS_NAMES);
-  const { data: plannedRoute } = useRoute(f['from_place'] ?? '', f['to_place'] ?? '', !!fromPoint && !!toPoint, { from: fromPoint, to: toPoint });
+  const routeFrom = useDebounced(f['from_place'] ?? '', 700);
+  const routeTo = useDebounced(f['to_place'] ?? '', 700);
+  const routeNamesReady = routeFrom.trim().length >= 2 && routeTo.trim().length >= 2;
+  const { data: plannedRoute, isFetching: routeLoading } = useRoute(routeFrom, routeTo, (!!fromPoint && !!toPoint) || routeNamesReady, { from: fromPoint, to: toPoint });
   useEffect(() => {
     const profile = me?.profile;
     if (!profile) return;
@@ -277,7 +281,8 @@ function NewPost() {
         <>
           <div><Label htmlFor="post-from">నుండి · From</Label><IndiaPlaceInput id="post-from" value={f['from_place'] ?? ''} disabled={busy} maxLength={80} onChange={value => { setF(prev => ({ ...prev, from_place: value })); setFromPoint(null); }} onSelect={setFromPoint} /></div>
           <div><Label htmlFor="post-to">వరకు · To</Label><IndiaPlaceInput id="post-to" value={f['to_place'] ?? ''} disabled={busy} maxLength={80} onChange={value => { setF(prev => ({ ...prev, to_place: value })); setToPoint(null); }} onSelect={setToPoint} /></div>
-          {fromPoint && toPoint && plannedRoute && <RouteSummary route={plannedRoute} />}
+          {routeLoading && !plannedRoute && <p role="status" className="text-sm">రూట్ మ్యాప్ వస్తోంది…</p>}
+          {plannedRoute && <div className="flex flex-col gap-2"><RouteSummary route={plannedRoute} /><RouteMapView route={plannedRoute} /></div>}
           {(!fromPoint || !toPoint) && <p className="text-sm text-muted-foreground">రెండు ఊర్లను జాబితా నుండి నొక్కి ఎంచుకోండి; లేకపోతే పరిధి సూచనలు రావు, పేరుతో సరిపోలిక కొనసాగుతుంది · Tap both places from the list for radius alerts; name matching remains.</p>}
           {field("trip_date", "తేదీ", "Date", { type: "date" })}
           <div className="space-y-1"><Label className="text-base">వాహనం రకం · Vehicle type</Label><select aria-label="వాహనం రకం · Vehicle type" value={f["vehicle_type"] ?? ""} onChange={event => setF({ ...f, vehicle_type: event.target.value, capacity_tons: '' })} className="h-12 w-full rounded-md border bg-card px-3 text-lg" required><option value="">ఎంచుకోండి · Choose</option>{VEHICLE_TYPES.map(type => <option key={type.value} value={type.value}>{type.te} · {type.en}</option>)}</select></div>

@@ -140,3 +140,36 @@ export async function sendPaymentReminders(db: Db, now = new Date()) {
   }
   return { sent };
 }
+
+/** Gentle Telugu + Marathi request, sent once a day for 3 days to members without a profile photo. */
+export const PHOTO_REMINDER = 'నమస్కారం అండి, దయచేసి మీ ప్రొఫైల్ ఫోటో పెట్టండి. ఫోటో ఉన్నవారిని కస్టమర్లు ఎక్కువగా నమ్ముతారు, మీకు ఎక్కువ గిరాకీ వస్తుంది.\nनमस्कार, कृपया आपला प्रोफाइल फोटो लावा. फोटो असलेल्यांवर ग्राहक जास्त विश्वास ठेवतात आणि तुम्हाला जास्त काम मिळेल.';
+const PHOTO_REMINDER_DAYS = 3;
+
+export async function sendPhotoReminders(db: Db, now = new Date()) {
+  const hour = indiaHour(now);
+  if (hour < 10 || hour >= 20) return { sent: 0 };
+  const members = await db.from('profiles').select('id,photo_path').or('photo_path.is.null,photo_path.eq.').limit(5000);
+  if (members.error) throw members.error;
+  const ids = (members.data ?? []).map(row => row.id);
+  if (!ids.length) return { sent: 0 };
+  const history = await db.from('notifications').select('user_id,created_at').eq('message', PHOTO_REMINDER).in('user_id', ids);
+  if (history.error) throw history.error;
+  const dayStart = indiaDayStart(now);
+  const counts = new Map<string, { total: number; today: boolean }>();
+  for (const row of history.data ?? []) {
+    const entry = counts.get(row.user_id) ?? { total: 0, today: false };
+    entry.total += 1; if (row.created_at >= dayStart) entry.today = true;
+    counts.set(row.user_id, entry);
+  }
+  let sent = 0;
+  for (const id of ids) {
+    if (sent >= MAX_REMINDERS_PER_RUN) break;
+    const seen = counts.get(id);
+    if (seen && (seen.today || seen.total >= PHOTO_REMINDER_DAYS)) continue;
+    const allowed = await db.rpc('account_allowed', { _uid: id });
+    if (allowed.error || !allowed.data) continue;
+    const inserted = await db.from('notifications').insert({ user_id: id, message: PHOTO_REMINDER });
+    if (!inserted.error) sent += 1;
+  }
+  return { sent };
+}
