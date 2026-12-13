@@ -19,6 +19,25 @@ const decode = (part: string) => JSON.parse(Buffer.from(part, 'base64url').toStr
  * verified 10-digit Indian mobile number it was issued for.
  */
 export async function verifiedPhoneFromFirebaseToken(idToken: string): Promise<string> {
+  const payload = await verifiedFirebaseClaims(idToken);
+  const phone = typeof payload['phone_number'] === 'string' ? payload['phone_number'] : '';
+  const match = /^\+91([6-9]\d{9})$/.exec(phone);
+  if (!match) throw new Error('INDIAN_MOBILE_REQUIRED');
+  return match[1]!;
+}
+
+/** Checks a Firebase ID token from "Continue with Google" and returns the Gmail address Google verified. */
+export async function verifiedGoogleFromFirebaseToken(idToken: string): Promise<{ email: string; name: string }> {
+  const payload = await verifiedFirebaseClaims(idToken);
+  const firebase = payload['firebase'] as { sign_in_provider?: unknown } | undefined;
+  if (firebase?.sign_in_provider !== 'google.com') throw new Error('GOOGLE_SIGN_IN_REQUIRED');
+  const email = typeof payload['email'] === 'string' ? payload['email'].trim().toLowerCase() : '';
+  if (payload['email_verified'] !== true || !/^[^\s@]{1,64}@[^\s@]{1,190}$/.test(email)) throw new Error('GOOGLE_EMAIL_NOT_VERIFIED');
+  const name = typeof payload['name'] === 'string' ? payload['name'].trim().slice(0, 80) : '';
+  return { email, name };
+}
+
+async function verifiedFirebaseClaims(idToken: string): Promise<Record<string, unknown>> {
   const projectId = process.env['VITE_FIREBASE_PROJECT_ID'] ?? import.meta.env['VITE_FIREBASE_PROJECT_ID'];
   if (!projectId) throw new Error('FIREBASE_NOT_CONFIGURED');
   const parts = idToken.split('.');
@@ -36,8 +55,5 @@ export async function verifiedPhoneFromFirebaseToken(idToken: string): Promise<s
   if (typeof payload['exp'] !== 'number' || payload['exp'] < now || typeof payload['iat'] !== 'number' || payload['iat'] > now + 60) throw new Error('INVALID_TOKEN');
   // The code must have been typed within the last 10 minutes; older tokens cannot be replayed to claim a number.
   if (typeof payload['auth_time'] !== 'number' || payload['auth_time'] < now - 600) throw new Error('STALE_TOKEN');
-  const phone = typeof payload['phone_number'] === 'string' ? payload['phone_number'] : '';
-  const match = /^\+91([6-9]\d{9})$/.exec(phone);
-  if (!match) throw new Error('INDIAN_MOBILE_REQUIRED');
-  return match[1]!;
+  return payload;
 }

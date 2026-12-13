@@ -1,9 +1,8 @@
 import { Brand } from "@/components/Brand";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { PhoneOtp } from "@/components/PhoneOtp";
+import { LoginChoices } from "@/components/LoginChoices";
 import { takeAuthReturn } from "@/lib/auth-navigation";
 import { DesignFooter } from "@/components/DesignFooter";
-import { GoogleSignIn } from "@/components/GoogleSignIn";
 import { useMe } from "@/lib/session";
 import { Button } from '@/components/ui/button';
 
@@ -35,12 +34,7 @@ function AuthPage() {
       </header>
       <main className="flex flex-1 flex-col gap-5 px-5 py-8">
         {me ? <Button asChild className="h-12"><Link to="/dashboard" hash="account-profile">మీరు లాగిన్ అయ్యారు · నా ప్రొఫైల్ తెరవండి</Link></Button> : <>
-          <section aria-labelledby="google-login-title" className="flex flex-col gap-3">
-            <h2 id="google-login-title" className="text-xl font-bold text-gold">Continue with Google</h2>
-            <GoogleSignIn />
-          </section>
-          <p className="text-center text-sm">లేదా · or</p>
-          <PhoneOtp mode="login" purpose="login" title="మొబైల్ నంబర్ + SMS కోడ్‌తో లాగిన్" onDone={() => void navigate({ href: takeAuthReturn('/'), replace: true })} />
+          <LoginChoices purpose="login" onDone={() => void navigate({ href: takeAuthReturn('/'), replace: true })} />
           <p className="text-sm leading-relaxed">ఏ విధంగా లాగిన్ అయినా, మీ 10 అంకెల మొబైల్ నంబర్ ప్రొఫైల్‌లో తప్పనిసరి.</p>
         </>}
         <Button asChild variant="outline" className="h-auto min-h-12 w-full whitespace-normal">

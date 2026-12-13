@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { hasValidMobile } from '@/lib/phone';
+import { hasValidMobile, rememberMobile } from '@/lib/phone';
 import { useMe } from '@/lib/session';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,6 +27,7 @@ export function AskMobileNumber() {
       const saved = await supabase.from('profiles').update({ phone }).eq('id', data.user.id).select('phone').single();
       if (saved.error) throw saved.error;
       if (saved.data.phone !== phone) throw new Error('PHONE_NOT_SAVED');
+      rememberMobile(phone);
       await qc.invalidateQueries();
       setMsg('మొబైల్ నంబర్ సేవ్ అయింది');
     } catch { setMsg('సేవ్ కాలేదు. మళ్ళీ ప్రయత్నించండి'); }

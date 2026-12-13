@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useMe } from '@/lib/session';
-import { PhoneOtp } from '@/components/PhoneOtp';
+import { LoginChoices, type LoginMethod } from '@/components/LoginChoices';
 import { MyPhoneVerification, useMyMobileVerified } from '@/components/MyPhoneVerification';
 import { FoundingOfferBanner } from '@/components/FreeOffers';
 import { markAccountBellActivated } from '@/lib/bell-activation';
@@ -25,7 +25,7 @@ import { safeLocal } from '@/lib/safe-storage';
 
 type InstallEvent = Event & { prompt: () => Promise<void> };
 type Stage = 'login' | 'verify' | 'joined';
-const LOGIN_PROMPT = 'గంట కొట్టడానికి మరియు ఓటు వేయడానికి మీ మొబైల్ నంబర్ నమోదు చేసి SMS OTP ద్వారా లాగిన్ అవ్వండి.';
+const LOGIN_PROMPT = 'గంట కొట్టడానికి మరియు ఓటు వేయడానికి Google తో లేదా మొబైల్ నంబర్ + SMS OTP తో లాగిన్ అవ్వండి.';
 
 /**
  * Bell → mobile number + SMS OTP → bell counted → vote → profile details.
@@ -116,7 +116,9 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
     await afterVerified(!voted.data);
   };
 
-  const onLoggedIn = async () => {
+  const onLoggedIn = async (method: LoginMethod) => {
+    // A Google number is not SMS-verified yet: the member is signed in now, and the next ring asks for the code.
+    if (method === 'google') { setStage(null); return; }
     const userId = (await supabase.auth.getSession()).data.session?.user.id;
     const hasVote = userId ? ((await supabase.from('award_votes').select('category').eq('voter_id', userId).limit(1)).data ?? []).length > 0 : false;
     await afterVerified(!hasVote);
@@ -150,10 +152,10 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
           <Button disabled={!code} variant="outline" onClick={share}>వాట్సాప్ లో షేర్ చేయండి</Button>
         </> : <>
           <DialogTitle className="text-pretty leading-snug text-gold">{LOGIN_PROMPT}</DialogTitle>
-          <DialogDescription>10 అంకెల మొబైల్ నంబర్ ఇవ్వండి, మీ ఫోన్‌కు వచ్చే 6 అంకెల SMS కోడ్ టైప్ చేయండి.</DialogDescription>
+          <DialogDescription>{stage === 'login' ? 'Gmail తో ఒక్క టచ్‌లో, లేదా 10 అంకెల మొబైల్ నంబర్ + 6 అంకెల SMS కోడ్‌తో.' : '10 అంకెల మొబైల్ నంబర్ ఇవ్వండి, మీ ఫోన్‌కు వచ్చే 6 అంకెల SMS కోడ్ టైప్ చేయండి.'}</DialogDescription>
           <FoundingOfferBanner />
           {stage === 'login'
-            ? <PhoneOtp mode="login" purpose="register" onDone={() => void onLoggedIn()} />
+            ? <LoginChoices purpose="register" onDone={method => void onLoggedIn(method)} />
             : <MyPhoneVerification purpose="vote" onDone={() => void afterVerified(!voted.data)} />}
         </>}
       </DialogContent>

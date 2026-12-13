@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { supabase } from '@/integrations/supabase/client';
 import { hasValidMobile } from '@/lib/phone';
 import { useMe } from '@/lib/session';
+import { useLoginFlowActive } from '@/lib/login-flow';
 
 const OPEN_PATHS = ['/auth', '/auth/callback', '/admin-login', '/reset-password'];
 
@@ -18,7 +19,8 @@ export function MobileNumberGate() {
   const pathname = useRouterState({ select: state => state.location.pathname });
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const required = !!me && !me.isAdmin && !hasValidMobile(me.profile?.phone) && !OPEN_PATHS.some(path => pathname.startsWith(path));
+  const loginModalAsking = useLoginFlowActive();
+  const required = !!me && !me.isAdmin && !hasValidMobile(me.profile?.phone) && !OPEN_PATHS.some(path => pathname.startsWith(path)) && !loginModalAsking;
 
   const signOut = async () => {
     await qc.cancelQueries(); qc.clear();

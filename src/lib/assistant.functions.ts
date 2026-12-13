@@ -1,0 +1,60 @@
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+
+const ASSISTANT_MODEL = 'google/gemini-3.5-flash';
+
+const INSTRUCTIONS = `You are the Gayatri One AI Assistant (గాయత్రి వన్ AI సహాయకుడు), the in-app helper of the Gayatri One app.
+Answer only questions about Gayatri One and how to use it. Reply in the user's language: Telugu (తెలుగు script) if they write Telugu or Telugu in English letters, otherwise English. Keep answers short (2-6 lines), friendly and step by step. Never invent prices, features, phone numbers or promises that are not listed here. If you do not know, or the question needs a person (payments, refunds, account problems, complaints), tell them to message the Admin on WhatsApp +91 7032436036.
+For anything unrelated to Gayatri One, politely say you can only help with Gayatri One.
+
+Facts:
+- Ring the bell (గంట కొట్టండి): tap the golden bell on the home page. First time, log in with Google or mobile number + SMS code. Ringing turns on notifications and counts you in; ringing also leads to voting.
+- Login: "Continue with Google" or mobile number + SMS OTP ("కోడ్ పంపండి · Send code"). After Google login a 10-digit mobile number must be saved for Admin verification.
+- Membership plans: Free ₹0, ₹349 and ₹749. Details and payment are on the plans / membership section of the app.
+- Return Trips & Live Route Map: vehicle owners going back empty post a return trip (From, To, date, vehicle). People needing goods or travel on that route find it and contact them. The live route map shows trips along the route.
+- Local Cars: 4+1, 6+1, 11+1 and 20+1 seaters for local hire.
+- Post a vehicle or service: tap "Post" (పోస్ట్), choose the type, fill the details (route/area, vehicle, date, contact) and submit. Abusive words are blocked. Manage or close posts from "My posts".
+- Voting (awards): one vote per category, after confirming your mobile number with the SMS code. Leaderboards show top 20; referrals add points.
+- Contact Admin: WhatsApp +91 7032436036 (button "మాతో వాట్సప్ చాట్ చేయండి" on the home page).`;
+
+const input = z.object({
+  messages: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().trim().min(1).max(1000) }).strict()).min(1).max(12),
+}).strict();
+
+const WINDOW_MS = 10 * 60_000;
+const PER_VISITOR = 25;
+const OVERALL = 1500;
+const hits = new Map<string, number[]>();
+
+/** In-memory limit per visitor and overall per server instance, so the public assistant cannot be used to run up AI costs. */
+function allow(key: string) {
+  const now = Date.now();
+  const recent = (list: number[] | undefined) => (list ?? []).filter(time => now - time < WINDOW_MS);
+  const mine = recent(hits.get(key));
+  const all = recent(hits.get('*'));
+  if (mine.length >= PER_VISITOR || all.length >= OVERALL) return false;
+  hits.set(key, [...mine, now]);
+  hits.set('*', [...all, now]);
+  if (hits.size > 5000) for (const [entry, times] of hits) if (entry !== '*' && !recent(times).length) hits.delete(entry);
+  return true;
+}
+
+/** Gayatri One AI Assistant behind "నిర్వాహకుడితో మాట్లాడండి": answers app questions for everyone, signed in or not. */
+export const askAssistant = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => input.parse(data))
+  .handler(async ({ data }) => {
+    if (data.messages.at(-1)?.role !== 'user') throw new Error('QUESTION_REQUIRED');
+    const { getRequestHeader } = await import('@tanstack/react-start/server');
+    const visitor = (getRequestHeader('x-real-ip') ?? getRequestHeader('x-forwarded-for')?.split(',')[0] ?? 'unknown').trim().slice(0, 64);
+    if (!allow(visitor)) throw new Error('ASSISTANT_BUSY');
+    const { generateText } = await import('ai');
+    try {
+      const result = await generateText({ model: ASSISTANT_MODEL, instructions: INSTRUCTIONS, messages: data.messages, maxOutputTokens: 700 });
+      const reply = result.text.trim().slice(0, 2500);
+      if (!reply) throw new Error('EMPTY_REPLY');
+      return { reply };
+    } catch (error) {
+      console.error('assistant failed', error);
+      throw new Error('ASSISTANT_UNAVAILABLE');
+    }
+  });

@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { supabase } from '@/integrations/supabase/client';
 import { confirmPhoneCode, phoneErrorCode, phoneErrorMessage, sendPhoneCode, type OtpPurpose } from '@/lib/firebase-phone';
 import { phoneLogin, verifyMyPhone } from '@/lib/phone-auth.functions';
+import { rememberMobile } from '@/lib/phone';
 
 /**
  * One flow for mobile login, registration and vote verification: number → SMS code → done.
@@ -57,11 +58,12 @@ export function PhoneOtp({ mode, purpose, initialPhone = '', onDone, title }: {
     finally { setBusy(false); }
   };
 
-  const confirm = async () => {
-    if (!confirmation.current || !/^\d{6}$/.test(code)) { setError('6 అంకెల కోడ్ ఇవ్వండి'); setErrorCode(''); return; }
+  const confirm = async (typed = code) => {
+    if (busy) return;
+    if (!confirmation.current || !/^\d{6}$/.test(typed)) { setError('6 అంకెల కోడ్ ఇవ్వండి'); setErrorCode(''); return; }
     setBusy(true); clearError();
     try {
-      const idToken = await confirmPhoneCode(confirmation.current, code);
+      const idToken = await confirmPhoneCode(confirmation.current, typed);
       if (mode === 'login') {
         const { tokenHash } = await phoneLogin({ data: { idToken } });
         const { error: sessionError } = await supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash });
@@ -69,6 +71,8 @@ export function PhoneOtp({ mode, purpose, initialPhone = '', onDone, title }: {
       } else {
         await verifyMyPhone({ data: { idToken } });
       }
+      // The server already saved the verified number on the profile.
+      rememberMobile(phone);
       await qc.invalidateQueries();
       toast.success(mode === 'login' ? 'లాగిన్ అయ్యారు' : 'మీ మొబైల్ నంబర్ ధృవీకరించాం');
       onDone?.(phone);
@@ -89,7 +93,12 @@ export function PhoneOtp({ mode, purpose, initialPhone = '', onDone, title }: {
     {sent && <div className="flex flex-col gap-1.5">
       <Label htmlFor={`${id}-code`}>SMS కోడ్ · 6-digit code</Label>
       <Input id={`${id}-code`} inputMode="numeric" autoComplete="one-time-code" value={code} maxLength={6} disabled={busy} autoFocus onFocus={revealSubmit}
-        onChange={event => { setCode(event.target.value.replace(/\D/g, '').slice(0, 6)); clearError(); }} className="h-12 text-lg tracking-widest" />
+        onChange={event => {
+          const typed = event.target.value.replace(/\D/g, '').slice(0, 6);
+          setCode(typed); clearError();
+          // The sixth digit (typed or auto-filled from the SMS) verifies straight away; no extra tap.
+          if (typed.length === 6 && typed !== code) void confirm(typed);
+        }} className="h-12 text-lg tracking-widest" />
     </div>}
     <Button ref={submitRef} type="submit" disabled={busy} className="h-12 scroll-mb-8 text-base">
       {busy ? 'వేచి ఉండండి…' : sent ? 'కోడ్ సరిచూడండి · Verify' : 'కోడ్ పంపండి · Send code'}

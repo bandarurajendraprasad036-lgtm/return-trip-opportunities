@@ -77,6 +77,24 @@ export const reportOtpFailure = createServerFn({ method: 'POST' })
     return { ok: true };
   });
 
+const googleFailureInput = z.object({
+  code: z.string().regex(/^[A-Za-z0-9/_-]{1,60}$/),
+  stage: z.enum(['popup', 'server']),
+  host: z.string().regex(/^[a-z0-9.-]{1,80}$/i),
+}).strict();
+
+/** Rings the admin's red bell with the exact reason "Continue with Google" failed; throttled and deduplicated like OTP failures. */
+export const reportGoogleFailure = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => googleFailureInput.parse(data))
+  .handler(async ({ data }) => {
+    const key = `google:${data.stage}:${data.code.toLowerCase()}`;
+    const now = Date.now();
+    if (now - (lastOtpAlert.get(key) ?? 0) < 60_000) return { ok: true };
+    lastOtpAlert.set(key, now);
+    await alertAdmin('auth', key, `🚨 Google లాగిన్ విఫలం: ${data.code}`, `Continue with Google failed (${data.stage}): ${data.code}`, `code=${data.code} stage=${data.stage} host=${data.host}`);
+    return { ok: true };
+  });
+
 /** Signed-in member: confirm their own mobile with the SMS code (needed for voting). */
 export const verifyMyPhone = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
@@ -98,6 +116,8 @@ export const verifyMyPhone = createServerFn({ method: 'POST' })
 export const phoneLogin = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => tokenInput.parse(data))
   .handler(async ({ data }) => {
+    const { currentLoginConfig } = await import('./login-config.server');
+    if (!(await currentLoginConfig()).enable_otp_login) throw new Error('OTP_LOGIN_DISABLED');
     const phone = await verifyToken(data.idToken);
     const db = await admin();
     const verified = await db.from('phone_verifications').select('user_id').eq('phone', phone).maybeSingle();
@@ -120,6 +140,40 @@ export const phoneLogin = createServerFn({ method: 'POST' })
       await attachVerifiedPhone(userId, phone);
     }
     return { tokenHash: await sessionTokenFor(userId) };
+  });
+
+/**
+ * "Continue with Google" in the login modal: Firebase proves the Gmail address in a popup (no page redirect), then
+ * the person is signed in to the account with that address, or a new account is opened for it. The verified
+ * address is saved on the profile so the admin sees Gmail and mobile together; `hasMobile` tells the modal
+ * whether to ask for the number before continuing.
+ */
+export const googleLogin = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => tokenInput.parse(data))
+  .handler(async ({ data }) => {
+    const { currentLoginConfig } = await import('./login-config.server');
+    if (!(await currentLoginConfig()).enable_google_login) throw new Error('GOOGLE_LOGIN_DISABLED');
+    const { verifiedGoogleFromFirebaseToken } = await import('./firebase-token.server');
+    const google = await verifiedGoogleFromFirebaseToken(data.idToken);
+    const db = await admin();
+    const created = await db.auth.admin.createUser({ email: google.email, email_confirm: true, user_metadata: { full_name: google.name, name: google.name } });
+    if (created.error && created.error.code !== 'email_exists' && !/already/i.test(created.error.message)) {
+      await alertAdmin('auth', 'google-register', 'Google తో కొత్త ఖాతా తెరవడం విఫలమైంది', 'Creating an account from Google sign-in failed', created.error.message);
+      throw new Error('REGISTRATION_FAILED');
+    }
+    const link = await db.auth.admin.generateLink({ type: 'magiclink', email: google.email });
+    const tokenHash = link.data.properties?.hashed_token;
+    const userId = link.data.user?.id;
+    if (link.error || !tokenHash || !userId) {
+      await alertAdmin('auth', 'google-login', 'Google లాగిన్ విఫలమవుతోంది', 'Google login (session link) is failing', link.error?.message ?? 'no token');
+      throw new Error('LOGIN_FAILED');
+    }
+    const profile = await db.from('profiles').select('full_name, phone').eq('id', userId).maybeSingle();
+    const needsName = !profile.data?.full_name?.trim() && !!google.name;
+    // A name the content filter refuses is simply not copied; the address is still saved.
+    const saved = await db.from('profiles').update({ email: google.email, ...(needsName ? { full_name: google.name } : {}) }).eq('id', userId);
+    if (saved.error && needsName) await db.from('profiles').update({ email: google.email }).eq('id', userId);
+    return { tokenHash, hasMobile: /^[6-9]\d{9}$/.test(profile.data?.phone ?? '') };
   });
 
 const inviteInput = z.object({ code: z.string().regex(/^[a-z0-9]{6,32}$/) }).strict();

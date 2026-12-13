@@ -2429,6 +2429,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          email: string | null
           bell_activated_at: string | null
           created_at: string
           free_months: number
@@ -2452,6 +2453,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          email?: string | null
           bell_activated_at?: string | null
           created_at?: string
           free_months?: number
@@ -2474,6 +2476,7 @@ export type Database = {
           show_public?: boolean
         }
         Update: {
+          email?: string | null
           bell_activated_at?: string | null
           created_at?: string
           free_months?: number
