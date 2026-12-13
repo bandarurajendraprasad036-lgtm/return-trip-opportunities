@@ -7,10 +7,10 @@ import { Label } from '@/components/ui/label';
 import { PhoneOtp } from '@/components/PhoneOtp';
 import { GOOGLE_NEW_TAB_NOTICE, startGoogleOAuth } from '@/components/GoogleSignInButton';
 import { supabase } from '@/integrations/supabase/client';
-import { firebaseErrorCode, GOOGLE_POPUP_CANCELLED, GOOGLE_POPUP_UNAVAILABLE, googlePopupIdToken, warmGooglePopup } from '@/lib/firebase-google';
+import { firebaseErrorCode, GOOGLE_POPUP_CANCELLED, googlePopupIdToken, warmGooglePopup } from '@/lib/firebase-google';
 import type { OtpPurpose } from '@/lib/firebase-phone';
 import { useHoldLoginFlow } from '@/lib/login-flow';
-import { googleLogin } from '@/lib/phone-auth.functions';
+import { googleLogin, reportGoogleFailure } from '@/lib/phone-auth.functions';
 import { rememberMobile } from '@/lib/phone';
 import { useLoginConfig } from '@/lib/use-public-settings';
 
@@ -34,25 +34,37 @@ export function LoginChoices({ purpose, onDone }: { purpose: OtpPurpose; onDone:
   const google = async () => {
     if (busy) return;
     setBusy(true); setError(''); setNotice('');
+    const report = (stage: 'popup' | 'server', code: string) =>
+      void reportGoogleFailure({ data: { stage, code: code.replace(/[^A-Za-z0-9/_-]/g, '_').slice(0, 60) || 'unknown', host: window.location.hostname.slice(0, 80) } }).catch(() => {});
     try {
-      const idToken = await googlePopupIdToken();
-      const { tokenHash, hasMobile } = await googleLogin({ data: { idToken } });
-      const { error: sessionError } = await supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash });
-      if (sessionError) throw sessionError;
-      await qc.invalidateQueries();
-      if (hasMobile) { toast.success('లాగిన్ అయ్యారు'); onDone('google'); }
-      else setStep('mobile');
-    } catch (failure) {
-      const code = firebaseErrorCode(failure);
-      if (GOOGLE_POPUP_CANCELLED.has(code)) return;
-      if (GOOGLE_POPUP_UNAVAILABLE.has(code)) {
-        // The page-based sign-in comes back through /auth/callback; the app-wide mobile gate then asks for the number.
+      let idToken: string;
+      try { idToken = await googlePopupIdToken(); }
+      catch (failure) {
+        const code = firebaseErrorCode(failure) || 'unknown';
+        if (GOOGLE_POPUP_CANCELLED.has(code)) return;
+        // Unlisted reasons (e.g. a domain Firebase does not allow, like the v0 preview) are reported for the admin.
+        if (code !== 'auth/unauthorized-domain') report('popup', code);
+        // Any popup problem: use the page-based Google sign-in instead. It returns through /auth/callback, and the
+        // app-wide mobile gate then asks for the number.
         const result = await startGoogleOAuth();
         if (result === 'new-tab') setNotice(GOOGLE_NEW_TAB_NOTICE);
         else if (result !== 'redirecting') setError(result.error);
         return;
       }
-      setError('Google లాగిన్ కాలేదు. మళ్ళీ ప్రయత్నించండి లేదా కింద మొబైల్ నంబర్‌తో లాగిన్ అవ్వండి.');
+      try {
+        const { tokenHash, hasMobile } = await googleLogin({ data: { idToken } });
+        const { error: sessionError } = await supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash });
+        if (sessionError) throw sessionError;
+        await qc.invalidateQueries();
+        if (hasMobile) { toast.success('లాగిన్ అయ్యారు'); onDone('google'); }
+        else setStep('mobile');
+      } catch (failure) {
+        const code = failure instanceof Error ? failure.message : 'unknown';
+        report('server', code);
+        setError(code.includes('GOOGLE_LOGIN_DISABLED')
+          ? 'Google లాగిన్ ప్రస్తుతం ఆఫ్‌లో ఉంది. కింద మొబైల్ నంబర్‌తో లాగిన్ అవ్వండి.'
+          : `Google లాగిన్ కాలేదు. మళ్ళీ ప్రయత్నించండి లేదా కింద మొబైల్ నంబర్‌తో లాగిన్ అవ్వండి. (${code.slice(0, 40)})`);
+      }
     } finally { setBusy(false); }
   };
 

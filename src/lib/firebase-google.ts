@@ -19,11 +19,6 @@ export async function googlePopupIdToken(): Promise<string> {
 /** The person closed the popup: nothing to report. */
 export const GOOGLE_POPUP_CANCELLED = new Set(['auth/popup-closed-by-user', 'auth/cancelled-popup-request', 'auth/user-cancelled']);
 
-/** The popup cannot run here (preview domain, blocked popup, in-app browser): use the page-based Google sign-in instead. */
-export const GOOGLE_POPUP_UNAVAILABLE = new Set([
-  'auth/unauthorized-domain', 'auth/operation-not-supported-in-this-environment', 'auth/popup-blocked',
-  'auth/web-storage-unsupported', 'auth/operation-not-allowed', 'auth/internal-error',
-]);
 
 export function firebaseErrorCode(error: unknown): string {
   return error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' ? error.code : '';

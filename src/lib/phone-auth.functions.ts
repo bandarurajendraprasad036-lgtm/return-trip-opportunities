@@ -77,6 +77,24 @@ export const reportOtpFailure = createServerFn({ method: 'POST' })
     return { ok: true };
   });
 
+const googleFailureInput = z.object({
+  code: z.string().regex(/^[A-Za-z0-9/_-]{1,60}$/),
+  stage: z.enum(['popup', 'server']),
+  host: z.string().regex(/^[a-z0-9.-]{1,80}$/i),
+}).strict();
+
+/** Rings the admin's red bell with the exact reason "Continue with Google" failed; throttled and deduplicated like OTP failures. */
+export const reportGoogleFailure = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => googleFailureInput.parse(data))
+  .handler(async ({ data }) => {
+    const key = `google:${data.stage}:${data.code.toLowerCase()}`;
+    const now = Date.now();
+    if (now - (lastOtpAlert.get(key) ?? 0) < 60_000) return { ok: true };
+    lastOtpAlert.set(key, now);
+    await alertAdmin('auth', key, `🚨 Google లాగిన్ విఫలం: ${data.code}`, `Continue with Google failed (${data.stage}): ${data.code}`, `code=${data.code} stage=${data.stage} host=${data.host}`);
+    return { ok: true };
+  });
+
 /** Signed-in member: confirm their own mobile with the SMS code (needed for voting). */
 export const verifyMyPhone = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
