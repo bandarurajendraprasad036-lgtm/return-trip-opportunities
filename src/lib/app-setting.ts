@@ -1,14 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { z } from 'zod';
 import { supabase } from '@/integrations/supabase/client';
+import { safeLocal } from '@/lib/safe-storage';
 
 const cacheKey = (key: string) => `gayatri-setting:${key}`;
 
 function readCache(key: string): string | null {
-  try { return localStorage.getItem(cacheKey(key)); } catch { return null; }
+  try { return safeLocal.getItem(cacheKey(key)); } catch { return null; }
 }
 function writeCache(key: string, value: string) {
-  try { localStorage.setItem(cacheKey(key), value); } catch { /* storage full or blocked */ }
+  try { safeLocal.setItem(cacheKey(key), value); } catch { /* storage full or blocked */ }
 }
 
 function parse<T>(schema: z.ZodType<T>, raw: string | null | undefined, fallback: T): T {

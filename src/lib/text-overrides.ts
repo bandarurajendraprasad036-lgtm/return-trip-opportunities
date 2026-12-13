@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { normalizeText, parseTextOverrides, type TextOverrides } from '@/lib/text-overrides-schema';
+import { safeLocal } from '@/lib/safe-storage';
 
 const CACHE_KEY = 'gayatri-text-overrides';
 const EMPTY: TextOverrides = {};
@@ -15,7 +16,7 @@ function publish(next: TextOverrides) {
 
 export function setTextOverrides(next: TextOverrides) {
   publish(next);
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify(next)); } catch { /* Cache is optional. */ }
+  try { safeLocal.setItem(CACHE_KEY, JSON.stringify(next)); } catch { /* Cache is optional. */ }
 }
 
 export async function refreshTextOverrides() {
@@ -24,7 +25,7 @@ export async function refreshTextOverrides() {
 }
 
 if (typeof window !== 'undefined') {
-  try { const cached = localStorage.getItem(CACHE_KEY); if (cached) publish(parseTextOverrides(cached)); } catch { /* No cache. */ }
+  try { const cached = safeLocal.getItem(CACHE_KEY); if (cached) publish(parseTextOverrides(cached)); } catch { /* No cache. */ }
   void refreshTextOverrides().catch(() => { /* Keep cached or original texts. */ });
 }
 

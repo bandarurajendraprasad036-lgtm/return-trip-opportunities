@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { safeLocal } from '@/lib/safe-storage';
 
 export type CategoryKind = 'goods' | 'returns' | 'cars' | 'service';
 export type BuiltinCategoryKey = 'goods' | 'returns' | 'cars' | 'service-providers';
@@ -46,7 +47,7 @@ function watchCategories(listener: () => void) {
 }
 
 const readCache = (): AppCategory[] | undefined => {
-  try { const raw = localStorage.getItem(CACHE_KEY); return raw ? JSON.parse(raw) as AppCategory[] : undefined; } catch { return undefined; }
+  try { const raw = safeLocal.getItem(CACHE_KEY); return raw ? JSON.parse(raw) as AppCategory[] : undefined; } catch { return undefined; }
 };
 
 /**
@@ -62,7 +63,7 @@ export function useAppCategories() {
       const { data, error } = await supabase.from('app_categories').select(COLUMNS).order('sort_order').order('created_at');
       if (error) { const cached = readCache(); if (cached) return cached; throw error; }
       const rows = data as AppCategory[];
-      try { localStorage.setItem(CACHE_KEY, JSON.stringify(rows)); } catch { /* storage blocked */ }
+      try { safeLocal.setItem(CACHE_KEY, JSON.stringify(rows)); } catch { /* storage blocked */ }
       return rows;
     },
     initialData: () => (typeof window === 'undefined' ? undefined : readCache()),

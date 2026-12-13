@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { safeSession } from '@/lib/safe-storage';
 
 function oauthRedirect() {
   // In v0 previews the dev redirect proxy forwards Google's callback into the sandbox.
@@ -16,7 +17,7 @@ export function GoogleSignInButton({ destination }: { destination?: "/feed" | "/
   const handleGoogleLogin = async () => {
     setLoading(true);
     setError(null);
-    if (destination === "/admin-login") sessionStorage.setItem("gayatri-auth-destination", destination);
+    if (destination === "/admin-login") safeSession.setItem("gayatri-auth-destination", destination);
     // Google refuses to render inside frames (e.g. the v0 preview), so framed pages sign in in a new tab.
     // The tab is opened synchronously so the browser does not treat it as an unwanted popup.
     const framed = window.self !== window.top;

@@ -38,6 +38,7 @@ import { SavedVehicleRoutes } from '@/components/SavedVehicleRoutes';
 import { ProviderContacts } from '@/components/ProviderContacts';
 import { SubscribeAfterProfile } from '@/components/SubscribeAfterProfile';
 import { useAddedCategories } from '@/components/AddCategoryBox';
+import { safeSession } from '@/lib/safe-storage';
 
 const AUTOSAVE_DELAY_MS = 1200;
 type SaveStatus = 'idle' | 'saving' | 'saved';
@@ -86,7 +87,7 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
       } else {
         setCategory(program.category);
       }
-    } else if (['cars', 'goods', 'return'].includes(sessionStorage.getItem('gayatri-interest') || '')) {
+    } else if (['cars', 'goods', 'return'].includes(safeSession.getItem('gayatri-interest') || '')) {
       setRole('business');
     }
   }, [me, program, isLoading]);

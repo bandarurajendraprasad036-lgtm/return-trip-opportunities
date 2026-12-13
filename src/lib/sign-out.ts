@@ -8,8 +8,8 @@ export async function clearAccountSession(queryClient: QueryClient) {
     await supabase.auth.signOut();
   } finally {
     if (typeof window !== 'undefined') {
-      window.localStorage.clear();
-      window.sessionStorage.clear();
+      try { window.localStorage.clear(); } catch { /* storage blocked */ }
+      try { window.sessionStorage.clear(); } catch { /* storage blocked */ }
     }
   }
 }

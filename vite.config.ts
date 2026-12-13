@@ -33,6 +33,8 @@ export default defineConfig({
   vite: {
     // v0 preview sandboxes get new sb-*.vercel.run / *.v0.build hostnames per session.
     server: { allowedHosts: ["sb-7bk7gy3k8v9l.vercel.run", ".vercel.run", ".v0.build"] },
+    // Vite 8 targets Chrome 111+ by default; Windows 8.1 cannot run newer than Chrome 109, so compile JS and CSS down.
+    build: { target: ["chrome100", "edge100", "firefox100", "safari15"], cssTarget: ["chrome100", "edge100", "firefox100", "safari15"] },
     plugins: [{
       name: 'gayatri-localized-jsx',
       enforce: 'pre',

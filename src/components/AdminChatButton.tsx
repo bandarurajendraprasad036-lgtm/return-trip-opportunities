@@ -13,7 +13,7 @@ export function AdminChatButton({ compact = false, labeled = false, homeEntry = 
   const location = useLocation();
   const { data: me } = useMe();
   const cls = homeEntry
-    ? "min-h-11 gap-1.5 bg-royal/90 px-2 text-xs"
+    ? "min-h-11 gap-1.5 bg-royal px-2 text-xs"
     : labeled
     ? "support-action flex min-h-11 items-center gap-1.5 rounded-full border-2 px-3 text-xs font-bold"
     : compact ? 'gold-ring' : "support-action flex w-full items-center gap-3 rounded-xl border-2 p-4 font-bold";

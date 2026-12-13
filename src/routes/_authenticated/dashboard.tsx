@@ -43,6 +43,7 @@ import { DASHBOARD_NOTICES_KEY, parseDashboardNotices } from "@/lib/dashboard-no
 import { AwardRankGap } from "@/components/AwardRankGap";
 import { AwardOpportunityBanner, MyFreeOffersCard } from "@/components/FreeOffers";
 import { InviteWhatsApp } from "@/components/InviteWhatsApp";
+import { safeLocal } from '@/lib/safe-storage';
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   validateSearch: (
@@ -94,7 +95,7 @@ function Dashboard() {
 
   useEffect(() => {
     if (me?.id) {
-      setMyNote(localStorage.getItem(`gayatri-user-note-${me.id}`) || "");
+      setMyNote(safeLocal.getItem(`gayatri-user-note-${me.id}`) || "");
     }
   }, [me?.id]);
 
@@ -159,7 +160,7 @@ function Dashboard() {
 
   const saveMyPersonalNote = () => {
     if (!me?.id) return;
-    localStorage.setItem(`gayatri-user-note-${me.id}`, myNote.trim());
+    safeLocal.setItem(`gayatri-user-note-${me.id}`, myNote.trim());
     setEditingMyNote(false);
     toast.success("మీ నోట్స్ భద్రపడ్డాయి");
   };
