@@ -2,7 +2,7 @@ import { POST_LIST_COLUMNS } from '@/lib/post-access';
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { LogOut, Trash2, CheckCircle2 } from "lucide-react";
+import { LogOut, CheckCircle2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { PostCard, type Post } from "@/components/PostCard";
@@ -49,11 +49,6 @@ function MyPosts() {
     const result = await supabase.from("posts").update({ status: "closed" }).eq("id", id).eq('user_id',me?.id ?? '');
     if (result.error) { toast.error('ముగింపు నమోదు కాలేదు'); return; }
     toast.success('ప్రకటన మూసివేశారు');
-    refresh();
-  };
-  const del = async (id: string) => {
-    if (!confirm("తొలగించాలా? Delete this post?")) return;
-    await supabase.from("posts").delete().eq("id", id);
     refresh();
   };
 

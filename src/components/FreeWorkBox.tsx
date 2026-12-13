@@ -18,6 +18,7 @@ import { bellErrorMessage, SIGN_IN_MESSAGE, signedInUserId } from '@/lib/bell-re
 import { IncomingBellList } from '@/components/IncomingBellList';
 import { postingLimit } from '@/lib/bell-details';
 import { PostingLimitShare } from '@/components/PostingLimitShare';
+import { blockProfanity, PROFANITY_MESSAGE } from '@/lib/profanity';
 
 export function FreeWorkBox({ section, area: chosenArea }: { section: FreeWorkSection; area: string }) {
   const [expanded, setExpanded] = useState(false);
@@ -62,14 +63,14 @@ export function FreeWorkBox({ section, area: chosenArea }: { section: FreeWorkSe
     finally { setBusy(false); }
   };
   const saveCategory = async () => {
-    if (saving.current || name.trim().length < 2) return;
+    if (saving.current || name.trim().length < 2 || blockProfanity(name)) return;
     const resolved = resolveServiceCategory(name, names);
     if (resolved.exists) { setName(''); setSelected(resolved.name); setCategoryFeedback(`ఈ కేటగిరీ ఆల్రెడీ ఉంది: ${resolved.name}`); return; }
     if (!me && !await signedInUserId()) { toast.error(SIGN_IN_MESSAGE); return; }
     saving.current = true;
     setBusy(true);
     try { await add({ data: { section, name: resolved.name } }); setSelected(resolved.name); await qc.invalidateQueries({ queryKey: ['discovery-categories', section] }); setName(''); setCategoryFeedback('కొత్త కేటగిరీ చేరింది'); }
-    catch (error) { toast.error(error instanceof Error && error.message.includes('BAD_CONTENT') ? 'ఈ పని పేరు అనుమతి లేదు' : 'కేటగిరీ చేరలేదు; మళ్లీ ప్రయత్నించండి'); }
+    catch (error) { toast.error(error instanceof Error && error.message.includes('BAD_CONTENT') ? PROFANITY_MESSAGE : 'కేటగిరీ చేరలేదు; మళ్లీ ప్రయత్నించండి'); }
     finally { saving.current = false; setBusy(false); }
   };
   return <div className="min-w-0 space-y-2" data-free-work={section}>

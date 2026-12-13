@@ -21,7 +21,8 @@ export function EditOwnPost({ post }: { post: Post }) {
   const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
   const fields = post.module === 'job' ? JOB : VEHICLE;
-  if (!me || (me.id !== post.user_id && !me.isAdmin)) return null;
+  // Editing existing listings is admin-only; members can only add new ones.
+  if (!me?.isAdmin) return null;
   const start = async () => {
     const [r, extra] = await Promise.all([supabase.from('posts').select(POST_LIST_COLUMNS).eq('id', post.id).maybeSingle(), supabase.rpc('post_edit_fields', { _post: post.id })]);
     if (r.error || !r.data || extra.error) { toast.error('ప్రకటన రాలేదు'); return; }

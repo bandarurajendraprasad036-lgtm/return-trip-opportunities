@@ -7,7 +7,8 @@ import { deleteOwnPost } from '@/lib/delete-own-post';
 import { useMe } from '@/lib/session';
 export function DeleteOwnPost({ id, owner }: { id: string; owner: string }) {
   const [busy,setBusy] = useState(false); const qc=useQueryClient(); const { data: me } = useMe();
-  if (!me || (me.id !== owner && !me.isAdmin)) return null;
+  // Deleting listings is admin-only; the database enforces the same rule.
+  if (!me?.isAdmin) return null;
   const mine = me.id === owner;
   return <Button variant="destructive" disabled={busy} data-subscription-exempt className="h-auto min-h-11 whitespace-normal" onClick={async()=>{
     if(busy || !window.confirm('నిజంగా డిలీట్ చెయ్యాలా?'))return;

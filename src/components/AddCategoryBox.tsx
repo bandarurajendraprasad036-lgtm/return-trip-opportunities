@@ -12,6 +12,7 @@ import { addDiscoveryCategory } from '@/lib/discovery-category.functions';
 import { useMe } from '@/lib/session';
 import { BELL_BOARD_REFRESH_MS } from '@/lib/bell-board-refresh';
 import { AdminBellRowAction } from '@/components/AdminBellRowAction';
+import { blockProfanity, PROFANITY_MESSAGE } from '@/lib/profanity';
 
 export function useAddedCategories(section: CategorySection) {
   return useQuery({ queryKey: ['discovery-categories', section], refetchInterval: BELL_BOARD_REFRESH_MS, queryFn: async () => {
@@ -30,12 +31,13 @@ export function AddCategoryBox({ label, section }: { label: string; section: Cat
   const qc = useQueryClient();
   const { data: categories = [] } = useAddedCategories(section);
   const submit = async () => {
+    if (blockProfanity(name)) return;
     if (!me && !await signedInUserId()) { toast.error(SIGN_IN_MESSAGE); return; }
     const parsed = categoryInput.safeParse({ section, name });
     if (!parsed.success) { toast.error('రకం పేరు 2 నుంచి 40 అక్షరాల్లో రాయండి'); return; }
     setBusy(true);
     try { await save({ data: parsed.data }); await qc.invalidateQueries({ queryKey: ['discovery-categories', section] }); setName(''); }
-    catch (error) { const message = error instanceof Error ? error.message : ''; toast.error(message.includes('BAD_CONTENT') ? 'బూతులు లేదా హింసను ప్రోత్సహించే రకాలు అనుమతి లేదు' : message.includes('CATEGORY_LIMIT') ? 'ఈరోజు చేర్చిన రకాలు సరిపోతాయి; రేపు చేర్చండి' : 'రకం చేరలేదు; మళ్లీ ప్రయత్నించండి'); }
+    catch (error) { const message = error instanceof Error ? error.message : ''; toast.error(message.includes('BAD_CONTENT') ? PROFANITY_MESSAGE : message.includes('CATEGORY_LIMIT') ? 'ఈరోజు చేర్చిన రకాలు సరిపోతాయి; రేపు చేర్చండి' : 'రకం చేరలేదు; మళ్లీ ప్రయత్నించండి'); }
     finally { setBusy(false); }
   };
   return <div className="space-y-3 border-2 border-dashed border-primary p-3 rounded-lg">

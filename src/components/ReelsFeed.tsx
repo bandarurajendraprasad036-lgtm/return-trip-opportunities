@@ -12,6 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { ReelVideo } from '@/components/ReelVideo';
 import { SocialActions } from '@/components/SocialActions';
 import { bellDateTime } from '@/lib/bell-details';
+import { blockProfanity, PROFANITY_MESSAGE } from '@/lib/profanity';
 
 export function ReelsFeed({ preview = false }: { preview?: boolean }) {
   const { data: me } = useMe();
@@ -33,6 +34,7 @@ export function ReelsFeed({ preview = false }: { preview?: boolean }) {
   async function upload() {
     if (!me || me.block || !file || !consent || busy) return;
     if (!['video/mp4', 'video/webm', 'video/quicktime'].includes(file.type) || file.size > 50 * 1024 * 1024) { toast.error(text('వీడియో 50 ఎంబీ లోపు ఉండాలి.', 'Choose an MP4, WebM or MOV video under 50 MB.')); return; }
+    if (blockProfanity(caption)) return;
     setBusy(true);
     const ext = file.type === 'video/webm' ? 'webm' : file.type === 'video/quicktime' ? 'mov' : 'mp4';
     const path = `${me.id}/${crypto.randomUUID()}.${ext}`;
@@ -46,7 +48,7 @@ export function ReelsFeed({ preview = false }: { preview?: boolean }) {
       setAdding(false); setCaption(''); setFile(null); setConsent(false); setPage(0);
       await qc.invalidateQueries({ queryKey: ['reels'] });
       toast.success(text('వీడియో పెట్టారు.', 'Video posted.'));
-    } catch (error) { if (uploaded) await supabase.storage.from('reel-videos').remove([path]); toast.error(error && typeof error === 'object' && 'message' in error && String(error.message).includes('BAD_CONTENT') ? text('చెడు మాటలు తీసేసి పంపండి.', 'Remove bad words and try again.') : text('వీడియో పెట్టడం కుదరలేదు.', 'Could not post video.')); }
+    } catch (error) { if (uploaded) await supabase.storage.from('reel-videos').remove([path]); toast.error(error && typeof error === 'object' && 'message' in error && String(error.message).includes('BAD_CONTENT') ? PROFANITY_MESSAGE : text('వీడియో పెట్టడం కుదరలేదు.', 'Could not post video.')); }
     finally { setBusy(false); }
   }
   return <section className="space-y-3 border-t py-4">
@@ -65,7 +67,7 @@ export function ReelsFeed({ preview = false }: { preview?: boolean }) {
       <ReelVideo path={reel.video_path} caption={reel.caption || 'Video'} />
       <p translate="no" className="whitespace-pre-wrap break-words">{reel.caption}</p><time translate="no" dateTime={reel.created_at} className="text-xs text-muted-foreground">{bellDateTime(reel.created_at)}</time>
       <SocialActions reelId={reel.id} />
-      {(me?.id === reel.user_id || me?.isAdmin) && <Button variant="ghost" size="icon" disabled={busy} title={text('తొలగించండి', 'Delete')} aria-label={text('వీడియో తొలగించండి', 'Delete video')} onClick={async () => { if (!window.confirm(text('వీడియో తొలగించాలా?', 'Delete this video?'))) return; setBusy(true); try { const result = await supabase.from('reels').delete().eq('id', reel.id); if (result.error) throw result.error; await supabase.storage.from('reel-videos').remove([reel.video_path]); await qc.invalidateQueries({ queryKey: ['reels'] }); await qc.invalidateQueries({ queryKey: ['battles'] }); } catch { toast.error(text('తొలగించడం కుదరలేదు.', 'Could not delete.')); } finally { setBusy(false); } }}><Trash2 className="size-4" /></Button>}
+      {me?.isAdmin && <Button variant="ghost" size="icon" disabled={busy} title={text('తొలగించండి', 'Delete')} aria-label={text('వీడియో తొలగించండి', 'Delete video')} onClick={async () => { if (!window.confirm(text('వీడియో తొలగించాలా?', 'Delete this video?'))) return; setBusy(true); try { const result = await supabase.from('reels').delete().eq('id', reel.id); if (result.error) throw result.error; await supabase.storage.from('reel-videos').remove([reel.video_path]); await qc.invalidateQueries({ queryKey: ['reels'] }); await qc.invalidateQueries({ queryKey: ['battles'] }); } catch { toast.error(text('తొలగించడం కుదరలేదు.', 'Could not delete.')); } finally { setBusy(false); } }}><Trash2 className="size-4" /></Button>}
     </article>)}
     {preview ? <Button asChild variant="outline" className="w-full"><Link to="/reels">{text('అన్ని వీడియోలు', 'All reels')}</Link></Button> : <div className="flex justify-between"><Button variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>{text('ముందువి', 'Previous')}</Button><Button variant="outline" disabled={(reels.data?.length ?? 0) < 12} onClick={() => setPage(page + 1)}>{text('తరువాతవి', 'Next')}</Button></div>}
   </section>;
