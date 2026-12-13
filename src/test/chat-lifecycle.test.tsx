@@ -13,6 +13,7 @@ vi.mock('@tanstack/react-start', () => ({ useServerFn: () => vi.fn() }));
 vi.mock('@/lib/session', () => ({ useMe: () => ({ data: null }) }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
 vi.mock('@/lib/support.functions', () => ({ sendSupportMessage: vi.fn() }));
+vi.mock('@/lib/public-settings.functions', () => ({ getPublicSettings: vi.fn() }));
 vi.mock('@/lib/chat-upload.functions', () => ({ sendChatEntry: vi.fn(), viewChatImage: vi.fn(), deleteChatEntry: vi.fn() }));
 vi.mock('@/components/PostEvidence', () => ({ PostEvidence: () => null }));
 vi.mock('@/components/ProgramEvidence', () => ({ ProgramEvidence: () => null }));

@@ -27,6 +27,7 @@ import { installBellAudioUnlock } from '@/lib/bell';
 import { SubscriptionActionGate } from '@/components/SubscriptionActionGate';
 import { PageReturnControls } from '@/components/PageReturnControls';
 import { MobileNumberGate } from '@/components/MobileNumberGate';
+import { WelcomeGreeting } from '@/components/WelcomeGreeting';
 
 function NotFoundComponent() {
   return (
@@ -162,6 +163,7 @@ function RootComponent() {
       <AccountIncomingNotice />
       <SubscriptionActionGate />
       <Toaster position="top-center" richColors />
+      <WelcomeGreeting />
     </QueryClientProvider>
   );
 }

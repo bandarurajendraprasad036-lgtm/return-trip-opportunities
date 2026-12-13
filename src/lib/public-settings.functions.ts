@@ -1,0 +1,20 @@
+import { createServerFn } from '@tanstack/react-start';
+import { parseManagedVideos, YOUTUBE_VIDEOS_KEY, type ManagedVideo } from '@/lib/about-videos';
+import { LOGIN_CONFIG_KEY, parseLoginConfig, type LoginConfig } from '@/lib/login-config';
+
+export type PublicSettings = { videos: ManagedVideo[]; login: LoginConfig };
+
+/**
+ * Public read of the admin's videos and login switches. app_settings only lets admins read new keys, so this
+ * trusted server read returns just these validated values (visible videos only) to every visitor.
+ */
+export const getPublicSettings = createServerFn({ method: 'GET' }).handler(async (): Promise<PublicSettings> => {
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { data, error } = await supabaseAdmin.from('app_settings').select('key, value').in('key', [YOUTUBE_VIDEOS_KEY, LOGIN_CONFIG_KEY]);
+  if (error) throw new Error('SETTINGS_UNAVAILABLE');
+  const value = (key: string) => data.find(row => row.key === key)?.value;
+  return {
+    videos: parseManagedVideos(value(YOUTUBE_VIDEOS_KEY)).filter(video => video.visible),
+    login: parseLoginConfig(value(LOGIN_CONFIG_KEY)),
+  };
+});

@@ -98,6 +98,8 @@ export const verifyMyPhone = createServerFn({ method: 'POST' })
 export const phoneLogin = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => tokenInput.parse(data))
   .handler(async ({ data }) => {
+    const { currentLoginConfig } = await import('./login-config.server');
+    if (!(await currentLoginConfig()).enable_otp_login) throw new Error('OTP_LOGIN_DISABLED');
     const phone = await verifyToken(data.idToken);
     const db = await admin();
     const verified = await db.from('phone_verifications').select('user_id').eq('phone', phone).maybeSingle();
@@ -131,6 +133,8 @@ export const phoneLogin = createServerFn({ method: 'POST' })
 export const googleLogin = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => tokenInput.parse(data))
   .handler(async ({ data }) => {
+    const { currentLoginConfig } = await import('./login-config.server');
+    if (!(await currentLoginConfig()).enable_google_login) throw new Error('GOOGLE_LOGIN_DISABLED');
     const { verifiedGoogleFromFirebaseToken } = await import('./firebase-token.server');
     const google = await verifiedGoogleFromFirebaseToken(data.idToken);
     const db = await admin();

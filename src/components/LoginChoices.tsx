@@ -12,6 +12,7 @@ import type { OtpPurpose } from '@/lib/firebase-phone';
 import { useHoldLoginFlow } from '@/lib/login-flow';
 import { googleLogin } from '@/lib/phone-auth.functions';
 import { rememberMobile } from '@/lib/phone';
+import { useLoginConfig } from '@/lib/use-public-settings';
 
 export type LoginMethod = 'google' | 'phone';
 
@@ -26,6 +27,7 @@ export function LoginChoices({ purpose, onDone }: { purpose: OtpPurpose; onDone:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const login = useLoginConfig();
   useHoldLoginFlow(busy || step === 'mobile');
   useEffect(() => { void warmGooglePopup().catch(() => {}); }, []);
 
@@ -57,16 +59,18 @@ export function LoginChoices({ purpose, onDone }: { purpose: OtpPurpose; onDone:
   if (step === 'mobile') return <GoogleMobileStep onSaved={() => onDone('google')} />;
 
   return <div className="flex flex-col gap-4">
+    {login.enable_google_login && <>
     <Button type="button" translate="no" onClick={() => void google()} disabled={busy}
       className="h-auto min-h-14 w-full whitespace-normal border-2 border-foreground bg-foreground text-lg font-bold text-background hover:bg-foreground">
       {busy ? 'Google కి వెళ్తోంది…' : 'Continue with Google · గూగుల్‌తో లాగిన్ అవ్వండి'}
     </Button>
     {notice && <p role="status" className="text-base leading-relaxed">{notice}</p>}
     {error && <p role="alert" className="rounded-md border border-destructive p-2 text-base leading-relaxed">{error}</p>}
-    <p className="flex items-center gap-3 text-sm font-bold text-muted-foreground" aria-hidden="true">
+    </>}
+    {login.enable_google_login && login.enable_otp_login && <p className="flex items-center gap-3 text-sm font-bold text-muted-foreground" aria-hidden="true">
       <span className="h-px flex-1 bg-border" />లేదా · or<span className="h-px flex-1 bg-border" />
-    </p>
-    <PhoneOtp mode="login" purpose={purpose} title="మొబైల్ నంబర్ + SMS కోడ్‌తో లాగిన్" onDone={() => onDone('phone')} />
+    </p>}
+    {login.enable_otp_login && <PhoneOtp mode="login" purpose={purpose} title="మొబైల్ నంబర్ + SMS కోడ్‌తో లాగిన్" onDone={() => onDone('phone')} />}
   </div>;
 }
 
