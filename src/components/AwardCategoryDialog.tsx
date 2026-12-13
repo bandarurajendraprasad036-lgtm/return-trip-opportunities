@@ -9,7 +9,7 @@ import { useMe } from '@/lib/session';
 import { AWARD_STATES, awardDeviceId, awardErrorMessage, type AwardBoardScope, type AwardCategory, type AwardState } from '@/lib/awards';
 import { categoryLabel, useAwardCategories } from '@/lib/use-award-categories';
 import { MyPhoneVerification } from '@/components/MyPhoneVerification';
-import { PhoneOtp } from '@/components/PhoneOtp';
+import { LoginChoices } from '@/components/LoginChoices';
 import { useNavigate } from '@tanstack/react-router';
 import { getAwardBoard } from '@/lib/awards.functions';
 import { AwardProfileDialog } from '@/components/AwardProfileDialog';
@@ -26,6 +26,8 @@ export function AwardCategoryDialog({ category, initialState, onOpenChange, onJo
   const navigate = useNavigate();
   const { data: categories } = useAwardCategories();
   const [needsVerify, setNeedsVerify] = useState<string | null>(null);
+  // Keeps the login form on screen until it finishes (a Google account may still be asked for its number).
+  const [loggingIn, setLoggingIn] = useState(false);
   const myVote = useQuery({
     queryKey: ['award-my-vote', category, me?.id],
     enabled: !!me,
@@ -41,7 +43,8 @@ export function AwardCategoryDialog({ category, initialState, onOpenChange, onJo
   });
   const vote = useMutation({
     mutationFn: async (nominee: string) => {
-      if (!me) throw new Error('SIGN_IN_REQUIRED');
+      // Read the session directly: right after logging in inside this dialog, `me` is still from the previous render.
+      if (!(await supabase.auth.getSession()).data.session) throw new Error('SIGN_IN_REQUIRED');
       const { error } = await supabase.rpc('cast_award_vote', { _nominee: nominee, _device: awardDeviceId() });
       if (error) throw error;
     },
@@ -54,7 +57,7 @@ export function AwardCategoryDialog({ category, initialState, onOpenChange, onJo
     onError: (error, nominee) => {
       const text = error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? '');
       // Not yet verified: verify right here with the SMS code, then the same vote is retried.
-      if (text.includes('MOBILE_NOT_VERIFIED') || text.includes('MOBILE_REQUIRED') || text.includes('SIGN_IN_REQUIRED')) { setNeedsVerify(nominee); return; }
+      if (text.includes('MOBILE_NOT_VERIFIED') || text.includes('MOBILE_REQUIRED') || text.includes('SIGN_IN_REQUIRED')) { if (!me) setLoggingIn(true); setNeedsVerify(nominee); return; }
       toast.error(awardErrorMessage(error));
     },
   });
@@ -74,8 +77,12 @@ export function AwardCategoryDialog({ category, initialState, onOpenChange, onJo
         {needsVerify && <div className="flex flex-col gap-2 rounded-lg border-2 border-gold p-3">
           <p className="font-bold text-gold">మీకు నచ్చిన విజేతకు ఓటు వేయండి</p>
           <p className="text-sm">ముందుగా మీ మొబైల్ నంబర్‌ను SMS కోడ్‌తో ధృవీకరించండి. తర్వాత మీ ఓటు వెంటనే నమోదవుతుంది.</p>
-          {me ? <MyPhoneVerification purpose="vote" onDone={() => { const nominee = needsVerify; setNeedsVerify(null); vote.mutate(nominee); }} />
-            : <PhoneOtp mode="login" purpose="vote" title="మొబైల్ నంబర్‌తో లాగిన్ అయ్యి ఓటు వేయండి" onDone={() => setNeedsVerify(null)} />}
+          {me && !loggingIn ? <MyPhoneVerification purpose="vote" onDone={() => { const nominee = needsVerify; setNeedsVerify(null); vote.mutate(nominee); }} />
+            : <LoginChoices purpose="vote" onDone={method => {
+              setLoggingIn(false);
+              // SMS login verified the number, so the vote goes in now; a Google login continues to the SMS check above.
+              if (method === 'phone') { const nominee = needsVerify; setNeedsVerify(null); vote.mutate(nominee); }
+            }} />}
         </div>}
 
         {board.data?.me && <p className="rounded-lg border-2 border-gold p-3 text-base font-bold">

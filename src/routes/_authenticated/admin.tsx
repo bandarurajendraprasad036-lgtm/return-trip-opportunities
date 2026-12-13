@@ -13,6 +13,7 @@ import { AdminDashboardNotices } from "@/components/AdminDashboardNotices";
 import { AdminAlertBell } from "@/components/AdminAlertBell";
 import { AdminAwardCategories } from "@/components/AdminAwardCategories";
 import { AdminHomeAnnouncements } from "@/components/AdminHomeAnnouncements";
+import { AdminMemberContacts } from "@/components/AdminMemberContacts";
 import { AdminPlansEditor } from "@/components/AdminPlansEditor";
 import { AdminCategoriesManager } from "@/components/AdminCategoriesManager";
 import { AdminVillageListings } from "@/components/AdminVillageListings";
@@ -195,6 +196,7 @@ function Admin() {
         </div>
       </div>
 
+      <AdminMemberContacts />
       <AdminHomeAnnouncements />
       <AdminPlansEditor />
       <AdminCategoriesManager />

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({ me: null as null | { id: string; profile: { referral_code: string } }, verified: true, voted: true }));
 vi.mock('@/components/ReferralCodePicker', () => ({ ReferralCodePicker: () => null }));
-vi.mock('@/components/PhoneOtp', () => ({ PhoneOtp: () => <div data-testid="phone-otp" /> }));
+vi.mock('@/components/LoginChoices', () => ({ LoginChoices: () => <div data-testid="phone-otp" /> }));
 vi.mock('@/components/MyPhoneVerification', () => ({ MyPhoneVerification: () => <div data-testid="verify-phone" />, useMyMobileVerified: () => ({ data: state.verified }) }));
 vi.mock('@/components/FreeOffers', () => ({ FoundingOfferBanner: () => null }));
 vi.mock('@/lib/session', () => ({ useMe: () => ({ data: state.me, isPending: false, isError: false, refetch: vi.fn() }) }));
@@ -25,11 +25,10 @@ describe('home bell: mobile + OTP, then vote', () => {
     const heading = screen.getByText('ఏది కావాలన్నా గంట కొట్టు');
     expect(heading.nextElementSibling?.textContent).toBe('మీరు ఓటు వేయాలన్నా ముందు గంట కొట్టండి — ఆ తర్వాత మీ మొబైల్ నంబర్ & OTP తో ఎంటర్ అయి ఓటు వేయండి.');
   });
-  it('a signed-out visitor gets only the mobile number + SMS OTP login', () => {
+  it('a signed-out visitor gets the Google + mobile SMS OTP login', () => {
     render(<BellJoin />); ring();
-    expect(screen.getByText('గంట కొట్టడానికి మరియు ఓటు వేయడానికి మీ మొబైల్ నంబర్ నమోదు చేసి SMS OTP ద్వారా లాగిన్ అవ్వండి.')).toBeTruthy();
+    expect(screen.getByText('గంట కొట్టడానికి మరియు ఓటు వేయడానికి Google తో లేదా మొబైల్ నంబర్ + SMS OTP తో లాగిన్ అవ్వండి.')).toBeTruthy();
     expect(screen.getByTestId('phone-otp')).toBeTruthy();
-    expect(screen.queryByText(/Gmail|Google/)).toBeNull();
   });
   it('a signed-in member without a verified mobile must verify it first', () => {
     state.me = { id: 'owner', profile: { referral_code: 'OWN123' } }; state.verified = false;

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock('@/components/ReferralCodePicker', () => ({ ReferralCodePicker: () => null }));
-vi.mock('@/components/PhoneOtp', () => ({ PhoneOtp: () => null }));
+vi.mock('@/components/LoginChoices', () => ({ LoginChoices: () => null }));
 vi.mock('@/components/MyPhoneVerification', () => ({ MyPhoneVerification: () => null, useMyMobileVerified: () => ({ data: true }) }));
 vi.mock('@/components/FreeOffers', () => ({ FoundingOfferBanner: () => null }));
 vi.mock('sonner', () => ({ toast }));

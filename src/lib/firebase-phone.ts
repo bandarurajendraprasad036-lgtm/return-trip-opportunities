@@ -5,8 +5,8 @@ import { reportOtpFailure } from '@/lib/phone-auth.functions';
 
 export type OtpPurpose = 'login' | 'register' | 'vote';
 
-/** Firebase is used only to prove the mobile number; the app session stays in Supabase. */
-async function firebaseAuth() {
+/** Firebase only proves the mobile number or Gmail address; the app session stays in Supabase. */
+export async function firebaseAuth() {
   const { initializeApp, getApps } = await import('firebase/app');
   const { getAuth } = await import('firebase/auth');
   const app = getApps().find(a => a.name === 'gayatri-phone') ?? initializeApp(firebaseWebConfig(), 'gayatri-phone');
