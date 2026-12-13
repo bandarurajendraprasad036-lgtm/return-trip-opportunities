@@ -1,8 +1,6 @@
-import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { useQuery } from '@tanstack/react-query';
+import { Eye, Plus } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { EditOwnPost } from '@/components/EditOwnPost';
@@ -17,8 +15,6 @@ function postLabel(post: Post) {
 
 /** The user's own posts and service, each with add, edit and delete in one place. */
 export function DashboardMyItems({ userId }: { userId: string }) {
-  const qc = useQueryClient();
-  const [removingService, setRemovingService] = useState(false);
 
   const posts = useQuery({
     queryKey: ['my-posts', userId],
@@ -38,23 +34,12 @@ export function DashboardMyItems({ userId }: { userId: string }) {
     },
   });
 
-  const removeService = async () => {
-    if (removingService || !window.confirm('మీ సర్వీస్ తీసేయాలా?')) return;
-    setRemovingService(true);
-    const removed = await supabase.from('service_profiles').delete().eq('user_id', userId);
-    // Past customer chats still point to the service; then it is hidden instead of deleted.
-    const result = removed.error?.code === '23503'
-      ? await supabase.from('service_profiles').update({ published: false }).eq('user_id', userId)
-      : removed;
-    setRemovingService(false);
-    if (result.error) { toast.error('సర్వీస్ తీసేయలేకపోయాం'); return; }
-    toast.success(removed.error ? 'సర్వీస్ అందరికీ కనిపించకుండా దాచాం' : 'సర్వీస్ తీసేశాం');
-    await qc.invalidateQueries({ queryKey: ['my-service', userId] });
-  };
+
 
   return (
     <section data-subscription-exempt className="flex flex-col gap-4 border-y py-4" aria-labelledby="my-items-title">
       <h2 id="my-items-title" className="text-xl font-bold">నా ప్రకటనలు & సర్వీస్</h2>
+      <p className="text-sm leading-relaxed">మీరు కొత్తవి జోడించవచ్చు. ఉన్నవాటిని మార్చడం లేదా తీసేయడం కోసం అడ్మిన్‌ను సంప్రదించండి.</p>
 
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
@@ -82,10 +67,7 @@ export function DashboardMyItems({ userId }: { userId: string }) {
           <div className="flex flex-col gap-2 rounded-lg border p-2">
             <p className="break-words font-semibold" translate="no">{service.data.service} · {service.data.town}</p>
             {!service.data.published && <p className="text-xs text-muted-foreground">దాచబడింది</p>}
-            <div className="flex flex-wrap gap-2">
-              <Button asChild variant="outline" className="min-h-11"><Link to="/service-profile"><Pencil aria-hidden="true" />మార్చండి</Link></Button>
-              <Button variant="destructive" className="min-h-11" disabled={removingService} onClick={() => void removeService()}><Trash2 aria-hidden="true" />తీసేయండి</Button>
-            </div>
+            <Button asChild variant="outline" className="min-h-11 self-start"><Link to="/service-profile"><Eye aria-hidden="true" />చూడండి · View</Link></Button>
           </div>
         ) : (
           <Button asChild variant="outline" className="min-h-11 self-start"><Link to="/service-profile"><Plus aria-hidden="true" />సర్వీస్ జోడించండి</Link></Button>

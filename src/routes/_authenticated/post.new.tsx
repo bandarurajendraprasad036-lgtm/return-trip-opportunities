@@ -34,6 +34,7 @@ import type { Coordinates } from '@/lib/india-places';
 import { PostSubmissionNotice } from '@/components/PostSubmissionNotice';
 import { postingLimit } from '@/lib/bell-details';
 import { PostingLimitShare } from '@/components/PostingLimitShare';
+import { blockProfanity, PROFANITY_MESSAGE } from '@/lib/profanity';
 
 function AiJobAd({ kind, onDraft, work }: { kind: "seeker" | "employer"; onDraft: (d: JobAdDraft) => void; work: string }) {
   const run = useServerFn(draftJobAd);
@@ -190,6 +191,7 @@ function NewPost() {
     if (busy) return;
     if (!me) return;
     if (!program) { toast.error("ముందుగా వివరాలు నింపండి · Complete profile first"); return; }
+    if (blockProfanity(...Object.values(f))) return;
     const schema = isJob
       ? z.object({ location: txt(80), skill: txt(100), salary: z.string().trim().max(40).optional(), description: z.string().trim().max(500).optional(), contact_phone: z.string().trim().max(15).optional(), category: z.string().max(30).optional(), show_contact: z.string().optional() })
       : z.object({ from_place: txt(80), to_place: txt(80), trip_date: txt(10), ...(kind === "owner" ? { vehicle_type: txt(60), vehicle_name: isCar(f['vehicle_type']) ? txt(60) : z.string().trim().max(60).optional(), vehicle_number: z.string().trim().max(20).optional(), driver_name: z.string().trim().max(60).optional(), goods_type: isCar(f['vehicle_type']) ? z.string().trim().max(80).optional() : txt(80) } : { goods_type: txt(80) }), description: z.string().trim().max(500).optional(), contact_phone: z.string().trim().max(15).optional() });
@@ -232,7 +234,7 @@ function NewPost() {
       if (limit) setLimitReached(true);
       if (limit === 1) toast.info('ఉచిత వాహన ప్రకటన పరిమితి పూర్తయింది; చిత్రం పంచుకోండి');
       else if (limit) toast.info(limit === 10 ? 'ఈ నెల పది ప్రకటనలు పూర్తయ్యాయి. వచ్చే నెల మళ్లీ పెట్టవచ్చు' : 'ఈ నెల ఐదు ప్రకటనలు పూర్తయ్యాయి. వచ్చే నెల మళ్లీ పెట్టవచ్చు');
-      else toast.error(error.message.includes("MOBILE_REQUIRED") ? "ప్రకటనకు ముందు మొబైల్ నంబరు ఇవ్వండి" : error.message.includes("BAD_CONTENT") ? "అనుచిత విషయాలు పోస్ట్ చేయకూడదు" : error.message);
+      else toast.error(error.message.includes("MOBILE_REQUIRED") ? "ప్రకటనకు ముందు మొబైల్ నంబరు ఇవ్వండి" : error.message.includes("BAD_CONTENT") ? PROFANITY_MESSAGE : error.message);
       return;
     }
     qc.invalidateQueries();

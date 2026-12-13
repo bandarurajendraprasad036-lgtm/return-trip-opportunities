@@ -1,20 +1,21 @@
+import { safeLocal } from '@/lib/safe-storage';
 export type PermissionStatus = NotificationPermission | 'unsupported' | 'open-in-new-tab' | 'failed';
 const PERMISSION_KEY = 'gayatri-notification-permission';
 const DENIED_NOTICE_KEY = 'gayatri-notification-denied-notice';
 let permissionRequest: Promise<PermissionStatus> | undefined;
 function rememberPermission(permission: PermissionStatus) {
-  try { localStorage.setItem(PERMISSION_KEY, permission); } catch { /* Browser permission remains authoritative. */ }
+  try { safeLocal.setItem(PERMISSION_KEY, permission); } catch { /* Browser permission remains authoritative. */ }
   return permission;
 }
 export const BELL_STATUS_KEY = 'gayatri-bell-status';
 export const BELL_STATUS_TOAST = 'gayatri-bell-status';
 export function rememberBellStatus(status: 'granted' | 'denied') {
-  try { localStorage.setItem(BELL_STATUS_KEY, status); } catch { /* Browser permission remains authoritative. */ }
+  try { safeLocal.setItem(BELL_STATUS_KEY, status); } catch { /* Browser permission remains authoritative. */ }
 }
 export function shouldShowDeniedNotice() {
   try {
-    if (localStorage.getItem(DENIED_NOTICE_KEY) === '1') return false;
-    localStorage.setItem(DENIED_NOTICE_KEY, '1');
+    if (safeLocal.getItem(DENIED_NOTICE_KEY) === '1') return false;
+    safeLocal.setItem(DENIED_NOTICE_KEY, '1');
   } catch { /* Storage may be unavailable. */ }
   return true;
 }

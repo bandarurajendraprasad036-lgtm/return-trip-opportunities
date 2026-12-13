@@ -11,6 +11,7 @@ import { bellDateTime } from '@/lib/bell-details';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ReelVideo } from '@/components/ReelVideo';
+import { blockProfanity, PROFANITY_MESSAGE } from '@/lib/profanity';
 
 type Battle = Database['public']['Tables']['reels_battle']['Row'];
 function BattleRow({ battle }: { battle: Battle }) {
@@ -51,7 +52,7 @@ function BattleRow({ battle }: { battle: Battle }) {
     </div>)}
     {ended && state.data && !winner && <p>{text('రెండింటికీ సమాన ఓట్లు.', 'The vote is tied.')}</p>}
     {!me && <Button asChild variant="link"><Link to="/auth">{text('ఓటు వేయడానికి లాగిన్', 'Log in to vote')}</Link></Button>}
-    {(me?.id === battle.user_id || me?.isAdmin) && <Button variant="ghost" size="icon" disabled={busy} aria-label={text('పోటీ తొలగించండి', 'Delete battle')} title={text('తొలగించండి', 'Delete')} onClick={async () => { if (!window.confirm(text('పోటీ తొలగించాలా?', 'Delete this battle?'))) return; setBusy(true); try { const result = await supabase.from('reels_battle').delete().eq('id', battle.id); if (result.error) throw result.error; await qc.invalidateQueries({ queryKey: ['battles'] }); } catch { toast.error(text('తొలగించడం కుదరలేదు.', 'Could not delete.')); } finally { setBusy(false); } }}><Trash2 className="size-4" /></Button>}
+    {me?.isAdmin && <Button variant="ghost" size="icon" disabled={busy} aria-label={text('పోటీ తొలగించండి', 'Delete battle')} title={text('తొలగించండి', 'Delete')} onClick={async () => { if (!window.confirm(text('పోటీ తొలగించాలా?', 'Delete this battle?'))) return; setBusy(true); try { const result = await supabase.from('reels_battle').delete().eq('id', battle.id); if (result.error) throw result.error; await qc.invalidateQueries({ queryKey: ['battles'] }); } catch { toast.error(text('తొలగించడం కుదరలేదు.', 'Could not delete.')); } finally { setBusy(false); } }}><Trash2 className="size-4" /></Button>}
   </article>;
 }
 
@@ -72,7 +73,7 @@ export function ReelBattles() {
   return <div className="space-y-4 p-4">
     <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-xl font-bold">{text('వీడియోల పోటీ', 'Reels battle')}</h1>{me && !me.block && <Button variant="outline" onClick={() => setAdding(!adding)}><Plus className="size-4" />{text('పోటీ', 'Battle')}</Button>}</div>
     <Button asChild variant="outline"><Link to="/reels">{text('వీడియోలు', 'Reels')}</Link></Button>
-    {adding && <form className="space-y-3 border-b pb-4" onSubmit={async e => { e.preventDefault(); if (!me || !a || !b || a === b || !ends || busy) return; const deadline = new Date(ends); if (deadline.getTime() <= Date.now()) { toast.error(text('ముందున్న సమయం ఎంచుకోండి.', 'Choose a future time.')); return; } setBusy(true); try { const result = await supabase.from('reels_battle').insert({ user_id: me.id, title: title.trim(), reel_a: a, reel_b: b, ends_at: deadline.toISOString() }); if (result.error) throw result.error; setAdding(false); setTitle(''); setA(''); setB(''); setEnds(''); setPage(0); await qc.invalidateQueries({ queryKey: ['battles'] }); } catch { toast.error(text('పోటీ పెట్టడం కుదరలేదు.', 'Could not create battle.')); } finally { setBusy(false); } }}>
+    {adding && <form className="space-y-3 border-b pb-4" onSubmit={async e => { e.preventDefault(); if (!me || !a || !b || a === b || !ends || busy || blockProfanity(title)) return; const deadline = new Date(ends); if (deadline.getTime() <= Date.now()) { toast.error(text('ముందున్న సమయం ఎంచుకోండి.', 'Choose a future time.')); return; } setBusy(true); try { const result = await supabase.from('reels_battle').insert({ user_id: me.id, title: title.trim(), reel_a: a, reel_b: b, ends_at: deadline.toISOString() }); if (result.error) throw result.error; setAdding(false); setTitle(''); setA(''); setB(''); setEnds(''); setPage(0); await qc.invalidateQueries({ queryKey: ['battles'] }); } catch { toast.error(text('పోటీ పెట్టడం కుదరలేదు.', 'Could not create battle.')); } finally { setBusy(false); } }}>
       <Input translate="no" required maxLength={120} value={title} onChange={e => setTitle(e.target.value)} placeholder={text('పోటీ పేరు', 'Battle title')} aria-label={text('పోటీ పేరు', 'Battle title')} disabled={busy} />
       {[{ value: a, set: setA, name: text('మొదటి వీడియో', 'First video') }, { value: b, set: setB, name: text('రెండవ వీడియో', 'Second video') }].map(field => <label key={field.name} className="block space-y-1"><span>{field.name}</span><select required aria-label={field.name} disabled={busy} className="h-11 w-full min-w-0 rounded-md border border-input bg-background px-2 text-foreground" value={field.value} onChange={e => field.set(e.target.value)}><option value="">{text('ఎంచుకోండి', 'Choose')}</option>{own.data?.map((reel, i) => <option key={reel.id} value={reel.id}>{reel.caption || `${text('వీడియో', 'Video')} ${i + 1}`}</option>)}</select></label>)}
       {own.isError && <Button type="button" variant="outline" onClick={() => void own.refetch()}>{text('మళ్ళీ చూడండి', 'Try again')}</Button>}

@@ -1,15 +1,16 @@
 import { isBellNight } from '@/lib/bell-rules';
 import { GAYATRI_RING, RING_GAP_SECONDS, ringStrikes, validBellVolume, volumeGain, type BellVolume } from '@/lib/bell-tones';
+import { safeLocal } from '@/lib/safe-storage';
 let audio: AudioContext | undefined;
-export function bellVolume(): BellVolume { try { return validBellVolume(localStorage.getItem('gayatri-bell-volume')); } catch { return 'high'; } }
+export function bellVolume(): BellVolume { try { return validBellVolume(safeLocal.getItem('gayatri-bell-volume')); } catch { return 'high'; } }
 export function setBellVolume(volume: BellVolume) {
-  try { localStorage.setItem('gayatri-bell-volume', validBellVolume(volume)); } catch { /* Storage may be unavailable. */ }
+  try { safeLocal.setItem('gayatri-bell-volume', validBellVolume(volume)); } catch { /* Storage may be unavailable. */ }
   window.dispatchEvent(new Event(BELL_PREFERENCE_EVENT));
 }
-export function bellMuted() { try { return localStorage.getItem('gayatri-notices-muted') === 'yes'; } catch { return false; } }
+export function bellMuted() { try { return safeLocal.getItem('gayatri-notices-muted') === 'yes'; } catch { return false; } }
 export const BELL_PREFERENCE_EVENT = 'gayatri-bell-preference';
 export function setBellMuted(muted: boolean) {
-  try { localStorage.setItem('gayatri-notices-muted', muted ? 'yes' : 'no'); } catch { /* Device storage may be unavailable. */ }
+  try { safeLocal.setItem('gayatri-notices-muted', muted ? 'yes' : 'no'); } catch { /* Device storage may be unavailable. */ }
   window.dispatchEvent(new Event(BELL_PREFERENCE_EVENT));
 }
 export function enableBellAudio() {

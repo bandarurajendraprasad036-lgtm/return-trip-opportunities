@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { supabase } from '@/integrations/supabase/client';
 import { playTapBell } from '@/lib/bell';
+import { safeLocal } from '@/lib/safe-storage';
 
 type AdminAlert = { id: string; kind: string; message_te: string; message_en: string; details: string | null; occurrences: number; first_at: string; last_at: string };
 const MUTED_KEY = 'gayatri-admin-alert-muted';
@@ -28,7 +29,7 @@ export function AdminAlertBell() {
     },
   });
   const [mutedUntil, setMutedUntil] = useState('');
-  useEffect(() => { try { setMutedUntil(localStorage.getItem(MUTED_KEY) ?? ''); } catch { /* optional */ } }, []);
+  useEffect(() => { try { setMutedUntil(safeLocal.getItem(MUTED_KEY) ?? ''); } catch { /* optional */ } }, []);
   const latest = alerts[0]?.last_at ?? '';
   const ringing = alerts.length > 0 && latest > mutedUntil;
   const rungFor = useRef('');
@@ -43,7 +44,7 @@ export function AdminAlertBell() {
 
   const mute = () => {
     setMutedUntil(latest);
-    try { localStorage.setItem(MUTED_KEY, latest); } catch { /* optional */ }
+    try { safeLocal.setItem(MUTED_KEY, latest); } catch { /* optional */ }
   };
   const resolve = async (id: string) => {
     const { error } = await supabase.rpc('resolve_admin_alert', { _id: id });

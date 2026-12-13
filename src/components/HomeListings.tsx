@@ -26,6 +26,7 @@ import { VillageTopList } from '@/components/VillageTopList';
 import { BELL_BOARD_REFRESH_MS } from '@/lib/bell-board-refresh';
 import { builtinMain, useAppCategories, type BuiltinCategoryKey } from '@/lib/app-categories';
 import { CustomCategoryGrid } from '@/components/CustomCategoryGrid';
+import { blockProfanity } from '@/lib/profanity';
 
 const SECTION_CATEGORY: Record<HomeVehicleSection, BuiltinCategoryKey> = { local: 'goods', return: 'returns', cars: 'cars' };
 const sections: { key: HomeVehicleSection; te: string; en: string; className: string }[] = [
@@ -200,6 +201,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
             event.preventDefault();
             const cleanFrom = from.trim();
             const cleanTo = to.trim();
+            if (blockProfanity(cleanFrom, cleanTo)) return;
             setRoute({
               from: cleanFrom,
               to: cleanTo,

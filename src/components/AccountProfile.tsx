@@ -38,6 +38,8 @@ import { SavedVehicleRoutes } from '@/components/SavedVehicleRoutes';
 import { ProviderContacts } from '@/components/ProviderContacts';
 import { SubscribeAfterProfile } from '@/components/SubscribeAfterProfile';
 import { useAddedCategories } from '@/components/AddCategoryBox';
+import { safeSession } from '@/lib/safe-storage';
+import { blockProfanity, PROFANITY_MESSAGE } from '@/lib/profanity';
 
 const AUTOSAVE_DELAY_MS = 1200;
 type SaveStatus = 'idle' | 'saving' | 'saved';
@@ -86,7 +88,7 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
       } else {
         setCategory(program.category);
       }
-    } else if (['cars', 'goods', 'return'].includes(sessionStorage.getItem('gayatri-interest') || '')) {
+    } else if (['cars', 'goods', 'return'].includes(safeSession.getItem('gayatri-interest') || '')) {
       setRole('business');
     }
   }, [me, program, isLoading]);
@@ -181,6 +183,7 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy || !me) return;
+    if (blockProfanity(name, location, category)) return;
     if (!completionOnly && !hasValidMobile(me.profile?.phone)) {
       toast.info('ముందుగా మీ 10 అంకెల మొబైల్ నంబర్ భద్రపరచండి');
       return;

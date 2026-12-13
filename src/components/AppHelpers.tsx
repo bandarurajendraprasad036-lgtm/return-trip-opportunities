@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { toast } from 'sonner';
 import { pushPolicy } from '@/lib/push-rules';
+import { safeLocal } from '@/lib/safe-storage';
 
 type InstallEvent = Event & { prompt: () => Promise<void> };
 
@@ -16,11 +17,11 @@ export function InstallButton({ compact = false, remind = false, homeRow = false
   const [ios, setIos] = useState(false);
   const [touched, setTouched] = useState(false);
   useEffect(() => {
-    setTouched(localStorage.getItem('gayatri-download-touched') === '1');
+    setTouched(safeLocal.getItem('gayatri-download-touched') === '1');
     setInstalled(window.matchMedia("(display-mode: standalone)").matches || ("standalone" in navigator && navigator.standalone === true));
     setIos(/iPad|iPhone|iPod/.test(navigator.userAgent));
     const h = (e: Event) => { e.preventDefault(); setEvt(e as InstallEvent); };
-    const done = () => { window.localStorage.setItem('gayatri-installed-confirmed', '1'); setInstalled(true); setEvt(null); };
+    const done = () => { safeLocal.setItem('gayatri-installed-confirmed', '1'); setInstalled(true); setEvt(null); };
     window.addEventListener("beforeinstallprompt", h);
     window.addEventListener("appinstalled", done);
     return () => { window.removeEventListener("beforeinstallprompt", h); window.removeEventListener("appinstalled", done); };
@@ -29,7 +30,7 @@ export function InstallButton({ compact = false, remind = false, homeRow = false
     <>
       <Button variant="outline" aria-label={installed ? 'ఫోన్‌లో ఉంది' : 'ఫోన్‌లో పెట్టుకోండి'} title={installed ? 'ఫోన్‌లో ఉంది' : 'ఫోన్‌లో పెట్టుకోండి'} className={`${homeRow ? 'home-action' : compact ? 'gold-ring shrink-0 p-0' : 'h-auto min-h-14 w-full whitespace-normal border-2 border-secondary px-3 py-3'} ${remind && !touched && !installed ? 'homeRow-reminder' : ''}`} onClick={async () => {
         setTouched(true);
-        localStorage.setItem('gayatri-download-touched', '1');
+        safeLocal.setItem('gayatri-download-touched', '1');
         if (installed) { toast.info('ఈ ఫోన్‌లో ఇప్పటికే జోడించబడింది'); return; }
         if (!evt) { setHelp(true); return; }
         try { await evt.prompt(); } catch { setHelp(true); } finally { setEvt(null); }

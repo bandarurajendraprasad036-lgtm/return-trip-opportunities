@@ -21,6 +21,7 @@ import { bellErrorMessage, isProfileRequired, retryBell } from '@/lib/bell-reque
 import { ReferralCodePicker } from '@/components/ReferralCodePicker';
 import { BellLiveBadge } from '@/components/BellLiveBadge';
 import { playTapBell } from '@/lib/bell';
+import { safeLocal } from '@/lib/safe-storage';
 
 type InstallEvent = Event & { prompt: () => Promise<void> };
 type Stage = 'login' | 'verify' | 'joined';
@@ -48,10 +49,10 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
   const code = me?.profile?.referral_code ?? '';
 
   useEffect(() => {
-    setInstalled(localStorage.getItem('gayatri-installed-confirmed') === '1' || matchMedia('(display-mode: standalone)').matches);
-    setTouched(localStorage.getItem('gayatri-home-bell-touched') === '1');
+    setInstalled(safeLocal.getItem('gayatri-installed-confirmed') === '1' || matchMedia('(display-mode: standalone)').matches);
+    setTouched(safeLocal.getItem('gayatri-home-bell-touched') === '1');
     const onPrompt = (e: Event) => { e.preventDefault(); setInstall(e as InstallEvent); };
-    const onInstalled = () => { localStorage.setItem('gayatri-installed-confirmed', '1'); setInstalled(true); setInstall(null); };
+    const onInstalled = () => { safeLocal.setItem('gayatri-installed-confirmed', '1'); setInstalled(true); setInstall(null); };
     window.addEventListener('beforeinstallprompt', onPrompt);
     window.addEventListener('appinstalled', onInstalled);
     return () => { window.removeEventListener('beforeinstallprompt', onPrompt); window.removeEventListener('appinstalled', onInstalled); };

@@ -13,6 +13,7 @@ import { Brand } from "@/components/Brand";
 import { toast } from "sonner";
 import { canReviewService, serviceReviewSchema } from "@/lib/service-profile-rules";
 import { DesignFooter } from "@/components/DesignFooter";
+import { safeLocal } from '@/lib/safe-storage';
 const profileQuery = (id: string) => queryOptions({ queryKey: ["service-profile", id], queryFn: () => getServiceProfile({ data: { id } }) });
 export const Route = createFileRoute("/profile/$userId")({
   loader: ({ params, context }) => context.queryClient.ensureQueryData(profileQuery(params.userId)),
@@ -26,7 +27,7 @@ function Profile() {
   const { data: liked } = useQuery({ queryKey: ["service-like", userId, me?.id], enabled: !!me, queryFn: async () => !!(await supabase.from("service_likes").select("user_id").eq("profile_id", userId).eq("user_id", me?.id ?? "").maybeSingle()).data });
   useEffect(() => {
     if (!data) return;
-    let visitor = localStorage.getItem("gayatri-viewer"); if (!visitor) { visitor = crypto.randomUUID(); localStorage.setItem("gayatri-viewer", visitor); }
+    let visitor = safeLocal.getItem("gayatri-viewer"); if (!visitor) { visitor = crypto.randomUUID(); safeLocal.setItem("gayatri-viewer", visitor); }
     void crypto.subtle.digest("SHA-256", new TextEncoder().encode(visitor)).then((hash) => view({ data: { id: userId, visitor: Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("") } })).catch(() => {});
   }, [userId, view, data?.profile.user_id]);
   if (!data) return <main className="mx-auto max-w-md p-5"><Brand /><p className="mt-5">ఈ పరిచయం అందరికీ అందుబాటులో లేదు · Profile unavailable</p><Link to="/">ముఖ్య పేజీ · Home</Link></main>;

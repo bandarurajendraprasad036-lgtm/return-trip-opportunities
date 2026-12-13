@@ -1,3 +1,4 @@
+import { safeLocal } from '@/lib/safe-storage';
 export const AWARD_CATEGORIES = [
   { key: 'influencer', label: 'Best Influencer' },
   { key: 'politician', label: 'Best Politician' },
@@ -72,9 +73,9 @@ export function awardDeviceId() {
   const key = 'gayatri-device-id';
   const fromCookie = document.cookie.split('; ').find(c => c.startsWith(`${key}=`))?.split('=')[1];
   let id: string | null = null;
-  try { id = localStorage.getItem(key); } catch { /* Storage may be blocked. */ }
+  try { id = safeLocal.getItem(key); } catch { /* Storage may be blocked. */ }
   id = id || fromCookie || crypto.randomUUID();
-  try { localStorage.setItem(key, id); } catch { /* Cookie below still keeps it. */ }
+  try { safeLocal.setItem(key, id); } catch { /* Cookie below still keeps it. */ }
   document.cookie = `${key}=${id}; max-age=${60 * 60 * 24 * 400}; path=/; samesite=lax; secure`;
   return id;
 }

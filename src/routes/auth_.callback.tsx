@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { supabase } from '@/integrations/supabase/client';
 import { takeAuthReturn } from '@/lib/auth-navigation';
+import { safeSession } from '@/lib/safe-storage';
 
 export const Route = createFileRoute('/auth_/callback')({
   head: () => ({ meta: [
@@ -21,13 +22,13 @@ function Callback() {
 
   useEffect(() => {
     let done = false;
-    const stored = sessionStorage.getItem('gayatri-auth-destination');
+    const stored = safeSession.getItem('gayatri-auth-destination');
     const to = stored === '/admin-login' ? '/admin-login' : '/';
 
     const go = async () => {
       if (done) return;
       done = true;
-      sessionStorage.removeItem('gayatri-auth-destination');
+      safeSession.removeItem('gayatri-auth-destination');
       // Browse-first: return to where the person was. Details are asked only when they ring the bell or vote,
       // so a missing phone/town no longer bounces every login to the details page.
       void navigate({ href: takeAuthReturn(to), replace: true });

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import catalog from './locales/interface.json';
 import { serviceCatalog } from './service-catalog';
 import { simplifyWords } from './simple-words';
+import { safeLocal } from '@/lib/safe-storage';
 
 export const LANGUAGES = [
   { code: 'te', name: 'తెలుగు' }, { code: 'hi', name: 'हिन्दी' },
@@ -24,12 +25,12 @@ export function setLanguage(value: Language) {
   if (typeof document !== 'undefined') {
     document.documentElement.lang = value;
     // Keep the established layout; Urdu text uses its own natural direction.
-    try { localStorage.setItem(LANGUAGE_KEY, value); } catch { /* Optional persistence. */ }
+    try { safeLocal.setItem(LANGUAGE_KEY, value); } catch { /* Optional persistence. */ }
   }
   listeners.forEach(listener => listener());
 }
 export function restoreLanguage() {
-  try { const value = localStorage.getItem(LANGUAGE_KEY); if (validLanguage(value)) setLanguage(value); } catch { /* Telugu fallback. */ }
+  try { const value = safeLocal.getItem(LANGUAGE_KEY); if (validLanguage(value)) setLanguage(value); } catch { /* Telugu fallback. */ }
 }
 export function useLanguage() {
   return useSyncExternalStore(listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => selected, () => DEFAULT_LANGUAGE);

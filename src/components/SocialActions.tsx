@@ -9,6 +9,7 @@ import { useLanguage } from '@/lib/language';
 import { bellDateTime } from '@/lib/bell-details';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { blockProfanity, PROFANITY_MESSAGE } from '@/lib/profanity';
 
 export function SocialActions({ postId, reelId }: { postId?: string; reelId?: string }) {
   const { data: me } = useMe();
@@ -37,7 +38,7 @@ export function SocialActions({ postId, reelId }: { postId?: string; reelId?: st
     if (busy || !me || me.block) return;
     setBusy(true);
     try { const result = await action(); if (result.error) throw result.error; await qc.invalidateQueries({ queryKey: key }); }
-    catch (error) { toast.error(error && typeof error === 'object' && 'message' in error && String(error.message).includes('BAD_CONTENT') ? text('చెడు మాటలు తీసేసి పంపండి.', 'Remove bad words and try again.') : text('పంపడం కుదరలేదు. మళ్ళీ ప్రయత్నించండి.', 'Could not save. Please try again.')); }
+    catch (error) { toast.error(error && typeof error === 'object' && 'message' in error && String(error.message).includes('BAD_CONTENT') ? PROFANITY_MESSAGE : text('పంపడం కుదరలేదు. మళ్ళీ ప్రయత్నించండి.', 'Could not save. Please try again.')); }
     finally { setBusy(false); }
   }
   return <div className="space-y-2 border-t pt-2">
@@ -48,7 +49,7 @@ export function SocialActions({ postId, reelId }: { postId?: string; reelId?: st
     </div>
     {likes.isError && <p className="text-sm text-destructive">{text('ఇష్టాలు రాలేదు.', 'Could not load likes.')}</p>}
     {open && <div className="space-y-3">
-      {me && !me.block && <form className="flex gap-2" onSubmit={e => { e.preventDefault(); if (!body.trim()) return; void run(async () => { const result = await supabase.from('comments').insert({ user_id: me.id, post_id: postId ?? null, reel_id: reelId ?? null, body: body.trim() }); if (!result.error) setBody(''); return result; }); }}>
+      {me && !me.block && <form className="flex gap-2" onSubmit={e => { e.preventDefault(); if (!body.trim() || blockProfanity(body)) return; void run(async () => { const result = await supabase.from('comments').insert({ user_id: me.id, post_id: postId ?? null, reel_id: reelId ?? null, body: body.trim() }); if (!result.error) setBody(''); return result; }); }}>
         <Input translate="no" aria-label={text('కామెంట్', 'Comment')} placeholder={text('మీ కామెంట్', 'Your comment')} maxLength={1000} value={body} onChange={e => setBody(e.target.value)} />
         <Button type="submit" size="icon" disabled={busy || !body.trim()} aria-label={text('పంపండి', 'Send')} title={text('పంపండి', 'Send')}><Send className="size-4" /></Button>
       </form>}
@@ -57,7 +58,7 @@ export function SocialActions({ postId, reelId }: { postId?: string; reelId?: st
       {comments.data?.length === 0 && <p className="text-sm text-muted-foreground">{text('ఇంకా కామెంట్లు లేవు.', 'No comments yet.')}</p>}
       {comments.data?.map(comment => <div key={comment.id} className="flex items-start gap-2 border-b pb-2">
         <div className="min-w-0 flex-1"><p translate="no" className="whitespace-pre-wrap break-words">{comment.body}</p><time translate="no" className="text-xs text-muted-foreground" dateTime={comment.created_at}>{bellDateTime(comment.created_at)}</time></div>
-        {(me?.id === comment.user_id || me?.isAdmin) && <Button variant="ghost" size="icon" disabled={busy} title={text('తొలగించండి', 'Delete')} aria-label={text('కామెంట్ తొలగించండి', 'Delete comment')} onClick={() => void run(() => supabase.from('comments').delete().eq('id', comment.id))}><Trash2 className="size-4" /></Button>}
+        {me?.isAdmin && <Button variant="ghost" size="icon" disabled={busy} title={text('తొలగించండి', 'Delete')} aria-label={text('కామెంట్ తొలగించండి', 'Delete comment')} onClick={() => void run(() => supabase.from('comments').delete().eq('id', comment.id))}><Trash2 className="size-4" /></Button>}
       </div>)}
     </div>}
   </div>;

@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { useMe } from '@/lib/session';
 import { useHomeBellRung } from '@/lib/home-bell';
 import { referralLink } from '@/lib/account-program';
+import { safeLocal } from '@/lib/safe-storage';
 
 const SHOWN_KEY = 'gayatri-invite-prompt-day';
 const MAX_NUMBERS = 10;
@@ -58,11 +59,11 @@ export function DailyInvitePrompt() {
   useEffect(() => {
     if (!eligible) return;
     let shownToday = false;
-    try { shownToday = localStorage.getItem(SHOWN_KEY) === today(); } catch { /* Show anyway. */ }
+    try { shownToday = safeLocal.getItem(SHOWN_KEY) === today(); } catch { /* Show anyway. */ }
     if (shownToday) return;
     const timer = window.setTimeout(() => {
       setOpen(true);
-      try { localStorage.setItem(SHOWN_KEY, today()); } catch { /* Optional. */ }
+      try { safeLocal.setItem(SHOWN_KEY, today()); } catch { /* Optional. */ }
     }, 4000);
     return () => window.clearTimeout(timer);
   }, [eligible]);

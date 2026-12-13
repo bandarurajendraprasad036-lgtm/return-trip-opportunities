@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
+import { safeLocal } from '@/lib/safe-storage';
 
 const KEY = 'gayatri-home-bell-touched';
 const EVENT = 'gayatri-home-bell-rung';
@@ -13,7 +14,7 @@ const ACCOUNT_BELL_QUERY = 'account-home-bell';
  * so the bell stays on permanently across phones, browsers and logins.
  */
 export function markHomeBellRung(userId?: string) {
-  try { localStorage.setItem(KEY, '1'); } catch { /* The account record below is authoritative. */ }
+  try { safeLocal.setItem(KEY, '1'); } catch { /* The account record below is authoritative. */ }
   window.dispatchEvent(new Event(EVENT));
   if (!userId) return;
   // Saving must never block ringing the bell.
@@ -28,7 +29,7 @@ export function useHomeBellRung() {
   const { data: me } = useMe();
   const [deviceRung, setDeviceRung] = useState(false);
   useEffect(() => {
-    const read = () => { try { setDeviceRung(localStorage.getItem(KEY) === '1'); } catch { setDeviceRung(false); } };
+    const read = () => { try { setDeviceRung(safeLocal.getItem(KEY) === '1'); } catch { setDeviceRung(false); } };
     read();
     window.addEventListener(EVENT, read);
     window.addEventListener('storage', read);
@@ -46,7 +47,7 @@ export function useHomeBellRung() {
   });
   useEffect(() => {
     if (!accountRung) return;
-    try { localStorage.setItem(KEY, '1'); } catch { /* Account already keeps it on. */ }
+    try { safeLocal.setItem(KEY, '1'); } catch { /* Account already keeps it on. */ }
   }, [accountRung]);
   return deviceRung || accountRung;
 }

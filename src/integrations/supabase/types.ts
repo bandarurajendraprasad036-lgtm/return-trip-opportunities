@@ -4757,6 +4757,18 @@ export type Database = {
         }
         Returns: undefined
       }
+      create_service_listing: {
+        Args: {
+          _bio: string
+          _category: string
+          _name: string
+          _photo: string
+          _published: boolean
+          _service: string
+          _town: string
+        }
+        Returns: undefined
+      }
       save_service_profile: {
         Args: {
           _bio: string

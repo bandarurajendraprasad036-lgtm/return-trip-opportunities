@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { saveRecoveredPassword } from '@/lib/admin-auth';
 import { useMe } from '@/lib/session';
+import { safeSession } from '@/lib/safe-storage';
 
 export const Route = createFileRoute('/reset-password')({
   head: () => ({ meta: [
@@ -31,17 +32,17 @@ function ResetPassword() {
     let active = true;
     const params = new URLSearchParams(window.location.hash.slice(1));
     const recovery = params.get('type') === 'recovery';
-    if (recovery) sessionStorage.setItem('gayatri-admin-recovery', 'pending');
+    if (recovery) safeSession.setItem('gayatri-admin-recovery', 'pending');
     const { data } = supabase.auth.onAuthStateChange(event => { if (event === 'PASSWORD_RECOVERY') setReady(true); });
     const initialize = async () => {
       const code = new URLSearchParams(window.location.search).get('code');
       if (code) {
         const exchanged = await supabase.auth.exchangeCodeForSession(code);
         if (exchanged.error) { if (active) setMessage('లింక్ గడువు ముగిసింది లేదా ఇప్పటికే వాడారు. కొత్త లింక్ పొందండి.'); return; }
-        sessionStorage.setItem('gayatri-admin-recovery', 'pending');
+        safeSession.setItem('gayatri-admin-recovery', 'pending');
       }
       const user = await supabase.auth.getUser();
-      if (active && !user.error && user.data.user && sessionStorage.getItem('gayatri-admin-recovery') === 'pending') setReady(true);
+      if (active && !user.error && user.data.user && safeSession.getItem('gayatri-admin-recovery') === 'pending') setReady(true);
     };
     void initialize().catch(() => { if (active) setMessage('లింక్ తనిఖీ కాలేదు. కొత్త లింక్‌తో ప్రయత్నించండి.'); });
     return () => { active = false; data.subscription.unsubscribe(); };
@@ -54,7 +55,7 @@ function ResetPassword() {
       setBusy(true); setMessage('');
       try {
         await saveRecoveredPassword(password);
-        sessionStorage.removeItem('gayatri-admin-recovery');
+        safeSession.removeItem('gayatri-admin-recovery');
         setPassword(''); setConfirmation(''); setReady(false);
         setMessage('కొత్త పాస్‌వర్డ్ భద్రపడింది. అదే పాస్‌వర్డ్‌తో ప్రవేశం నిర్ధారించాం.');
       } catch { setMessage('కొత్త పాస్‌వర్డ్‌తో ప్రవేశం నిర్ధారణ కాలేదు. కొత్త లింక్ పొందండి.'); }

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import voice from "@/assets/gayatri-one-welcome.mp3.asset.json";
 import { indianDay } from "@/lib/daily-devotional";
 import { welcomeDue } from "@/lib/vehicle-experience";
+import { safeLocal } from '@/lib/safe-storage';
 
 /** Home row four: "మన ఊరు" welcome voice (auto-plays once a day) beside the location change shortcut. */
 export function DailyWelcome() {
@@ -14,7 +15,7 @@ export function DailyWelcome() {
       const next = new Audio(voice.url);
       next.addEventListener("playing", () => {
         setPlaying(true);
-        try { localStorage.setItem("gayatri-welcome-day", indianDay(new Date())); } catch { /* Optional persistence. */ }
+        try { safeLocal.setItem("gayatri-welcome-day", indianDay(new Date())); } catch { /* Optional persistence. */ }
       });
       next.addEventListener("pause", () => setPlaying(false));
       next.addEventListener("ended", () => setPlaying(false));
@@ -24,7 +25,7 @@ export function DailyWelcome() {
   };
   useEffect(() => {
     let last: string | null = null;
-    try { last = localStorage.getItem("gayatri-welcome-day"); } catch { /* Storage can be disabled. */ }
+    try { last = safeLocal.getItem("gayatri-welcome-day"); } catch { /* Storage can be disabled. */ }
     // Browsers may block sound before a tap; the button below then plays it.
     if (welcomeDue(last, new Date())) void audio().play().catch(() => {});
     return () => player.current?.pause();

@@ -23,6 +23,7 @@ import { WeeklyWinners } from '@/components/WeeklyWinners';
 import { GuestCategories, TopProfileBox, useProfileAccess } from '@/components/TopProfileBox';
 import { ReelsFeed } from '@/components/ReelsFeed';
 import { AwardsBox } from '@/components/AwardsBox';
+import { SafeSection } from '@/components/SafeSection';
 import { HomeAnnouncements } from '@/components/HomeAnnouncements';
 
 export const Route = createFileRoute("/")({
@@ -72,13 +73,13 @@ function Index() {
         <div className="relative">
           <div className="absolute left-0 top-2 z-10 flex max-w-[52%] flex-col items-start gap-2">
             {me?.isAdmin === true && (
-              <Button asChild variant="outline" className="h-auto min-h-11 bg-royal/90 px-3">
+              <Button asChild variant="outline" className="h-auto min-h-11 bg-royal px-3">
                 <Link to="/admin">నిర్వాహకులు</Link>
               </Button>
             )}
-            <AdminChatButton homeEntry />
+            <SafeSection name="admin-chat"><AdminChatButton homeEntry /></SafeSection>
           </div>
-          <Button asChild variant="outline" className="absolute right-0 top-2 z-10 h-auto min-h-11 gap-1.5 bg-royal/90 px-2.5 text-xs sm:text-sm">
+          <Button asChild variant="outline" className="absolute right-0 top-2 z-10 h-auto min-h-11 gap-1.5 bg-royal px-2.5 text-xs sm:text-sm">
             <a href="https://wa.me/917032436036" target="_blank" rel="noopener noreferrer" aria-label="వాట్సాప్ చాట్">
               <MessageCircle className="size-4 shrink-0" />
               <span>వాట్సాప్ చాట్</span>
@@ -89,18 +90,18 @@ function Index() {
           </BellJoin> : <img src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత బంగారు గంట" className="home-engraved-bell" width={768} height={768} />}
         </div>
 
-        <div className="pt-3"><AwardsBox /></div>
+        <div className="pt-3"><SafeSection name="awards"><AwardsBox /></SafeSection></div>
 
-        <div className="pt-3"><TopProfileBox compact /></div>
+        <div className="pt-3"><SafeSection name="top-profile"><TopProfileBox compact /></SafeSection></div>
 
-        <DailyWelcome />
+        <SafeSection name="daily-welcome"><DailyWelcome /></SafeSection>
       </section>
       <section className="space-y-2 px-4 pb-6 pt-0">
-        {profileReady ? <HomeListings today={day} settings={homeSettings} /> : <GuestCategories />}
-        <AboutVideos />
-        <ReelsFeed preview />
-        <HomeAnnouncements />
-        {profileReady && <>{homeSettings.showSharing && <SharingImage />}<WeeklyWinners /><ReferralBoard /></>}
+        <SafeSection name="listings">{profileReady ? <HomeListings today={day} settings={homeSettings} /> : <GuestCategories />}</SafeSection>
+        <SafeSection name="about-videos"><AboutVideos /></SafeSection>
+        <SafeSection name="reels"><ReelsFeed preview /></SafeSection>
+        <SafeSection name="announcements"><HomeAnnouncements /></SafeSection>
+        {profileReady && <SafeSection name="competition">{homeSettings.showSharing && <SharingImage />}<WeeklyWinners /><ReferralBoard /></SafeSection>}
         <Button asChild variant="secondary" size="xl" className="w-full">
           <Link to="/auth">ప్రారంభించండి · Get Started</Link>
         </Button>

@@ -1,10 +1,11 @@
 import { bellMuted } from './bell';
 import { requestBrowserPermission } from './browser-notifications';
+import { safeLocal } from '@/lib/safe-storage';
 
 export type PushStatus = 'registered' | 'not-configured' | 'unsupported' | 'open-in-new-tab' | 'denied' | 'failed' | 'idle';
 export function pushDeviceId() {
-  let id = localStorage.getItem('gayatri-push-device');
-  if (!id) { id = crypto.randomUUID(); localStorage.setItem('gayatri-push-device', id); }
+  let id = safeLocal.getItem('gayatri-push-device');
+  if (!id) { id = crypto.randomUUID(); safeLocal.setItem('gayatri-push-device', id); }
   return id;
 }
 /** The owner's own Firebase web app (gayatrione-49e05); these values are public by design. */

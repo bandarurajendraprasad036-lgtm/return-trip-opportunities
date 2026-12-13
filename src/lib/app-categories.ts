@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { safeLocal } from '@/lib/safe-storage';
 
 export type CategoryKind = 'goods' | 'returns' | 'cars' | 'service';
 export type BuiltinCategoryKey = 'goods' | 'returns' | 'cars' | 'service-providers';
@@ -20,8 +21,33 @@ export const APP_CATEGORIES_QUERY = ['app-categories'] as const;
 const CACHE_KEY = 'gayatri-app-categories';
 const COLUMNS = 'id,parent_id,kind,builtin_key,name_te,name_en,icon,sort_order,visible';
 
+// One live channel shared by every component that lists categories. Supabase returns the same channel for the same
+// name, and adding a listener to an already-subscribed channel throws, which crashed pages using the hook twice.
+const listeners = new Set<() => void>();
+let channel: ReturnType<typeof supabase.channel> | null = null;
+function watchCategories(listener: () => void) {
+  listeners.add(listener);
+  if (!channel) {
+    try {
+      channel = supabase.channel('app-categories')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'app_categories' }, () => { listeners.forEach(notify => notify()); })
+        .subscribe();
+    } catch {
+      channel = null; // Live updates are optional; the list still loads and refreshes on its own.
+    }
+  }
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0 && channel) {
+      const closing = channel;
+      channel = null;
+      void supabase.removeChannel(closing).catch(() => {});
+    }
+  };
+}
+
 const readCache = (): AppCategory[] | undefined => {
-  try { const raw = localStorage.getItem(CACHE_KEY); return raw ? JSON.parse(raw) as AppCategory[] : undefined; } catch { return undefined; }
+  try { const raw = safeLocal.getItem(CACHE_KEY); return raw ? JSON.parse(raw) as AppCategory[] : undefined; } catch { return undefined; }
 };
 
 /**
@@ -30,19 +56,14 @@ const readCache = (): AppCategory[] | undefined => {
  */
 export function useAppCategories() {
   const qc = useQueryClient();
-  useEffect(() => {
-    const channel = supabase.channel('app-categories')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'app_categories' }, () => { void qc.invalidateQueries({ queryKey: APP_CATEGORIES_QUERY }); })
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [qc]);
+  useEffect(() => watchCategories(() => { void qc.invalidateQueries({ queryKey: APP_CATEGORIES_QUERY }); }), [qc]);
   return useQuery({
     queryKey: APP_CATEGORIES_QUERY,
     queryFn: async (): Promise<AppCategory[]> => {
       const { data, error } = await supabase.from('app_categories').select(COLUMNS).order('sort_order').order('created_at');
       if (error) { const cached = readCache(); if (cached) return cached; throw error; }
       const rows = data as AppCategory[];
-      try { localStorage.setItem(CACHE_KEY, JSON.stringify(rows)); } catch { /* storage blocked */ }
+      try { safeLocal.setItem(CACHE_KEY, JSON.stringify(rows)); } catch { /* storage blocked */ }
       return rows;
     },
     initialData: () => (typeof window === 'undefined' ? undefined : readCache()),
