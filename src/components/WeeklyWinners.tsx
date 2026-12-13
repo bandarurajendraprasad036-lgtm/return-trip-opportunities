@@ -45,6 +45,6 @@ export function WeeklyWinners() {
   return <section className="space-y-3 border-y py-3">
     <h2 className="text-xl font-bold text-primary">🏆 వారపు విజేతలు · Weekly winners</h2>
     <p className="text-sm text-muted-foreground">వారపు విజేత = ఎక్కువ చేరికలు + 70% చెల్లింపు పూర్తి · Weekly Winner = Most Joins + 70% Payment Completed. ఫోటో ఉన్నవారే అర్హులు.</p>
-    {data.length === 0 ? <p>మొదటి విజేతలను నవంబర్ 22 ఆదివారం రాత్రి ప్రకటిస్తాం; అర్హమైన నిజమైన చేరికలు, చెల్లింపులు, అనుమతించిన ఫోటో ఉన్నప్పుడే.</p> : data.map(w => <Poster key={w.region} w={w} mine={w.user_id === me?.id} />)}
+    {data.length === 0 ? <p>ఈ వారం విజేతలను త్వరలో ప్రకటిస్తాం; అర్హమైన నిజమైన చేరికలు, చెల్లింపులు, అనుమతించిన ఫోటో ఉన్నప్పుడే.</p> : data.map(w => <Poster key={w.region} w={w} mine={w.user_id === me?.id} />)}
   </section>;
 }

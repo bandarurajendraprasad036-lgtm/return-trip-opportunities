@@ -24,7 +24,10 @@ import { canOpenWorkArea } from '@/lib/work-area';
 import { FreeWorkBox } from '@/components/FreeWorkBox';
 import { VillageTopList } from '@/components/VillageTopList';
 import { BELL_BOARD_REFRESH_MS } from '@/lib/bell-board-refresh';
+import { builtinMain, useAppCategories, type BuiltinCategoryKey } from '@/lib/app-categories';
+import { CustomCategoryGrid } from '@/components/CustomCategoryGrid';
 
+const SECTION_CATEGORY: Record<HomeVehicleSection, BuiltinCategoryKey> = { local: 'goods', return: 'returns', cars: 'cars' };
 const sections: { key: HomeVehicleSection; te: string; en: string; className: string }[] = [
   { key: 'local', te: 'స్థానిక సరకు వాహనాలు', en: 'Local Goods Vehicle', className: 'vehicle-choice-local' },
   { key: 'return', te: 'స్థానిక తిరుగు & ముందస్తు సరకు వాహనాలు', en: 'Local Return & Advance Return Goods Vehicles', className: 'vehicle-choice-return' },
@@ -64,6 +67,13 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
   const [vehicleSection, setVehicleSection] = useState<HomeVehicleSection | null>(null);
   const [workArea, setWorkArea] = useMasterArea();
   const { data: me } = useMe();
+  const { data: appCategories = [] } = useAppCategories();
+  // The admin can rename or hide the three vehicle sections; their search behavior stays built in.
+  const vehicleSections = sections.flatMap(section => {
+    const main = builtinMain(appCategories, SECTION_CATEGORY[section.key]);
+    if (main && !main.visible) return [];
+    return [main ? { ...section, te: `${main.icon ? `${main.icon} ` : ''}${main.name_te}`, en: main.name_en } : section];
+  });
   const rung = useHomeBellRung();
   const { area, message: areaMessage, locating } = useCurrentArea(me?.id);
   const actualArea = area?.area || area?.address || '';
@@ -307,7 +317,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
 
         {settings.showVehicles && (
           <div className="grid grid-cols-3 gap-2 mt-2" role="group" aria-label="వాహన ఎంపికలు · Vehicle options">
-            {sections.map(section => (
+            {vehicleSections.map(section => (
               <div key={section.key} className="flex min-w-0 flex-col gap-2">
                 <Button
                   type="button"
@@ -325,7 +335,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
                   >
                     <span>
                       {section.te}
-                      {section.key !== 'return' && (
+                      {section.key !== 'return' && section.en && (
                         <span translate="no" className="block text-xs">
                           {section.en}
                         </span>
@@ -340,6 +350,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
             ))}
           </div>
         )}
+        <CustomCategoryGrid />
 
         {settings.showVehicles && vehicleSection !== null && (
           <section
@@ -348,7 +359,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
             aria-live="polite"
             aria-label="వాహన ఫలితాలు · Vehicle results"
           >
-            <h3>{sections.find(section => section.key === vehicleSection)?.te}</h3>
+            <h3>{vehicleSections.find(section => section.key === vehicleSection)?.te}</h3>
             <div className="home-display-list">
               {status()}
               {vehicleRows.map(post => (

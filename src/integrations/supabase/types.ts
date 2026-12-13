@@ -620,6 +620,49 @@ export type Database = {
         }
         Relationships: []
       }
+      app_categories: {
+        Row: {
+          builtin_key: string | null
+          created_at: string
+          icon: string
+          id: string
+          kind: string
+          name_en: string
+          name_te: string
+          parent_id: string | null
+          sort_order: number
+          updated_at: string
+          visible: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          builtin_key?: string | null
+          created_at?: string
+          icon?: string
+          id?: string
+          kind: string
+          name_en?: string
+          name_te: string
+          parent_id?: string | null
+          sort_order?: number
+          updated_at?: string
+          visible?: boolean
+        }
+        Update: {
+          builtin_key?: string | null
+          created_at?: string
+          icon?: string
+          id?: string
+          kind?: string
+          name_en?: string
+          name_te?: string
+          parent_id?: string | null
+          sort_order?: number
+          updated_at?: string
+          visible?: boolean
+        }
+        Relationships: []
+      }
       app_settings: {
         Row: {
           key: string

@@ -271,7 +271,7 @@ export function BellPaymentNotice({
         )}
 
         {selectedPlan !== 'FREE' && (
-          <Prime99Payment bellPayment userCategory={profileData.category} />
+          <Prime99Payment bellPayment />
         )}
       </DialogContent>
     </Dialog>

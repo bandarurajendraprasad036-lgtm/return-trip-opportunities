@@ -12,6 +12,9 @@ import { AdminTextEditor } from "@/components/AdminTextEditor";
 import { AdminDashboardNotices } from "@/components/AdminDashboardNotices";
 import { AdminAlertBell } from "@/components/AdminAlertBell";
 import { AdminAwardCategories } from "@/components/AdminAwardCategories";
+import { AdminHomeAnnouncements } from "@/components/AdminHomeAnnouncements";
+import { AdminPlansEditor } from "@/components/AdminPlansEditor";
+import { AdminCategoriesManager } from "@/components/AdminCategoriesManager";
 import { AdminVillageListings } from "@/components/AdminVillageListings";
 import { InviteWhatsApp } from "@/components/InviteWhatsApp";
 import { AdminListsEditor } from "@/components/AdminListsEditor";
@@ -192,6 +195,9 @@ function Admin() {
         </div>
       </div>
 
+      <AdminHomeAnnouncements />
+      <AdminPlansEditor />
+      <AdminCategoriesManager />
       <AdminAwardCategories />
       <AdminVillageListings />
       <InviteWhatsApp title="అడ్మిన్: వాట్సాప్ ద్వారా కొత్తవారిని ఆహ్వానించండి" />

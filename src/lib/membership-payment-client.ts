@@ -27,7 +27,7 @@ export async function uploadMembershipScreenshot(input: {
   beneficiary?: string | undefined;
 }) {
   const { userId, image, amount, beneficiary } = input;
-  if (!validVehiclePackage(amount) || (beneficiary && beneficiary !== userId)) throw new Error('₹100 లేదా ₹349 చందా ఎంచుకోండి');
+  if (!validVehiclePackage(amount) || (beneficiary && beneficiary !== userId)) throw new Error('₹349 లేదా ₹749 చందా ఎంచుకోండి');
   const { reference, path } = await uploadScreenshot(userId, image);
   const saved = await supabase.rpc('submit_membership_screenshot', {
     _amount: amount,

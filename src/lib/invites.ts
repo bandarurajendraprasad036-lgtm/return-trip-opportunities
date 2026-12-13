@@ -8,8 +8,16 @@ export const SITE_URL = 'https://www.gayatrione.com';
 export const inviteLink = (code: string) => `${SITE_URL}/join/${code}`;
 const professionName = (value: string) => value.split(' · ')[0]?.trim() || value.trim();
 
+const joinText = (profession: string, link: string) =>
+  `మీరు ${professionName(profession)} అయితే గాయత్రి వన్ (gayatrione.com) లో జాయిన్ కండి — ఇక్కడ క్లిక్ చేయండి: ${link}`;
+
 export function inviteMessage(profession: string, code: string) {
-  return `మీరు ${professionName(profession)} అయితే గాయత్రి వన్ (gayatrione.com) లో జాయిన్ కండి — ఇక్కడ క్లిక్ చేయండి: ${inviteLink(code)}`;
+  return joinText(profession, inviteLink(code));
+}
+
+/** Same invite with the site link, used when a personal one-tap link could not be made. */
+export function inviteMessageWithoutCode(profession: string) {
+  return joinText(profession, SITE_URL);
 }
 
 /** WhatsApp chat with that number, the invite text already typed in. */

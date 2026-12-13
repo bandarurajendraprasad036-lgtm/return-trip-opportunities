@@ -26,6 +26,7 @@ import { NotificationsOffBanner as PhoneNotificationsOffBanner } from '@/compone
 import { installBellAudioUnlock } from '@/lib/bell';
 import { SubscriptionActionGate } from '@/components/SubscriptionActionGate';
 import { PageReturnControls } from '@/components/PageReturnControls';
+import { MobileNumberGate } from '@/components/MobileNumberGate';
 
 function NotFoundComponent() {
   return (
@@ -157,7 +158,7 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <NotificationsOffBanner />
       <PageReturnControls />
-      <AccountBlockGate><ProfileAccessGate><Outlet /></ProfileAccessGate><PushSoundSync /><Referral /><DailyInvitePrompt /></AccountBlockGate>
+      <AccountBlockGate><ProfileAccessGate><Outlet /></ProfileAccessGate><PushSoundSync /><Referral /><DailyInvitePrompt /><MobileNumberGate /></AccountBlockGate>
       <AccountIncomingNotice />
       <SubscriptionActionGate />
       <Toaster position="top-center" richColors />
