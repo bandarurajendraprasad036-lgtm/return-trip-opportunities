@@ -57,7 +57,7 @@ export function LoginChoices({ purpose, onDone }: { purpose: OtpPurpose; onDone:
   if (step === 'mobile') return <GoogleMobileStep onSaved={() => onDone('google')} />;
 
   return <div className="flex flex-col gap-4">
-    <Button type="button" onClick={() => void google()} disabled={busy}
+    <Button type="button" translate="no" onClick={() => void google()} disabled={busy}
       className="h-auto min-h-14 w-full whitespace-normal border-2 border-foreground bg-foreground text-lg font-bold text-background hover:bg-foreground">
       {busy ? 'Google కి వెళ్తోంది…' : 'Continue with Google · గూగుల్‌తో లాగిన్ అవ్వండి'}
     </Button>
@@ -102,13 +102,13 @@ function GoogleMobileStep({ onSaved }: { onSaved: () => void }) {
   };
 
   return <form onSubmit={save} className="flex flex-col gap-3 rounded-lg border-2 border-primary p-3">
-    <Label htmlFor={`${id}-phone`} className="text-lg font-bold leading-relaxed text-pretty">మీ మొబైల్ నంబర్ నమోదు చేయండి (అడ్మిన్ వెరిఫికేషన్ కోసం తప్పనిసరి)</Label>
+    <Label translate="no" htmlFor={`${id}-phone`} className="text-lg font-bold leading-relaxed text-pretty">మీ మొబైల్ నంబర్ నమోదు చేయండి (అడ్మిన్ వెరిఫికేషన్ కోసం తప్పనిసరి)</Label>
     <div className="flex items-center gap-2">
       <span className="flex h-12 items-center rounded-md border px-3 text-lg" aria-hidden="true">+91</span>
       <Input id={`${id}-phone`} type="tel" inputMode="numeric" autoComplete="tel-national" autoFocus required maxLength={10} value={phone} disabled={busy}
         onChange={event => { setPhone(event.target.value.replace(/\D/g, '').slice(0, 10)); setError(''); }} placeholder="9XXXXXXXXX" className="h-12 text-lg" />
     </div>
-    <Button type="submit" disabled={busy} className="min-h-12 text-base">{busy ? 'వేచి ఉండండి…' : 'సేవ్ చేసి కొనసాగండి · Save & Continue'}</Button>
+    <Button type="submit" translate="no" disabled={busy} className="min-h-12 text-base">{busy ? 'వేచి ఉండండి…' : 'సేవ్ చేసి కొనసాగండి · Save & Continue'}</Button>
     {error && <p role="alert" className="text-base">{error}</p>}
   </form>;
 }
