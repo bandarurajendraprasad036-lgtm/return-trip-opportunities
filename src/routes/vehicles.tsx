@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { POST_LIST_COLUMNS } from '@/lib/post-access';
-import { vehiclePageRows, vehicleDisplay, vehicleSearchFrom, VEHICLE_CATALOG, type VehiclePageKind } from '@/lib/vehicle-page';
+import { vehiclePageRows, vehicleDisplay, vehicleSearchFrom, type VehiclePageKind } from '@/lib/vehicle-page';
+import { builtinSubs, categoryLabel, useAppCategories } from '@/lib/app-categories';
 import { useMe } from '@/lib/session';
 import { PostCard, type Post } from '@/components/PostCard';
 import { AddCategoryBox, useAddedCategories } from '@/components/AddCategoryBox';
@@ -26,6 +27,8 @@ function VehiclesPage() { const search = Route.useSearch(); return <AppShell hid
 function Vehicles() {
   const search = Route.useSearch();
   const { data: categories = [] } = useAddedCategories(search.category);
+  const { data: appCategories = [] } = useAppCategories();
+  const catalog = builtinSubs(appCategories, search.category).map(categoryLabel);
   const { data: me } = useMe();
   const [area] = useMasterArea(search.from);
   const from = vehicleSearchFrom(search.from, area);
@@ -42,7 +45,7 @@ function Vehicles() {
     {instant ? <p className="text-muted-foreground">ఇప్పటికప్పుడు బుక్ చేసే వాహనాలు · Instant booking vehicles</p> : <><Label htmlFor="vehicle-date">వాహన తేదీ · Vehicle date</Label><Input id="vehicle-date" type="date" value={date} onChange={e => setDate(e.target.value)} /><Button variant="ghost" onClick={() => setDate('')}>అన్ని తేదీలు · All dates</Button></>}
     {isPending && <p role="status">వస్తున్నాయి · Loading</p>}{isError && <Button onClick={() => void refetch()}>మళ్లీ చూడండి · Retry</Button>}
     <p translate="no" className="text-sm">{from}</p>
-    {(display.showCatalog || categories.length > 0) && <ul className="space-y-2">{categoryNames(display.showCatalog ? VEHICLE_CATALOG[search.category] : [], categories).map(name => <li key={name} className="flex items-center justify-between gap-3 rounded-lg border bg-card p-3"><div className="min-w-0"><p className="text-lg font-bold" translate="no">{name}</p><p className="text-sm text-muted-foreground">{paid ? 'వాహన రకం మాత్రమే; ఈ ఎంపికకు నమోదైన వాహనం లేదు · Category, not an available listing' : 'వాహన రకం మాత్రమే'}</p></div><VehicleDemandBell category={search.category} from={from} to={search.to} vehicle={name} /></li>)}</ul>}
+    {(display.showCatalog || categories.length > 0) && <ul className="space-y-2">{categoryNames(display.showCatalog ? catalog : [], categories).map(name => <li key={name} className="flex items-center justify-between gap-3 rounded-lg border bg-card p-3"><div className="min-w-0"><p className="text-lg font-bold" translate="no">{name}</p><p className="text-sm text-muted-foreground">{paid ? 'వాహన రకం మాత్రమే; ఈ ఎంపికకు నమోదైన వాహనం లేదు · Category, not an available listing' : 'వాహన రకం మాత్రమే'}</p></div><VehicleDemandBell category={search.category} from={from} to={search.to} vehicle={name} /></li>)}</ul>}
     <IncomingBellList section={search.category} />
     {rows.map(post => <PostCard key={post.id} post={post} meId={me?.id} />)}
     <AddCategoryBox label="కేటగిరి చేర్చండి" section={search.category} />

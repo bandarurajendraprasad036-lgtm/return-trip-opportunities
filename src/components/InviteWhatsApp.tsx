@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
-import { INVITE_PROFESSIONS, inviteErrorMessage, inviteMessage, whatsappUrl } from '@/lib/invites';
+import { INVITE_PROFESSIONS, inviteErrorMessage, inviteMessage, inviteMessageWithoutCode, whatsappUrl } from '@/lib/invites';
 
 /** Invite a new person over WhatsApp with a personal join link for their profession (no SMS is used). */
 export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వారా ఆహ్వానించండి · Invite via WhatsApp' }: { title?: string }) {
@@ -21,25 +21,28 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
   const send = async () => {
     if (!/^[6-9]\d{9}$/.test(phone)) { toast.error(inviteErrorMessage('VALID_MOBILE_REQUIRED')); return; }
     if (chosen.length < 2) { toast.error(inviteErrorMessage('PROFESSION_REQUIRED')); return; }
-    // Open the window during the tap so phones do not block it as a pop-up, then point it at WhatsApp.
-    const win = window.open('', '_blank', 'noopener');
+    // Open the tab during the tap so phones do not block it as a pop-up, then point it at WhatsApp.
+    // (A 'noopener' window returns no handle, which left a blank tab and moved the app itself to WhatsApp.)
+    const win = window.open('about:blank', '_blank');
+    if (win) win.opener = null;
     setBusy(true);
+    let code: string | null = null;
     try {
-      const { data: code, error } = await supabase.rpc('create_invite', { _phone: phone, _profession: chosen });
-      if (error || !code) throw error ?? new Error('NO_CODE');
-      const url = whatsappUrl(phone, inviteMessage(chosen, code));
-      if (win) win.location.href = url; else window.location.href = url;
-      toast.success('వాట్సాప్ తెరిచాం. అక్కడ Send నొక్కండి.');
-      setPhone(''); setOther('');
+      const { data, error } = await supabase.rpc('create_invite', { _phone: phone, _profession: chosen });
+      if (error || !data) throw error ?? new Error('NO_CODE');
+      code = data;
     } catch (error) {
-      win?.close();
-      toast.error(inviteErrorMessage(error));
       const reason = error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : 'unknown';
-      // Only system problems and the daily limit ring the admin bell; typing mistakes and existing members do not.
-      if (!/VALID_MOBILE_REQUIRED|PROFESSION_REQUIRED|ALREADY_MEMBER/.test(reason)) {
-        void supabase.rpc('report_client_alert', { _kind: 'whatsapp', _code: reason.slice(0, 200) });
-      }
-    } finally { setBusy(false); }
+      // Only system problems and the daily limit ring the admin bell; existing members do not.
+      if (!/ALREADY_MEMBER/.test(reason)) void supabase.rpc('report_client_alert', { _kind: 'whatsapp', _code: reason.slice(0, 200) });
+    }
+    // WhatsApp always opens: with the one-tap join link when it was made, otherwise with the site link.
+    const url = whatsappUrl(phone, code ? inviteMessage(chosen, code) : inviteMessageWithoutCode(chosen));
+    if (win) win.location.href = url;
+    else if (!window.open(url, '_blank')) window.location.href = url;
+    toast.success('వాట్సాప్ తెరిచాం. అక్కడ Send నొక్కండి.');
+    setPhone(''); setOther('');
+    setBusy(false);
   };
 
   return <form className="flex flex-col gap-3 rounded-lg border border-gold p-3" onSubmit={event => { event.preventDefault(); void send(); }}>

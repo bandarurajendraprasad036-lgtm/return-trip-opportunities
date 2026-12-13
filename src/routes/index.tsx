@@ -23,6 +23,7 @@ import { WeeklyWinners } from '@/components/WeeklyWinners';
 import { GuestCategories, TopProfileBox, useProfileAccess } from '@/components/TopProfileBox';
 import { ReelsFeed } from '@/components/ReelsFeed';
 import { AwardsBox } from '@/components/AwardsBox';
+import { HomeAnnouncements } from '@/components/HomeAnnouncements';
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -98,6 +99,7 @@ function Index() {
         {profileReady ? <HomeListings today={day} settings={homeSettings} /> : <GuestCategories />}
         <AboutVideos />
         <ReelsFeed preview />
+        <HomeAnnouncements />
         {profileReady && <>{homeSettings.showSharing && <SharingImage />}<WeeklyWinners /><ReferralBoard /></>}
         <Button asChild variant="secondary" size="xl" className="w-full">
           <Link to="/auth">ప్రారంభించండి · Get Started</Link>

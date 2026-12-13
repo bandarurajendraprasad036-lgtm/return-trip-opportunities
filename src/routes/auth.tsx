@@ -31,13 +31,17 @@ function AuthPage() {
             నిర్వాహకుల ప్రవేశం
           </Link>
         )}
-        <p className="mt-3 text-lg">మొబైల్ నంబర్ (SMS కోడ్) లేదా Gmail తో కొనసాగించండి</p>
+        <p className="mt-3 text-lg">Google తో వెంటనే కొనసాగించండి, లేదా మొబైల్ నంబర్ (SMS కోడ్) తో</p>
       </header>
       <main className="flex flex-1 flex-col gap-5 px-5 py-8">
-        {me ? <Button asChild className="h-12"><Link to="/" search={{}}>మీరు లాగిన్ అయ్యారు · హోమ్‌కు వెళ్లండి</Link></Button> : <>
-          <PhoneOtp mode="login" purpose="login" title="మొబైల్ నంబర్‌తో లాగిన్ / కొత్త ఖాతా" onDone={() => void navigate({ href: takeAuthReturn('/'), replace: true })} />
-          <p className="text-center text-sm">లేదా</p>
-          <GoogleSignIn />
+        {me ? <Button asChild className="h-12"><Link to="/dashboard" hash="account-profile">మీరు లాగిన్ అయ్యారు · నా ప్రొఫైల్ తెరవండి</Link></Button> : <>
+          <section aria-labelledby="google-login-title" className="flex flex-col gap-3">
+            <h2 id="google-login-title" className="text-xl font-bold text-gold">Continue with Google</h2>
+            <GoogleSignIn />
+          </section>
+          <p className="text-center text-sm">లేదా · or</p>
+          <PhoneOtp mode="login" purpose="login" title="మొబైల్ నంబర్ + SMS కోడ్‌తో లాగిన్" onDone={() => void navigate({ href: takeAuthReturn('/'), replace: true })} />
+          <p className="text-sm leading-relaxed">ఏ విధంగా లాగిన్ అయినా, మీ 10 అంకెల మొబైల్ నంబర్ ప్రొఫైల్‌లో తప్పనిసరి.</p>
         </>}
         <Button asChild variant="outline" className="h-auto min-h-12 w-full whitespace-normal">
           <Link to="/" search={{}}>లాగిన్ లేకుండా చూడండి · Browse without login</Link>

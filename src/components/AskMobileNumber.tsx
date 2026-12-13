@@ -14,7 +14,7 @@ export function AskMobileNumber() {
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
-  if (!me || me.profile?.phone) return null;
+  if (!me || hasValidMobile(me.profile?.phone)) return null;
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!hasValidMobile(phone) || busy) { setMsg('సరైన 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి'); return; }

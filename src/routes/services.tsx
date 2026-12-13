@@ -1,6 +1,5 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Bell, MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -9,11 +8,12 @@ import { Button } from '@/components/ui/button';
 import { IndiaPlaceInput } from '@/components/IndiaPlaceInput';
 import { BellPaymentNotice } from '@/components/BellPaymentNotice';
 import { useMe } from '@/lib/session';
-import { SERVICE_CATEGORIES, serviceLabel } from '@/lib/service-categories';
+import { builtinSubs, categoryBellValue, categoryLabel, useAppCategories } from '@/lib/app-categories';
 import { useMasterArea } from '@/lib/master-area';
 import { AddCategoryBox, useAddedCategories } from '@/components/AddCategoryBox';
 import { categoryNames } from '@/lib/discovery-categories';
 import { WorkAreaInput } from '@/components/WorkAreaInput';
+import { useServiceRequest } from '@/lib/use-service-request';
 
 export const Route = createFileRoute('/services')({
   validateSearch: (search: Record<string, unknown>): { view: 'providers' | 'requests'; area: string } => ({ view: search['view'] === 'requests' ? 'requests' : 'providers', area: typeof search['area'] === 'string' ? search['area'].slice(0, 80) : '' }),
@@ -28,32 +28,29 @@ export const Route = createFileRoute('/services')({
 function ServicesPage() {
   const { view, area: initialArea } = Route.useSearch();
   const [area, setArea] = useMasterArea(initialArea);
-  const [busy, setBusy] = useState(false);
   const section = view === 'providers' ? 'service-providers' : 'service-wanted';
   const { data: categories = [] } = useAddedCategories(section);
-  const names = categoryNames(SERVICE_CATEGORIES.map(category => category.key), categories);
-  const [paymentOpen, setPaymentOpen] = useState(false);
+  const { data: appCategories = [] } = useAppCategories();
+  const services = builtinSubs(appCategories, 'service-providers');
+  const labels = new Map(services.map(row => [categoryBellValue(row), categoryLabel(row)]));
+  const names = categoryNames(services.map(categoryBellValue), categories);
+  const serviceLabel = (name: string) => labels.get(name) ?? name;
+  const { request: requestService, busy, setBusy, paymentOpen, setPaymentOpen } = useServiceRequest();
   const { data: me } = useMe();
   const nav = useNavigate();
-  const qc = useQueryClient();
   const { data: requests = [], isPending, isError } = useQuery({
     queryKey: ['service-requests', area.trim()], enabled: view === 'requests' && !!area.trim(), refetchInterval: 10000,
     queryFn: async () => { const result = await supabase.rpc('public_service_requests', { _area: area.trim() }); if (result.error) throw result.error; return result.data; },
   });
   const ring = async (service?: string, request?: string) => {
+    if (service) { await requestService(service, area); return; }
+    if (!request) return;
     if (!me) { setPaymentOpen(true); return; }
-    if (!area.trim()) { toast.error('మీ ప్రాంతం పేరు రాయండి'); return; }
     setBusy(true);
     try {
-      if (request) {
-        const result = await supabase.rpc('respond_service_request', { _request: request });
-        if (result.error) throw result.error;
-        if (result.data) await nav({ to: '/chat/$userId', params: { userId: result.data }, search: { post: undefined } });
-      } else if (service) {
-        const result = await supabase.rpc('request_service', { _service: service, _area: area.trim() });
-        if (result.error) throw result.error;
-        await qc.invalidateQueries({ queryKey: ['service-requests'] });
-      }
+      const result = await supabase.rpc('respond_service_request', { _request: request });
+      if (result.error) throw result.error;
+      if (result.data) await nav({ to: '/chat/$userId', params: { userId: result.data }, search: { post: undefined } });
     } catch (error) { if (error && typeof error === 'object' && 'message' in error && String(error.message).includes('PAID_BELL_REQUIRED')) setPaymentOpen(true); else toast.error('సంభాషణ ప్రారంభం కాలేదు'); }
     finally { setBusy(false); }
   };

@@ -1,25 +1,44 @@
 import { useState } from 'react';
-import { Bell, Briefcase, Copy, MapPin, MessageSquareHeart, Truck, Wrench } from 'lucide-react';
+import { Bell, Briefcase, Copy, MapPin, MessageSquareHeart, Pencil, Save, Truck, Wrench } from 'lucide-react';
+import { z } from 'zod';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { AutoGrowTextarea } from '@/components/AutoGrowTextarea';
+import { useJsonSetting, useSaveJsonSetting } from '@/lib/app-setting';
 
-const FOLLOW_UP_MESSAGES = [
+const FOLLOW_UP_KEY = 'follow_up_scripts';
+const followUpSchema = z.array(z.object({ day: z.string().trim().min(1).max(60), text: z.string().trim().min(1).max(1500) })).length(3);
+type FollowUp = z.infer<typeof followUpSchema>[number];
+const DEFAULT_FOLLOW_UPS: FollowUp[] = [
   {
     day: 'Day 1 - SOFT గా',
-    text: '🙏 Annayya, mee PROFILE PHOTO inka UPLOAD cheyaledu - okkasari PHOTO petti SUBSCRIBE chesthe - mee post andariki FAST ga kanipistundi!',
+    text: '🙏 Annayya, Gayatri One mana sontha Telugu samstha. Meeru Paid Plan lo join ayithe samsthaku chala help & sahakaram andinchinattu avuthundi. Mee post andariki fast ga reach avuthundi, dayachesi membership amount kattandi!',
   },
   {
     day: 'Day 2 - బతిమాలినట్టు',
-    text: 'Meeru SUBSCRIBE cheyakapothe - mee post PENDING lone untundi Annayya - 2 nimishalu - okka PHOTO petti SUBSCRIBE cheyandi - PLEASE! 🙏',
+    text: 'Annayya, mana company ni munduku teesukelladaniki mee sahakaram chala avasaram 🙏. 2 nimishalu time teesukoni Paid Plan lo ki randi, chala thakkuva amount tho mana samsthaku support cheyandi PLEASE!',
   },
   {
     day: 'Day 3 - EMOTIONAL గా',
-    text: 'Gatha 3 rojula nundi mee kosam WAIT chestunnam - meeru SUBSCRIBE chesthe ne - mee post LIVE cheyagalam - kshaminchandi - ila adugutunnanduku!',
+    text: 'Gatha 3 rojula nundi mee support kosam eduru chustunnam Annayya. Idi mana sontha app - meeru Paid Plan lo cherithe company ki pedda balam ichinattu avuthundi. Dayachesi subscription complete cheyandi 🙏',
   },
 ];
 
 /** Internal business rules and follow-up scripts. Shown to admins only. */
 export function AdminNotificationRules() {
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const { data: followUps = DEFAULT_FOLLOW_UPS } = useJsonSetting(FOLLOW_UP_KEY, followUpSchema, DEFAULT_FOLLOW_UPS);
+  const saveFollowUps = useSaveJsonSetting(FOLLOW_UP_KEY, followUpSchema);
+  const [followUpDraft, setFollowUpDraft] = useState<FollowUp[] | null>(null);
+  const [savingFollowUps, setSavingFollowUps] = useState(false);
+  const submitFollowUps = async () => {
+    if (!followUpDraft) return;
+    if (followUpDraft.some(item => !item.text.trim() || !item.day.trim())) { toast.error('ప్రతి రోజుకి శీర్షిక, సందేశం రాయండి'); return; }
+    setSavingFollowUps(true);
+    try { await saveFollowUps(followUpDraft); toast.success('ఫాలో-అప్ సందేశాలు సేవ్ అయ్యాయి'); setFollowUpDraft(null); }
+    catch { toast.error('సేవ్ కాలేదు · Not saved'); }
+    finally { setSavingFollowUps(false); }
+  };
 
   const handleCopyMessage = async (text: string, index: number) => {
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -230,23 +249,33 @@ export function AdminNotificationRules() {
           కస్టమర్లకు ప్రతిరోజూ కాకుండా రెండు–మూడు రోజులకు ఒకసారి ఇది మన సొంత యాప్, మనకు సంబంధించింది అని మోటివేట్ చేస్తూ మెంబర్‌షిప్ &amp; సబ్‌స్క్రిప్షన్ అమౌంట్ కట్టించాలి.
         </p>
 
-        <div className="space-y-2">
-          {FOLLOW_UP_MESSAGES.map((item, idx) => (
-            <div key={item.day} className="rounded-md border bg-muted/30 p-2.5 space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold">{item.day}</span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-7 gap-1 px-2 text-xs"
-                  onClick={() => void handleCopyMessage(item.text, idx)}
-                >
-                  <Copy className="h-3 w-3" />
-                  {copiedIndex === idx ? 'కాపీ అయింది' : 'కాపీ'}
-                </Button>
-              </div>
-              <p className="text-xs break-words">{item.text}</p>
+        <div className="flex justify-end gap-2">
+          {followUpDraft ? <>
+            <Button type="button" size="sm" className="h-8 gap-1 text-xs" disabled={savingFollowUps} onClick={() => void submitFollowUps()}><Save className="h-3 w-3" />Save</Button>
+            <Button type="button" size="sm" variant="outline" className="h-8 text-xs" disabled={savingFollowUps} onClick={() => setFollowUpDraft(null)}>రద్దు</Button>
+          </> : <Button type="button" size="sm" variant="outline" className="h-8 gap-1 text-xs" onClick={() => setFollowUpDraft(followUps.map(item => ({ ...item })))}><Pencil className="h-3 w-3" />Edit</Button>}
+        </div>
+
+        <div className="flex flex-col gap-2">
+          {(followUpDraft ?? followUps).map((item, idx) => (
+            <div key={idx} className="flex flex-col gap-1.5 rounded-md border bg-muted/30 p-2.5">
+              {followUpDraft ? <>
+                <label htmlFor={`follow-up-day-${idx}`} className="sr-only">రోజు శీర్షిక</label>
+                <input id={`follow-up-day-${idx}`} className="h-9 rounded-md border bg-card px-2 text-sm font-semibold" value={item.day} maxLength={60}
+                  onChange={event => setFollowUpDraft(current => current?.map((other, i) => (i === idx ? { ...other, day: event.target.value } : other)) ?? null)} />
+                <label htmlFor={`follow-up-text-${idx}`} className="sr-only">{item.day} సందేశం</label>
+                <AutoGrowTextarea id={`follow-up-text-${idx}`} value={item.text} maxLength={1500}
+                  onChange={event => setFollowUpDraft(current => current?.map((other, i) => (i === idx ? { ...other, text: event.target.value } : other)) ?? null)} />
+              </> : <>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold">{item.day}</span>
+                  <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => void handleCopyMessage(item.text, idx)}>
+                    <Copy className="h-3 w-3" />
+                    {copiedIndex === idx ? 'కాపీ అయింది' : 'కాపీ'}
+                  </Button>
+                </div>
+                <p className="whitespace-pre-line break-words text-sm leading-relaxed">{item.text}</p>
+              </>}
             </div>
           ))}
         </div>
