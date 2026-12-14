@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
-import { Check, Contact, FileUp, MessageCircle, X } from 'lucide-react';
+import { Check, Contact, FileUp, MessageCircle, RotateCcw, X } from 'lucide-react';
+import { WHATSAPP_MAX_MESSAGE } from '@/lib/whatsapp-notify';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,8 +41,10 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
   const [autoSending, setAutoSending] = useState(false);
+  const [customMessage, setCustomMessage] = useState<string | null>(null);
   if (!me) return null;
   const chosen = profession === 'other' ? other.trim() : profession;
+  const autoMessage = customMessage ?? (chosen.length >= 2 ? inviteMessageWithoutCode(chosen) : '');
   const picker = contactsApi();
   const pending = queue.filter(row => !row.sent && row.selected);
   const unsent = queue.filter(row => !row.sent);
@@ -120,11 +123,13 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
 
   const autoSend = async () => {
     if (!onAutoSend || autoSending) return;
-    if (chosen.length < 2) { toast.error(inviteErrorMessage('PROFESSION_REQUIRED')); return; }
+    const message = autoMessage.trim();
+    if (!message) { toast.error(customMessage === null ? inviteErrorMessage('PROFESSION_REQUIRED') : 'పంపాల్సిన మెసేజ్ రాయండి'); return; }
+    if (message.length > WHATSAPP_MAX_MESSAGE) { toast.error(`మెసేజ్ ${WHATSAPP_MAX_MESSAGE} అక్షరాల లోపు ఉండాలి`); return; }
     const phones = pending.map(row => row.phone);
     setAutoSending(true);
     try {
-      const accepted = new Set((await onAutoSend(phones, inviteMessageWithoutCode(chosen))).map(phone => phone.replace(/\D/g, '').slice(-10)));
+      const accepted = new Set((await onAutoSend(phones, message)).map(phone => phone.replace(/\D/g, '').slice(-10)));
       setQueue(current => current.map(row => accepted.has(row.phone) ? { ...row, sent: true } : row));
     } finally { setAutoSending(false); }
   };
@@ -161,6 +166,21 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
       </select>
       {profession === 'other' && <Input aria-label="వృత్తి పేరు" value={other} maxLength={40} placeholder="ఉదా: Tailor" onChange={event => setOther(event.target.value)} />}
     </div>
+
+    {onAutoSend && <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor={`${id}-message`}>ఆటో-సెండ్ మెసేజ్ · Auto-send message</Label>
+        {customMessage !== null && <Button type="button" variant="ghost" size="sm" className="h-9" onClick={() => setCustomMessage(null)}>
+          <RotateCcw aria-hidden="true" />అసలు మెసేజ్ · Reset
+        </Button>}
+      </div>
+      <Textarea id={`${id}-message`} rows={5} value={autoMessage} maxLength={WHATSAPP_MAX_MESSAGE}
+        onChange={event => setCustomMessage(event.target.value)} aria-describedby={`${id}-message-count`}
+        placeholder="వాట్సాప్‌లో పంపాల్సిన మెసేజ్ రాయండి" className="text-base leading-relaxed" />
+      <p id={`${id}-message-count`} className="text-xs text-muted-foreground">
+        {autoMessage.length} / {WHATSAPP_MAX_MESSAGE} · ఎంచుకున్న నంబర్లన్నిటికీ ఇదే మెసేజ్ వెళ్తుంది
+      </p>
+    </div>}
 
     {queue.length > 0 && <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">

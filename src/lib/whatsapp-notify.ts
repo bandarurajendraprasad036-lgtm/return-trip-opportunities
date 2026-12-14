@@ -1,6 +1,8 @@
 import { supabase } from '@/integrations/supabase/client';
 
 export const WHATSAPP_CHUNK_SIZE = 5;
+/** Must match MAX_ADMIN_MESSAGE in api/send-whatsapp.ts. */
+export const WHATSAPP_MAX_MESSAGE = 1000;
 
 type WhatsAppPayload =
   | { type: 'welcome' }
