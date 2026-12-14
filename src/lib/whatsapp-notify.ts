@@ -1,0 +1,56 @@
+import { supabase } from '@/integrations/supabase/client';
+
+export const WHATSAPP_CHUNK_SIZE = 5;
+
+type WhatsAppPayload =
+  | { type: 'welcome' }
+  | { type: 'provider_contacts'; batchId: string; offset?: number }
+  | { type: 'admin'; phones: string[]; message: string };
+
+type WhatsAppResponse = { success?: boolean; nextOffset?: number | null; results?: { phone: string; ok: boolean }[]; error?: string };
+
+async function postWhatsApp(payload: WhatsAppPayload): Promise<WhatsAppResponse | null> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) return null;
+    const response = await fetch('/api/send-whatsapp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    });
+    const body = (await response.json().catch(() => null)) as WhatsAppResponse | null;
+    if (!response.ok) console.warn('[whatsapp] send failed', response.status, body?.error);
+    return response.ok ? body : null;
+  } catch (error) {
+    console.warn('[whatsapp] send failed', error instanceof Error ? error.message : error);
+    return null;
+  }
+}
+
+/** Welcome message to the signed-in user's own mobile. The server only sends it for newly created accounts. */
+export function sendWelcomeWhatsApp() {
+  void postWhatsApp({ type: 'welcome' });
+}
+
+/** Notifies the numbers saved in the caller's own provider-contact batch, a few at a time, in the background. */
+export function sendProviderContactsWhatsApp(batchId: string) {
+  void (async () => {
+    let offset: number | null | undefined = 0;
+    while (typeof offset === 'number') {
+      const result = await postWhatsApp({ type: 'provider_contacts', batchId, offset });
+      offset = result?.nextOffset;
+    }
+  })();
+}
+
+/** Admin-only custom message; resolves with the phones the provider accepted. Errors never throw. */
+export async function sendAdminWhatsApp(phones: string[], message: string, onProgress?: (done: number, sent: number) => void) {
+  const accepted: string[] = [];
+  for (let i = 0; i < phones.length; i += WHATSAPP_CHUNK_SIZE) {
+    const result = await postWhatsApp({ type: 'admin', phones: phones.slice(i, i + WHATSAPP_CHUNK_SIZE), message });
+    accepted.push(...(result?.results?.filter(r => r.ok).map(r => r.phone) ?? []));
+    onProgress?.(Math.min(i + WHATSAPP_CHUNK_SIZE, phones.length), accepted.length);
+  }
+  return accepted;
+}

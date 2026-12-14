@@ -23,7 +23,12 @@ function contactsApi(): ContactsManager | null {
  * any number of contacts); each chosen number then opens WhatsApp with the Gayatri One message already typed,
  * one Send tap each. The admin can also paste up to 500 numbers at once.
  */
-export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వారా ఆహ్వానించండి · Invite via WhatsApp', bulk = false }: { title?: string; bulk?: boolean }) {
+export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వారా ఆహ్వానించండి · Invite via WhatsApp', bulk = false, onAutoSend }: {
+  title?: string;
+  bulk?: boolean;
+  /** Sends the selected numbers automatically (admin); resolves with the phones the provider accepted. */
+  onAutoSend?: (phones: string[], message: string) => Promise<string[]>;
+}) {
   const { data: me } = useMe();
   const id = useId();
   const max = 500;
@@ -34,6 +39,7 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
   const [other, setOther] = useState('');
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [autoSending, setAutoSending] = useState(false);
   if (!me) return null;
   const chosen = profession === 'other' ? other.trim() : profession;
   const picker = contactsApi();
@@ -112,6 +118,17 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
     setBusy(false);
   };
 
+  const autoSend = async () => {
+    if (!onAutoSend || autoSending) return;
+    if (chosen.length < 2) { toast.error(inviteErrorMessage('PROFESSION_REQUIRED')); return; }
+    const phones = pending.map(row => row.phone);
+    setAutoSending(true);
+    try {
+      const accepted = new Set((await onAutoSend(phones, inviteMessageWithoutCode(chosen))).map(phone => phone.replace(/\D/g, '').slice(-10)));
+      setQueue(current => current.map(row => accepted.has(row.phone) ? { ...row, sent: true } : row));
+    } finally { setAutoSending(false); }
+  };
+
   return <section className="flex flex-col gap-3 rounded-lg border border-gold p-3" aria-labelledby={`${id}-title`}>
     <h2 id={`${id}-title`} className="font-bold text-gold">{title}</h2>
     <form className="flex flex-col gap-1.5" onSubmit={event => { event.preventDefault(); addTyped(); }}>
@@ -156,6 +173,9 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
       </label>}
       {pending[0] && <Button type="button" disabled={busy} className="h-12 gap-2 text-base" onClick={() => void send(pending[0]!)}>
         <MessageCircle aria-hidden="true" />{busy ? 'వేచి ఉండండి…' : `తర్వాతి నంబర్‌కు పంపండి: ${pending[0].name || pending[0].phone}`}
+      </Button>}
+      {onAutoSend && pending.length > 0 && <Button type="button" variant="outline" disabled={autoSending} className="h-12 gap-2 text-base" onClick={() => void autoSend()}>
+        <MessageCircle aria-hidden="true" />{autoSending ? 'ఆటోమేటిక్‌గా పంపుతున్నాం…' : `ఎంచుకున్న ${pending.length} నంబర్లకు ఆటోమేటిక్‌గా పంపండి · Auto-send`}
       </Button>}
       <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto overscroll-contain" aria-label="పంపాల్సిన నంబర్లు">
         {queue.map(row => <li key={row.phone} className="flex items-center gap-2 rounded-md border p-2">
