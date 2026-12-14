@@ -135,7 +135,7 @@ export function CallButtons({ peer }: { peer: string }) {
   const { data: allowed } = useQuery({ queryKey: ['call-allowed', me?.id, peer], enabled: !!me && me.id !== peer, refetchInterval: 5000, queryFn: async () => { const r = await supabase.rpc('can_call_member', { _other: peer }); if (r.error) throw r.error; return r.data; } });
   const { data: phone } = useQuery({ queryKey: ['call-dial', me?.id, peer], enabled: allowed === true, refetchInterval: 5000, queryFn: async () => { const r = await supabase.rpc('app_call_dial_number', { _other: peer }); if (r.error) throw r.error; return r.data; } });
   if (!me || me.id === peer) return null;
-  if (allowed !== true) return <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><LockKeyhole className="size-4 shrink-0" />వాహన పిలుపులకు ₹349 చందా లేదా వచ్చిన పిలుపు అనుమతి అవసరం</p>;
+  if (allowed !== true) return <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><LockKeyhole className="size-4 shrink-0" />వాయిస్ / వీడియో కాల్స్ ₹749 ప్లాన్‌లో మాత్రమే (₹349 లో కాల్స్ ఉండవు)</p>;
   return <div className="flex flex-wrap gap-2" data-subscription-exempt>
     <Button variant="outline" title="యాప్‌లో మాట పిలుపు" aria-label="మాట పిలుపు" onClick={() => startCall(peer, false)}><Phone />పిలుపు</Button>
     <Button variant="outline" title="యాప్‌లో వీడియో పిలుపు" aria-label="వీడియో పిలుపు" onClick={() => startCall(peer, true)}><Video />వీడియో</Button>

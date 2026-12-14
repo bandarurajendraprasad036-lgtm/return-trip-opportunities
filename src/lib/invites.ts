@@ -35,7 +35,7 @@ const ERRORS: Record<string, string> = {
   OWN_INVITE: 'ఇది మీరు పంపిన ఆహ్వానమే',
 };
 export function inviteErrorMessage(error: unknown) {
-  const text = error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '';
+  const text = typeof error === 'string' ? error : error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '';
   const key = Object.keys(ERRORS).find(k => text.includes(k));
   return key ? ERRORS[key]! : 'ఇప్పుడు కుదరలేదు. మళ్లీ ప్రయత్నించండి.';
 }

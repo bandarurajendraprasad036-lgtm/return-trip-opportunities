@@ -3942,6 +3942,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      vehicle_owner_cards: { Args: { _posts: string[] }; Returns: { full_name: string; owner_id: string; phone: string; photo: string; post_id: string }[] }
       notice_sound: { Args: { _notice: string }; Returns: string }
       call_overrides_choices: { Args: { _call: string }; Returns: boolean }
       notify_route_owners: { Args: { _demand: string; _from_lat: number; _from_lng: number; _to_lat: number; _to_lng: number }; Returns: number }

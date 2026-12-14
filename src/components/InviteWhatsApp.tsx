@@ -75,10 +75,17 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
     addNumbers(rows);
   };
 
+  /** One typed number: saved to the list and WhatsApp opens with the message in the same tap. Several: just listed. */
   const addTyped = () => {
     const rows = mobilesFromText(bulk ? `${phone} ${pasted}` : phone).map(mobile => ({ phone: mobile, name: '' }));
-    if (!rows.length) { toast.error(inviteErrorMessage('VALID_MOBILE_REQUIRED')); return; }
+    if (!rows.length) {
+      const digits = phone.replace(/\D/g, '').length;
+      toast.error(digits && digits !== 10 ? `${inviteErrorMessage('VALID_MOBILE_REQUIRED')} (మీరు ${digits} అంకెలు ఇచ్చారు)` : inviteErrorMessage('VALID_MOBILE_REQUIRED'));
+      return;
+    }
     addNumbers(rows); setPhone(''); setPasted('');
+    const only = rows.length === 1 ? rows[0] : undefined;
+    if (only && !queue.some(row => row.phone === only.phone && row.sent)) void send({ ...only, sent: false, selected: true });
   };
 
   /** Opens WhatsApp for one number with the join message typed in; the person taps Send there. */
