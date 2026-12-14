@@ -14,7 +14,6 @@ import { AdminAlertBell } from "@/components/AdminAlertBell";
 import { AdminAwardCategories } from "@/components/AdminAwardCategories";
 import { AdminHomeAnnouncements } from "@/components/AdminHomeAnnouncements";
 import { AdminMemberContacts } from "@/components/AdminMemberContacts";
-import { AdminLoginMethods } from "@/components/AdminLoginMethods";
 import { AdminAboutVideos } from "@/components/AdminAboutVideos";
 import { AdminPlansEditor } from "@/components/AdminPlansEditor";
 import { AdminCategoriesManager } from "@/components/AdminCategoriesManager";
@@ -209,7 +208,6 @@ function Admin() {
         </div>
       </div>
 
-      <AdminLoginMethods />
       <AdminMemberContacts />
       <AdminAboutVideos />
       <AdminHomeAnnouncements />
