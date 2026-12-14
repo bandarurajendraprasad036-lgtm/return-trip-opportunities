@@ -26,8 +26,9 @@ export function AdminBellRowAction({ id, source, section, own = false }: { id: s
   const { data: manageable = [] } = useManageableAdditions();
   const deleteCategory = useServerFn(adminDeleteDiscoveryCategory);
 
+  // Categories are add-only for members; only the admin can delete one.
   const canRemove = source === 'category'
-    ? true
+    ? Boolean(me?.isAdmin)
     : Boolean(me?.isAdmin || own || manageable.some(row => row.id === id && row.source === source && row.section === section));
 
   if (!hydrated || !canRemove) return null;

@@ -19,6 +19,7 @@ import { AdminAboutVideos } from "@/components/AdminAboutVideos";
 import { AdminPlansEditor } from "@/components/AdminPlansEditor";
 import { AdminCategoriesManager } from "@/components/AdminCategoriesManager";
 import { AdminVillageListings } from "@/components/AdminVillageListings";
+import { AdminPlanGrant } from '@/components/AdminPlanGrant';
 import { InviteWhatsApp } from "@/components/InviteWhatsApp";
 import { AdminListsEditor } from "@/components/AdminListsEditor";
 import { AdminPlacesEditor } from "@/components/AdminPlacesEditor";
@@ -206,7 +207,8 @@ function Admin() {
       <AdminCategoriesManager />
       <AdminAwardCategories />
       <AdminVillageListings />
-      <InviteWhatsApp title="అడ్మిన్: వాట్సాప్ ద్వారా కొత్తవారిని ఆహ్వానించండి" />
+      <AdminPlanGrant />
+      <InviteWhatsApp bulk title="అడ్మిన్: వాట్సాప్ ద్వారా కొత్తవారిని ఆహ్వానించండి (500 నంబర్ల వరకు)" />
 
       {/* 1. అడ్మిన్ నోట్స్ / స్క్రిప్ట్ ఎడిటర్ */}
       <section className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3">

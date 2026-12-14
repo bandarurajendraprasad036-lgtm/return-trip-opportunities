@@ -1,66 +1,145 @@
-import { useState } from 'react';
-import { MessageCircle } from 'lucide-react';
+import { useId, useState } from 'react';
+import { Check, Contact, MessageCircle, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
-import { INVITE_PROFESSIONS, inviteErrorMessage, inviteMessage, inviteMessageWithoutCode, whatsappUrl } from '@/lib/invites';
+import { INVITE_PROFESSIONS, inviteErrorMessage, inviteMessage, inviteMessageWithoutCode, mobilesFromText, whatsappUrl } from '@/lib/invites';
 
-/** Invite a new person over WhatsApp with a personal join link for their profession (no SMS is used). */
-export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వారా ఆహ్వానించండి · Invite via WhatsApp' }: { title?: string }) {
+type ContactsManager = { select: (props: string[], options: { multiple: boolean }) => Promise<{ name?: string[]; tel?: string[] }[]> };
+type Invitee = { phone: string; name: string; sent: boolean };
+
+function contactsApi(): ContactsManager | null {
+  if (typeof navigator === 'undefined') return null;
+  const nav = navigator as Navigator & { contacts?: ContactsManager };
+  return nav.contacts && typeof nav.contacts.select === 'function' ? nav.contacts : null;
+}
+
+/**
+ * Invite new people over WhatsApp. Touching the number box opens the phone's contact list (with its own search,
+ * any number of contacts); each chosen number then opens WhatsApp with the Gayatri One message already typed,
+ * one Send tap each. The admin can also paste up to 500 numbers at once.
+ */
+export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వారా ఆహ్వానించండి · Invite via WhatsApp', bulk = false }: { title?: string; bulk?: boolean }) {
   const { data: me } = useMe();
+  const id = useId();
+  const max = bulk ? 500 : 200;
   const [phone, setPhone] = useState('');
+  const [pasted, setPasted] = useState('');
+  const [queue, setQueue] = useState<Invitee[]>([]);
   const [profession, setProfession] = useState<string>(INVITE_PROFESSIONS[0]);
   const [other, setOther] = useState('');
   const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
   if (!me) return null;
   const chosen = profession === 'other' ? other.trim() : profession;
+  const picker = contactsApi();
+  const pending = queue.filter(row => !row.sent);
 
-  const send = async () => {
-    if (!/^[6-9]\d{9}$/.test(phone)) { toast.error(inviteErrorMessage('VALID_MOBILE_REQUIRED')); return; }
+  const addNumbers = (rows: { phone: string; name: string }[]) => {
+    setQueue(current => {
+      const known = new Set(current.map(row => row.phone));
+      const fresh = rows.filter(row => !known.has(row.phone) && known.add(row.phone));
+      const next = [...current, ...fresh.map(row => ({ ...row, sent: false }))].slice(0, max);
+      if (current.length + fresh.length > max) toast.error(`ఒకేసారి గరిష్టంగా ${max} నంబర్లు`);
+      if (fresh.length) toast.success(`${fresh.length} నంబర్లు జోడించాం`);
+      else if (rows.length) toast.info('ఈ నంబర్లు ఇప్పటికే లిస్ట్‌లో ఉన్నాయి');
+      return next;
+    });
+  };
+
+  const pickContacts = async () => {
+    if (!picker || picking) return;
+    setPicking(true);
+    try {
+      const picked = await picker.select(['name', 'tel'], { multiple: true });
+      const rows = picked.flatMap(contact => mobilesFromText((contact.tel ?? []).join(' ')).slice(0, 1).map(mobile => ({ phone: mobile, name: contact.name?.[0]?.trim() ?? '' })));
+      if (!rows.length && picked.length) toast.error('ఎంచుకున్న కాంటాక్ట్స్‌లో సరైన 10 అంకెల మొబైల్ నంబర్ లేదు');
+      addNumbers(rows);
+    } catch { /* Picker closed without choosing. */ }
+    finally { setPicking(false); }
+  };
+
+  const addTyped = () => {
+    const rows = mobilesFromText(bulk ? `${phone} ${pasted}` : phone).map(mobile => ({ phone: mobile, name: '' }));
+    if (!rows.length) { toast.error(inviteErrorMessage('VALID_MOBILE_REQUIRED')); return; }
+    addNumbers(rows); setPhone(''); setPasted('');
+  };
+
+  /** Opens WhatsApp for one number with the join message typed in; the person taps Send there. */
+  const send = async (target: Invitee) => {
     if (chosen.length < 2) { toast.error(inviteErrorMessage('PROFESSION_REQUIRED')); return; }
     // Open the tab during the tap so phones do not block it as a pop-up, then point it at WhatsApp.
-    // (A 'noopener' window returns no handle, which left a blank tab and moved the app itself to WhatsApp.)
     const win = window.open('about:blank', '_blank');
     if (win) win.opener = null;
     setBusy(true);
     let code: string | null = null;
     try {
-      const { data, error } = await supabase.rpc('create_invite', { _phone: phone, _profession: chosen });
+      const { data, error } = await supabase.rpc('create_invite', { _phone: target.phone, _profession: chosen });
       if (error || !data) throw error ?? new Error('NO_CODE');
       code = data;
     } catch (error) {
       const reason = error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : 'unknown';
-      // Only system problems and the daily limit ring the admin bell; existing members do not.
-      if (!/ALREADY_MEMBER/.test(reason)) void supabase.rpc('report_client_alert', { _kind: 'whatsapp', _code: reason.slice(0, 200) });
+      if (/ALREADY_MEMBER/.test(reason)) toast.info(`${target.phone}: ${inviteErrorMessage(reason)}`);
+      else void supabase.rpc('report_client_alert', { _kind: 'whatsapp', _code: reason.slice(0, 200) });
     }
-    // WhatsApp always opens: with the one-tap join link when it was made, otherwise with the site link.
-    const url = whatsappUrl(phone, code ? inviteMessage(chosen, code) : inviteMessageWithoutCode(chosen));
+    const url = whatsappUrl(target.phone, code ? inviteMessage(chosen, code) : inviteMessageWithoutCode(chosen));
     if (win) win.location.href = url;
     else if (!window.open(url, '_blank')) window.location.href = url;
-    toast.success('వాట్సాప్ తెరిచాం. అక్కడ Send నొక్కండి.');
-    setPhone(''); setOther('');
+    setQueue(current => current.map(row => row.phone === target.phone ? { ...row, sent: true } : row));
     setBusy(false);
   };
 
-  return <form className="flex flex-col gap-3 rounded-lg border border-gold p-3" onSubmit={event => { event.preventDefault(); void send(); }}>
-    <p className="font-bold text-gold">{title}</p>
+  return <section className="flex flex-col gap-3 rounded-lg border border-gold p-3" aria-labelledby={`${id}-title`}>
+    <h2 id={`${id}-title`} className="font-bold text-gold">{title}</h2>
+    <form className="flex flex-col gap-1.5" onSubmit={event => { event.preventDefault(); addTyped(); }}>
+      <Label htmlFor={`${id}-phone`}>కొత్తవారి మొబైల్ నంబర్ {picker ? '(టచ్ చేస్తే కాంటాక్ట్స్ తెరుచుకుంటాయి)' : ''}</Label>
+      <div className="flex gap-2">
+        <Input id={`${id}-phone`} type="tel" inputMode="numeric" value={phone} maxLength={14} placeholder="9XXXXXXXXX"
+          onClick={() => { if (picker && !phone) void pickContacts(); }}
+          onChange={event => setPhone(event.target.value.replace(/[^\d+\s]/g, '').slice(0, 14))} className="h-12 min-w-0 flex-1 text-lg" />
+        <Button type="submit" variant="outline" className="h-12 shrink-0">జోడించు</Button>
+      </div>
+      {picker
+        ? <Button type="button" variant="outline" className="h-12 gap-2" disabled={picking} onClick={() => void pickContacts()}><Contact aria-hidden="true" />{picking ? 'కాంటాక్ట్స్ తెరుస్తున్నాం…' : 'కాంటాక్ట్స్ నుండి ఎంచుకోండి (ఎంతమంది అయినా)'}</Button>
+        : <p className="text-xs leading-relaxed text-muted-foreground">ఈ ఫోన్ / బ్రౌజర్ కాంటాక్ట్ లిస్ట్ తెరవడానికి అనుమతించదు (Android Chrome లో పనిచేస్తుంది). నంబర్ టైప్ చేసి జోడించండి.</p>}
+      {bulk && <>
+        <Label htmlFor={`${id}-bulk`} className="mt-2">ఒకేసారి 500 నంబర్ల వరకు పేస్ట్ చేయండి · Bulk paste</Label>
+        <Textarea id={`${id}-bulk`} rows={4} value={pasted} onChange={event => setPasted(event.target.value.slice(0, 12000))} placeholder={'9XXXXXXXXX\n8XXXXXXXXX, 7XXXXXXXXX …'} className="text-base" />
+        <Button type="submit" variant="outline" className="h-11">పేస్ట్ చేసిన నంబర్లు జోడించు</Button>
+      </>}
+    </form>
+
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor="invite-phone">కొత్తవారి మొబైల్ నంబర్</Label>
-      <Input id="invite-phone" type="tel" inputMode="numeric" value={phone} maxLength={10} placeholder="9XXXXXXXXX"
-        onChange={event => setPhone(event.target.value.replace(/\D/g, '').slice(0, 10))} className="h-12 text-lg" />
-    </div>
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor="invite-profession">వారి వృత్తి · Profession</Label>
-      <select id="invite-profession" value={profession} onChange={event => setProfession(event.target.value)} className="h-12 rounded-md border border-input bg-background px-3 text-base text-foreground">
+      <Label htmlFor={`${id}-profession`}>వారి వృత్తి · Profession</Label>
+      <select id={`${id}-profession`} value={profession} onChange={event => setProfession(event.target.value)} className="h-12 rounded-md border border-input bg-background px-3 text-base text-foreground">
         {INVITE_PROFESSIONS.map(p => <option key={p} value={p}>{p}</option>)}
         <option value="other">ఇతర వృత్తి · Other</option>
       </select>
       {profession === 'other' && <Input aria-label="వృత్తి పేరు" value={other} maxLength={40} placeholder="ఉదా: Tailor" onChange={event => setOther(event.target.value)} />}
     </div>
-    <Button type="submit" disabled={busy} className="h-12 gap-2 text-base"><MessageCircle aria-hidden="true" />{busy ? 'వేచి ఉండండి…' : 'వాట్సాప్‌లో పంపండి'}</Button>
-    <p className="text-xs leading-relaxed">వారు లింక్ నొక్కి జాయిన్ అయితే మీ రిఫరల్‌గా లెక్కిస్తాం. ఈ ఆహ్వానానికి SMS కోడ్ వాడము.</p>
-  </form>;
+
+    {queue.length > 0 && <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-bold">{queue.length - pending.length} / {queue.length} పంపారు</p>
+        <Button type="button" variant="ghost" className="h-10" onClick={() => setQueue([])}>లిస్ట్ క్లియర్</Button>
+      </div>
+      {pending[0] && <Button type="button" disabled={busy} className="h-12 gap-2 text-base" onClick={() => void send(pending[0]!)}>
+        <MessageCircle aria-hidden="true" />{busy ? 'వేచి ఉండండి…' : `తర్వాతి నంబర్‌కు పంపండి: ${pending[0].name || pending[0].phone}`}
+      </Button>}
+      <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto overscroll-contain" aria-label="పంపాల్సిన నంబర్లు">
+        {queue.map(row => <li key={row.phone} className="flex items-center gap-2 rounded-md border p-2">
+          <span className="min-w-0 flex-1 break-words" translate="no">{row.name ? `${row.name} · ` : ''}{row.phone}</span>
+          {row.sent
+            ? <span className="flex items-center gap-1 text-sm text-live"><Check className="size-4" aria-hidden="true" />పంపారు</span>
+            : <Button type="button" size="sm" variant="outline" className="h-10" disabled={busy} onClick={() => void send(row)}>పంపండి</Button>}
+          <Button type="button" size="icon" variant="ghost" className="size-10" aria-label={`${row.phone} తీసేయండి`} onClick={() => setQueue(current => current.filter(item => item.phone !== row.phone))}><X aria-hidden="true" /></Button>
+        </li>)}
+      </ul>
+    </div>}
+    <p className="text-xs leading-relaxed">ప్రతి నంబర్‌కు వాట్సాప్ గాయత్రి వన్ మెసేజ్‌తో తెరుచుకుంటుంది — అక్కడ Send నొక్కండి. వారు లింక్ నొక్కి జాయిన్ అయితే మీ రిఫరల్‌గా లెక్కిస్తాం.</p>
+  </section>;
 }

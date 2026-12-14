@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -165,7 +165,7 @@ function NewPost() {
   if (submitted) return <PostSubmissionNotice postId={submitted} />;
 
   if (programLoading) return <p className="p-4">వస్తున్నాయి · Loading…</p>;
-  if (me && !program) return <div className="p-4"><AccountProfile /></div>;
+  if (me && !program) return <Navigate to="/my-details" replace />;
   if (!kind) {
     return (
       <div className="space-y-3 p-4">
@@ -190,7 +190,7 @@ function NewPost() {
     e.preventDefault();
     if (busy) return;
     if (!me) return;
-    if (!program) { toast.error("ముందుగా వివరాలు నింపండి · Complete profile first"); return; }
+    if (!program) { void nav({ to: "/my-details" }); return; }
     if (blockProfanity(...Object.values(f))) return;
     const schema = isJob
       ? z.object({ location: txt(80), skill: txt(100), salary: z.string().trim().max(40).optional(), description: z.string().trim().max(500).optional(), contact_phone: z.string().trim().max(15).optional(), category: z.string().max(30).optional(), show_contact: z.string().optional() })

@@ -12,19 +12,16 @@ import { FoundingOfferBanner } from '@/components/FreeOffers';
 import { markAccountBellActivated } from '@/lib/bell-activation';
 import { enablePush, pushDeviceId, deviceSound } from '@/lib/firebase-push';
 import { registerPushDevice } from '@/lib/push-client';
-import { referralLink } from '@/lib/account-program';
 import { supabase } from '@/integrations/supabase/client';
-import { shareReferralWithImage } from '@/lib/share-referral';
 import { markHomeBellRung, useHomeBellRung } from '@/lib/home-bell';
 import { requestBrowserPermission, shouldShowDeniedNotice, rememberBellStatus, BELL_STATUS_TOAST } from '@/lib/browser-notifications';
 import { bellErrorMessage, isProfileRequired, retryBell } from '@/lib/bell-request';
-import { ReferralCodePicker } from '@/components/ReferralCodePicker';
 import { BellLiveBadge } from '@/components/BellLiveBadge';
 import { playTapBell } from '@/lib/bell';
 import { safeLocal } from '@/lib/safe-storage';
 
 type InstallEvent = Event & { prompt: () => Promise<void> };
-type Stage = 'login' | 'verify' | 'joined';
+type Stage = 'login' | 'verify' | 'vote';
 const LOGIN_PROMPT = 'గంట కొట్టడానికి మరియు ఓటు వేయడానికి Google తో లేదా మొబైల్ నంబర్ + SMS OTP తో లాగిన్ అవ్వండి.';
 
 /**
@@ -46,7 +43,6 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
   const [touched, setTouched] = useState(false);
   const activating = useRef(false);
   const homeRung = useHomeBellRung();
-  const code = me?.profile?.referral_code ?? '';
 
   useEffect(() => {
     setInstalled(safeLocal.getItem('gayatri-installed-confirmed') === '1' || matchMedia('(display-mode: standalone)').matches);
@@ -61,12 +57,11 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
   // Returning from another sign-in path (e.g. an older link) reopens the referral view once.
   useEffect(() => {
     if (me && window.location.hash === '#bell-referral') {
-      setStage('joined'); markHomeBellRung(me.id); setTouched(true);
+      markHomeBellRung(me.id); setTouched(true);
+      toast.success('మీ గంట నమోదైంది');
       window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
     }
   }, [me]);
-
-  const share = () => { if (code) void shareReferralWithImage(`మీ రిఫరల్ కోడ్: ${code}\n${referralLink(code)}`); };
 
   /** Notifications on + bell counted for the account; background registration problems never block the flow. */
   const activate = async () => {
@@ -96,16 +91,18 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
     }
   };
 
-  /** Verified mobile: count the ring, then vote (first time) and fill details, or share the referral code. */
+  /** Verified mobile: count the ring, then vote (first time) or confirm the ring. */
   const afterVerified = async (firstVote: boolean) => {
     void activate();
     try { await retryBell(() => supabase.rpc('ring_my_main_bell')); }
     catch (error) { if (!isProfileRequired(error)) toast.error(bellErrorMessage(error)); }
     if (firstVote) {
+      toast.success('మీ గంట నమోదైంది!');
+      setStage('vote');
+    } else {
       setStage(null);
-      toast.success('మీ గంట నమోదైంది! ఇప్పుడు మీకు నచ్చిన విజేతకు ఓటు వేయండి');
-      window.location.hash = 'awards';
-    } else setStage('joined');
+      toast.success('మీ గంట నమోదైంది! మీ రిఫరల్ కోడ్ "మీ వివరాలు" పేజీలో ఉంది.');
+    }
   };
 
   const click = async () => {
@@ -118,7 +115,12 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
 
   const onLoggedIn = async (method: LoginMethod) => {
     // A Google number is not SMS-verified yet: the member is signed in now, and the next ring asks for the code.
-    if (method === 'google') { setStage(null); return; }
+    if (method === 'google') {
+      const userId = (await supabase.auth.getSession()).data.session?.user.id;
+      const hasVote = userId ? ((await supabase.from('award_votes').select('category').eq('voter_id', userId).limit(1)).data ?? []).length > 0 : true;
+      setStage(hasVote ? null : 'vote');
+      return;
+    }
     const userId = (await supabase.auth.getSession()).data.session?.user.id;
     const hasVote = userId ? ((await supabase.from('award_votes').select('category').eq('voter_id', userId).limit(1)).data ?? []).length > 0 : false;
     await afterVerified(!hasVote);
@@ -140,16 +142,13 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
 
     <Dialog open={stage !== null} onOpenChange={value => { if (!value) setStage(null); }}>
       <DialogContent className="top-2 max-h-[min(85svh,calc(var(--keyboard-safe-height,100svh)-1rem))] translate-y-0 overflow-y-auto overscroll-contain pb-40 sm:top-[50%] sm:translate-y-[-50%]">
-        {stage === 'joined' ? <>
-          <DialogTitle>{'🎉 మీరు ఆల్రెడీ జాయిన్ అయ్యారు!'}</DialogTitle>
-          <DialogDescription asChild><div className="flex flex-col gap-3 text-lg">
-            <p>మీ రిఫరల్ కోడ్ ద్వారా మరి కొంతమందిని జాయిన్ చేయండి!</p>
-            <Button className="w-full" onClick={() => { setStage(null); window.location.hash = 'awards'; }}>మీకు నచ్చిన విజేతకు ఓటు వేయండి</Button>
-          </div></DialogDescription>
-          <p className="text-xl font-bold">మీ రిఫరల్ కోడ్: <span translate="no">{code || 'వస్తుంది'}</span></p>
-          <ReferralCodePicker />
-          <Button disabled={!code} onClick={async () => { if (!code) return; try { await navigator.clipboard.writeText(`${code}\n${referralLink(code)}`); toast.success('కాపీ చేశాం'); } catch { share(); } }}>రిఫరల్ కోడ్ షేర్ చేయండి</Button>
-          <Button disabled={!code} variant="outline" onClick={share}>వాట్సాప్ లో షేర్ చేయండి</Button>
+        {stage === 'vote' ? <>
+          <DialogTitle className="text-pretty text-2xl leading-snug text-gold">ఓటింగ్ · Voting</DialogTitle>
+          <DialogDescription className="text-lg leading-relaxed text-foreground">మీరు ఇప్పుడే ఓటు వేయవచ్చు లేదా తర్వాత కూడా ఓటేయవచ్చు.</DialogDescription>
+          <div className="flex flex-col gap-3">
+            <Button className="min-h-14 text-lg" onClick={() => { setStage(null); window.location.hash = 'awards'; }}>ఇప్పుడే ఓటు వేయండి · Vote Now</Button>
+            <Button variant="outline" className="min-h-14 text-lg" onClick={() => { setStage(null); toast.info('సరే! హోమ్ పేజీలో ఎప్పుడైనా ఓటు వేయవచ్చు'); }}>తర్వాత ఓటు వేస్తాను · Vote Later</Button>
+          </div>
         </> : <>
           <DialogTitle className="text-pretty leading-snug text-gold">{LOGIN_PROMPT}</DialogTitle>
           <DialogDescription>{stage === 'login' ? 'Gmail తో ఒక్క టచ్‌లో, లేదా 10 అంకెల మొబైల్ నంబర్ + 6 అంకెల SMS కోడ్‌తో.' : '10 అంకెల మొబైల్ నంబర్ ఇవ్వండి, మీ ఫోన్‌కు వచ్చే 6 అంకెల SMS కోడ్ టైప్ చేయండి.'}</DialogDescription>

@@ -26,7 +26,7 @@ export function IncomingNotice({ userId }: { userId: string }) {
       if (next.id && seen.has(next.id)) return;
       const eligibility = await supabase.rpc('my_prime99');
       const free = next.id ? await supabase.rpc('notification_delivery_allowed', { _user: userId, _notice: next.id }) : next.sender ? await supabase.rpc('free_work_chat', { _other: next.sender }) : null;
-      const preferences = await supabase.from('notification_preferences').select('enabled,timezone,quiet_start,quiet_end').eq('user_id',userId).maybeSingle();
+      const preferences = await supabase.from('notification_preferences').select('enabled,timezone,quiet_start,quiet_end,always_on').eq('user_id',userId).maybeSingle();
       if (preferences.error || !pushPolicy(new Date(),preferences.data,false).allowed) return;
       if (active && screenNoticeAllowed(!!next.id, !free?.error && free?.data === true, !eligibility.error && (eligibility.data as { alerts_ready?: boolean })?.alerts_ready === true)) {
         if (next.id) { if (seen.has(next.id)) return; seen.add(next.id); }

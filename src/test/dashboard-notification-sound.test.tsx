@@ -4,6 +4,8 @@ import { NotificationSettings } from '@/components/NotificationSettings';
 import { bellMuted } from '@/lib/bell';
 import { pushPolicy } from '@/lib/push-rules';
 
+vi.mock('@/components/Bell24hSetting', () => ({ Bell24hSetting: () => null }));
+
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
 
 it('dashboard OFF persists sound-only mute without disabling eligible notification delivery', () => {

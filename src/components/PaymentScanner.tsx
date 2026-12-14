@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { useQuery } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
+import { Download, Plus, Smartphone } from 'lucide-react';
 import { paymentDestination } from '@/lib/payment-destination';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -30,15 +30,15 @@ export function PaymentScanner({
     },
   });
 
+  // Always generated too: the downloadable QR carries the UPI ID and amount, so a UPI app fills both in.
   useEffect(() => {
-    if (uploaded) return;
     let active = true;
     setQr('');
     QRCode.toDataURL(paymentDestination(amount), { width: 640, margin: 4, errorCorrectionLevel: 'M' })
       .then(url => { if (active) setQr(url); })
       .catch(() => { if (active) setQr(''); });
     return () => { active = false; };
-  }, [amount, uploaded]);
+  }, [amount]);
 
   const image = uploaded || qr;
 
@@ -49,6 +49,17 @@ export function PaymentScanner({
           : <div className="aspect-square w-full" role="status" aria-label="స్కానర్ వస్తోంది" />}
       </div>
       <p className="text-center text-sm font-bold">ఈ స్కానర్‌తో ₹{amount}/- చెల్లించండి</p>
+      <div className="grid grid-cols-2 gap-2">
+        {qr
+          ? <Button asChild variant="outline" className="h-auto min-h-11 whitespace-normal">
+              <a href={qr} download={`gayatri-one-upi-${amount}.png`}><Download aria-hidden="true" />QR డౌన్లోడ్ · Download QR</a>
+            </Button>
+          : <Button variant="outline" className="min-h-11" disabled><Download aria-hidden="true" />QR డౌన్లోడ్</Button>}
+        <Button asChild className="h-auto min-h-11 whitespace-normal">
+          <a href={paymentDestination(amount)}><Smartphone aria-hidden="true" />UPI యాప్‌తో పే చేయండి</a>
+        </Button>
+      </div>
+      <p className="text-xs leading-relaxed text-muted-foreground">డౌన్లోడ్ చేసిన QR ను Google Pay / PhonePe లో &quot;Scan from gallery / ఫోటో నుండి స్కాన్&quot; తో తెరిస్తే UPI ID, ₹{amount} ఆటోమేటిక్‌గా వస్తాయి — మీ UPI PIN ఇస్తే పేమెంట్ పూర్తి.</p>
 
       {onPaid && (
         <div className="flex flex-col items-center gap-2 border border-primary p-3">

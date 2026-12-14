@@ -2,7 +2,11 @@ import { inQuietHours } from './notification-rules';
 import { isBellNight } from './bell-rules';
 import { notificationWindowOpen } from './work-notification-rules';
 
-export function pushPolicy(now: Date, preference: { enabled?: boolean; timezone?: string; quiet_start?: string | null; quiet_end?: string | null } | null, sound: boolean) {
+type PushPreference = { enabled?: boolean; timezone?: string; quiet_start?: string | null; quiet_end?: string | null; always_on?: boolean | null };
+
+/** 24-hour bell (vehicle owners): delivered with sound at any hour; otherwise the daytime window and quiet hours apply. */
+export function pushPolicy(now: Date, preference: PushPreference | null, sound: boolean) {
+  if (preference?.always_on) return { allowed: preference.enabled !== false, silent: !sound };
   return { allowed: notificationWindowOpen(now, preference?.timezone ?? 'Asia/Kolkata') && preference?.enabled !== false && !inQuietHours(now, preference?.timezone ?? 'Asia/Kolkata', preference?.quiet_start ?? null, preference?.quiet_end ?? null), silent: !sound || isBellNight(now) };
 }
 export function pushFailure(status: number, body: string) {

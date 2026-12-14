@@ -14,3 +14,8 @@ export function postingLimit(error: unknown): 1 | 5 | 10 | null {
   if (message.includes('MONTHLY_POST_LIMIT_5')) return 5;
   return null;
 }
+/** A post's booked trip day ("2026-12-20") as 20-12-2026; empty when missing or invalid. */
+export function tripDateLabel(value: string | null | undefined): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? '');
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : '';
+}

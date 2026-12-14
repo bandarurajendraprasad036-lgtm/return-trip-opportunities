@@ -63,7 +63,7 @@ export function MessagePhoneNotices({ userId }: { userId: string }) {
         const eligibility = await supabase.rpc('my_prime99');
         const free = m.sender_id ? await supabase.rpc('free_work_chat', { _other: m.sender_id }) : null;
         if (free?.data !== true && (eligibility.error || !(eligibility.data as { alerts_ready?: boolean })?.alerts_ready)) return;
-        const preferences = await supabase.from('notification_preferences').select('enabled,timezone,quiet_start,quiet_end').eq('user_id',userId).maybeSingle();
+        const preferences = await supabase.from('notification_preferences').select('enabled,timezone,quiet_start,quiet_end,always_on').eq('user_id',userId).maybeSingle();
         if (preferences.error || !pushPolicy(new Date(),preferences.data,false).allowed) return;
         const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: userId, _role: "admin" });
         if (isAdmin && !m.needs_admin) return; // admin is alerted only for money questions
