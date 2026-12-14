@@ -11,6 +11,10 @@ export default async function handler(req: any, res: any) {
       return res.status(500).json({ error: 'WASENDER_API_KEY missing' });
     }
 
+    const host = 'https://wasenderapi.com';
+    const path = '/api/send-message';
+    const endpoint = `https://${host}${path}`;
+
     const phoneList = Array.isArray(phones) ? phones : [phones];
     const results = [];
 
@@ -20,7 +24,7 @@ export default async function handler(req: any, res: any) {
         cleanPhone = '91' + cleanPhone;
       }
 
-      const response = await fetch('https://wasenderapi.com', {
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${apiKey}`,
