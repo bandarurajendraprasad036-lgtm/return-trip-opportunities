@@ -25,7 +25,7 @@ export async function loadBellBoard(section: BellBoardSection, area: string) {
   });
   if (result.error) throw result.error;
 
-  type Contact = { id: string; rang_at: string; own: boolean; shown: boolean; full_name: string; phone: string; photo: string };
+  type Contact = { id: string; rang_at: string; trip_date: string | null; own: boolean; shown: boolean; full_name: string; phone: string; photo: string };
   const contacts = new Map<string, Contact>();
   if (['goods', 'returns', 'cars'].includes(section)) {
     const c = await supabase.rpc('list_vehicle_bell_contacts', { _section: section, _area: normalizedArea });

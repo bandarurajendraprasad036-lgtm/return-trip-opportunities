@@ -48,3 +48,15 @@ export function mobilesFromText(text: string): string[] {
   }
   return [...found];
 }
+
+/** Names and mobiles from a phone's exported contacts file (.vcf): one row per contact, its first valid mobile. */
+export function contactsFromVcf(text: string): { phone: string; name: string }[] {
+  const unfolded = text.replace(/\r?\n[ \t]/g, '');
+  return unfolded.split(/BEGIN:VCARD/i).slice(1).flatMap(card => {
+    const lines = card.split(/\r?\n/);
+    const name = (lines.find(line => /^FN[;:]/i.test(line))?.replace(/^FN[^:]*:/i, '') ?? '').trim().slice(0, 60);
+    const tels = lines.filter(line => /^(item\d+\.)?TEL[;:]/i.test(line)).map(line => line.slice(line.indexOf(':') + 1)).join(' ');
+    const phone = mobilesFromText(tels)[0];
+    return phone ? [{ phone, name }] : [];
+  });
+}

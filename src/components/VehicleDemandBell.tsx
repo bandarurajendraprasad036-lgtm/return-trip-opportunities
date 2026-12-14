@@ -13,7 +13,20 @@ import { playTapBell } from '@/lib/bell';
 import { bellErrorMessage, OWN_POST_MESSAGE, requireCompleteProfile, retryBell, signedInUserId } from '@/lib/bell-request';
 import { VEHICLE_BELL_ROLE_LABELS, vehicleBellLabel, vehicleDemandCategory, type VehicleBellRole } from '@/lib/vehicle-demand';
 
-export function VehicleDemandBell({ postId, ownerId, postRoute, category, from, to, vehicle }: { postId?: string; ownerId?: string; postRoute?: { from_place: string | null; to_place: string | null; vehicle_type: string | null }; category?: VehiclePageKind; from?: string; to?: string; vehicle?: string }) {
+/**
+ * All-India: ₹749 owners whose vehicle road passes these towns (either direction, within 30 km)
+ * get an instant notice. Best effort; the bell itself is already saved.
+ */
+async function alertRouteOwners(from: string, to: string) {
+  try {
+    const { placePoint } = await import('@/lib/place-points');
+    const [a, b, demand] = await Promise.all([placePoint(from), placePoint(to), supabase.rpc('my_latest_vehicle_demand')]);
+    if (!a || !b || demand.error || !demand.data) return;
+    await supabase.rpc('notify_route_owners', { _demand: demand.data, _from_lat: a.latitude, _from_lng: a.longitude, _to_lat: b.latitude, _to_lng: b.longitude });
+  } catch { /* Owners still see the bell in the bell list. */ }
+}
+
+export function VehicleDemandBell({ postId, ownerId, postRoute, category, from, to, vehicle, date }: { date?: string | undefined; postId?: string; ownerId?: string; postRoute?: { from_place: string | null; to_place: string | null; vehicle_type: string | null }; category?: VehiclePageKind; from?: string; to?: string; vehicle?: string }) {
   const nav = useNavigate();
   const [consent, setConsent] = useState(false), [payment, setPayment] = useState(false), [busy, setBusy] = useState(false);
   const [role, setRole] = useState<VehicleBellRole | null>(null);
@@ -35,7 +48,10 @@ export function VehicleDemandBell({ postId, ownerId, postRoute, category, from, 
       await requireCompleteProfile();
       const baseVehicle = vehicle ?? postRoute?.vehicle_type ?? '';
       const vehicleValue = vehicleBellLabel(baseVehicle, role);
-      await retryBell(() => supabase.rpc('ring_vehicle_demand', { ...(postId ? { _post: postId, _vehicle: vehicleValue } : { _category: category ?? 'goods', _from: from ?? '', _to: to ?? '', _vehicle: vehicleValue }), _name_consent: false }));
+      const args = { ...(postId ? { _post: postId, _vehicle: vehicleValue } : { _category: category ?? 'goods', _from: from ?? '', _to: to ?? '', _vehicle: vehicleValue }), _name_consent: false };
+      // A chosen future day is kept with the bell, so the owner's list shows that day, not today.
+      await retryBell(() => !postId && date ? supabase.rpc('ring_vehicle_demand_on_date', { ...args, _date: date }) : supabase.rpc('ring_vehicle_demand', args));
+      if (!postId && from && to && (category === 'returns' || category === 'cars')) void alertRouteOwners(from, to);
       setConsent(false);
       setRole(null);
       if (from) rememberAreaIfEmpty(from);

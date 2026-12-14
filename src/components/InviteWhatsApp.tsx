@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Check, Contact, MessageCircle, X } from 'lucide-react';
+import { Check, Contact, FileUp, MessageCircle, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,10 +7,10 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
-import { INVITE_PROFESSIONS, inviteErrorMessage, inviteMessage, inviteMessageWithoutCode, mobilesFromText, whatsappUrl } from '@/lib/invites';
+import { INVITE_PROFESSIONS, contactsFromVcf, inviteErrorMessage, inviteMessage, inviteMessageWithoutCode, mobilesFromText, whatsappUrl } from '@/lib/invites';
 
 type ContactsManager = { select: (props: string[], options: { multiple: boolean }) => Promise<{ name?: string[]; tel?: string[] }[]> };
-type Invitee = { phone: string; name: string; sent: boolean };
+type Invitee = { phone: string; name: string; sent: boolean; selected: boolean };
 
 function contactsApi(): ContactsManager | null {
   if (typeof navigator === 'undefined') return null;
@@ -26,7 +26,7 @@ function contactsApi(): ContactsManager | null {
 export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వారా ఆహ్వానించండి · Invite via WhatsApp', bulk = false }: { title?: string; bulk?: boolean }) {
   const { data: me } = useMe();
   const id = useId();
-  const max = bulk ? 500 : 200;
+  const max = 500;
   const [phone, setPhone] = useState('');
   const [pasted, setPasted] = useState('');
   const [queue, setQueue] = useState<Invitee[]>([]);
@@ -37,13 +37,16 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
   if (!me) return null;
   const chosen = profession === 'other' ? other.trim() : profession;
   const picker = contactsApi();
-  const pending = queue.filter(row => !row.sent);
+  const pending = queue.filter(row => !row.sent && row.selected);
+  const unsent = queue.filter(row => !row.sent);
+  const allSelected = unsent.length > 0 && unsent.every(row => row.selected);
+  const selectAll = (value: boolean) => setQueue(current => current.map(row => row.sent ? row : { ...row, selected: value }));
 
   const addNumbers = (rows: { phone: string; name: string }[]) => {
     setQueue(current => {
       const known = new Set(current.map(row => row.phone));
       const fresh = rows.filter(row => !known.has(row.phone) && known.add(row.phone));
-      const next = [...current, ...fresh.map(row => ({ ...row, sent: false }))].slice(0, max);
+      const next = [...current, ...fresh.map(row => ({ ...row, sent: false, selected: true }))].slice(0, max);
       if (current.length + fresh.length > max) toast.error(`ఒకేసారి గరిష్టంగా ${max} నంబర్లు`);
       if (fresh.length) toast.success(`${fresh.length} నంబర్లు జోడించాం`);
       else if (rows.length) toast.info('ఈ నంబర్లు ఇప్పటికే లిస్ట్‌లో ఉన్నాయి');
@@ -61,6 +64,15 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
       addNumbers(rows);
     } catch { /* Picker closed without choosing. */ }
     finally { setPicking(false); }
+  };
+
+  /** The phone's exported contacts file (Contacts app → Export → .vcf), any number of contacts. */
+  const loadVcf = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 5_000_000) { toast.error('ఫైల్ చాలా పెద్దది (5 MB లోపు ఉండాలి)'); return; }
+    const rows = contactsFromVcf(await file.text());
+    if (!rows.length) { toast.error('ఈ ఫైల్‌లో సరైన 10 అంకెల మొబైల్ నంబర్లు లేవు'); return; }
+    addNumbers(rows);
   };
 
   const addTyped = () => {
@@ -106,6 +118,10 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
       {picker
         ? <Button type="button" variant="outline" className="h-12 gap-2" disabled={picking} onClick={() => void pickContacts()}><Contact aria-hidden="true" />{picking ? 'కాంటాక్ట్స్ తెరుస్తున్నాం…' : 'కాంటాక్ట్స్ నుండి ఎంచుకోండి (ఎంతమంది అయినా)'}</Button>
         : <p className="text-xs leading-relaxed text-muted-foreground">ఈ ఫోన్ / బ్రౌజర్ కాంటాక్ట్ లిస్ట్ తెరవడానికి అనుమతించదు (Android Chrome లో పనిచేస్తుంది). నంబర్ టైప్ చేసి జోడించండి.</p>}
+      <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-md border border-input px-3 text-sm font-medium focus-within:ring-2 focus-within:ring-ring">
+        <FileUp aria-hidden="true" className="size-5" />కాంటాక్ట్స్ ఫైల్ (.vcf) అప్‌లోడ్ చేయండి
+        <input type="file" accept=".vcf,text/vcard,text/x-vcard" className="sr-only" onChange={event => { void loadVcf(event.target.files?.[0]); event.target.value = ''; }} />
+      </label>
       {bulk && <>
         <Label htmlFor={`${id}-bulk`} className="mt-2">ఒకేసారి 500 నంబర్ల వరకు పేస్ట్ చేయండి · Bulk paste</Label>
         <Textarea id={`${id}-bulk`} rows={4} value={pasted} onChange={event => setPasted(event.target.value.slice(0, 12000))} placeholder={'9XXXXXXXXX\n8XXXXXXXXX, 7XXXXXXXXX …'} className="text-base" />
@@ -127,11 +143,16 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
         <p className="font-bold">{queue.length - pending.length} / {queue.length} పంపారు</p>
         <Button type="button" variant="ghost" className="h-10" onClick={() => setQueue([])}>లిస్ట్ క్లియర్</Button>
       </div>
+      {unsent.length > 0 && <label className="flex min-h-11 items-center gap-2 rounded-md border p-2 font-semibold">
+        <input type="checkbox" className="size-5 accent-primary" checked={allSelected} onChange={event => selectAll(event.target.checked)} />
+        అన్నీ ఎంచుకోండి · Select All ({unsent.filter(row => row.selected).length} / {unsent.length})
+      </label>}
       {pending[0] && <Button type="button" disabled={busy} className="h-12 gap-2 text-base" onClick={() => void send(pending[0]!)}>
         <MessageCircle aria-hidden="true" />{busy ? 'వేచి ఉండండి…' : `తర్వాతి నంబర్‌కు పంపండి: ${pending[0].name || pending[0].phone}`}
       </Button>}
       <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto overscroll-contain" aria-label="పంపాల్సిన నంబర్లు">
         {queue.map(row => <li key={row.phone} className="flex items-center gap-2 rounded-md border p-2">
+          {!row.sent && <input type="checkbox" aria-label={`${row.name || row.phone} ఎంచుకోండి`} className="size-5 shrink-0 accent-primary" checked={row.selected} onChange={event => setQueue(current => current.map(item => item.phone === row.phone ? { ...item, selected: event.target.checked } : item))} />}
           <span className="min-w-0 flex-1 break-words" translate="no">{row.name ? `${row.name} · ` : ''}{row.phone}</span>
           {row.sent
             ? <span className="flex items-center gap-1 text-sm text-live"><Check className="size-4" aria-hidden="true" />పంపారు</span>

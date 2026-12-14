@@ -20,8 +20,10 @@ export function useRoute(from: string, to: string, enabled: boolean, points?: { 
     staleTime: 24 * 60 * 60_000,
     retry: 1,
     queryFn: async () => {
-      const { getRoute } = await import('@/lib/route.functions');
-      return getRoute({ data: { from, to, fromPoint: points?.from ?? null, toPoint: points?.to ?? null, postId: points?.postId ?? null } });
+      const [{ getRoute }, { placePoint }] = await Promise.all([import('@/lib/route.functions'), import('@/lib/place-points')]);
+      // Our own town points, used by the server only after explicit points and a post's saved points.
+      const [fromHint, toHint] = await Promise.all([points?.from ? null : placePoint(from), points?.to ? null : placePoint(to)]);
+      return getRoute({ data: { from, to, fromPoint: points?.from ?? null, toPoint: points?.to ?? null, fromHint, toHint, postId: points?.postId ?? null } });
     },
   });
 }
@@ -57,7 +59,10 @@ export function RouteMapView({ route, fromLabel = 'బయలుదేరే చ�
 
   return failed
     ? <p role="alert" className="text-sm">మ్యాప్ రాలేదు; దూరం, సమయం పైన ఉన్నాయి</p>
-    : <div ref={container} className="h-64 w-full overflow-hidden rounded-lg border" role="img" aria-label="రూట్ మ్యాప్" />;
+    : <div className="flex flex-col gap-1">
+        <div ref={container} className="h-64 w-full overflow-hidden rounded-lg border" role="img" aria-label="రూట్ మ్యాప్" />
+        <p className="text-xs text-muted-foreground">గమనిక: కొన్ని మొబైల్స్‌లో maps రాకపోవచ్చు; దూరం, సమయం పైన ఉన్నాయి.</p>
+      </div>;
 }
 
 export function RouteSummary({ route }: { route: RouteResult }) {

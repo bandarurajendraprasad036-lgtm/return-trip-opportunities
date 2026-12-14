@@ -1,4 +1,4 @@
-import { pushFailure, pushPolicy } from './push-rules';
+import { noticeSoundOn, pushFailure, pushPolicy } from './push-rules';
 import { phoneNoticeData } from './phone-notice';
 import { raiseAdminAlert } from './admin-alerts.server';
 
@@ -49,14 +49,16 @@ export async function dispatchPush() {
   if (claimed.error) throw claimed.error;
   const rows = claimed.data ?? [];
   for (const row of rows) {
-    const [device, prefs, notice, eligibility] = await Promise.all([
+    const [device, prefs, notice, eligibility, sound] = await Promise.all([
       db.from('push_devices').select('token,sound_enabled').eq('id', row.device_id).maybeSingle(),
       db.from('notification_preferences').select('*').eq('user_id', row.user_id).maybeSingle(),
       db.from('notifications').select('id,is_read,message,vehicle_bell,post_id').eq('id', row.notification_id).maybeSingle(),
       db.rpc('notification_delivery_allowed', { _user: row.user_id, _notice: row.notification_id }),
+      db.rpc('notice_sound', { _notice: row.notification_id }),
     ]);
-    if (device.error || prefs.error || notice.error || eligibility.error) throw device.error ?? prefs.error ?? notice.error ?? eligibility.error;
-    const policy = pushPolicy(new Date(), prefs.data, device.data?.sound_enabled ?? false);
+    if (device.error || prefs.error || notice.error || eligibility.error || sound.error) throw device.error ?? prefs.error ?? notice.error ?? eligibility.error ?? sound.error;
+    // ₹749 owners always hear vehicle bells; ₹349 and others get a silent screen notice unless they chose sound.
+    const policy = pushPolicy(new Date(), prefs.data, noticeSoundOn(sound.data, device.data?.sound_enabled ?? false));
     if (!eligibility.data || !device.data || !notice.data || !policy.allowed) {
       const skipped = await db.from('push_deliveries').update({ status: 'skipped', updated_at: new Date().toISOString() }).eq('id', row.id);
       if (skipped.error) throw skipped.error;

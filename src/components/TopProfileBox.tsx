@@ -11,6 +11,7 @@ import { useRouterState } from '@tanstack/react-router';
 import { PROFILE_ACCESS_MESSAGE } from '@/lib/profile-access';
 import { Prime99Payment } from '@/components/Prime99Payment';
 import { AdminChatButton } from '@/components/AdminChatButton';
+import { AdminBellNotifications } from '@/components/AdminBellNotifications';
 import { AdminInbox } from '@/components/AdminInbox';
 
 export function useProfileAccess() {
@@ -42,6 +43,7 @@ export function TopProfileBox({ compact = false }: { compact?: boolean }) {
     {open !== 'payment' && <Button type="button" variant="ghost" className="h-auto min-h-11 w-full justify-center gap-2 whitespace-normal px-2 py-2 text-sm" aria-controls="home-payment-details" onClick={() => setSelected('payment')}><Plus className="size-4 shrink-0" />మీ పేమెంట్ స్కానర్ అటాచ్ చేయండి</Button>}
     {open === 'payment' && <div id="home-payment-details"><Prime99Payment compact />{!loading && !me && <GoogleSignIn />}</div>}
     {open === 'profile' && <div id="home-profile-details">
+      {me?.isAdmin && <AdminBellNotifications />}
       {me?.isAdmin && <AdminInbox />}
       {me && <div className="mb-3"><AdminChatButton /></div>}
       <p className="mb-3 text-lg">{PROFILE_ACCESS_MESSAGE}</p>

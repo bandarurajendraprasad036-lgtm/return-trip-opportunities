@@ -27,7 +27,8 @@ import { BELL_BOARD_REFRESH_MS } from '@/lib/bell-board-refresh';
 import { builtinMain, useAppCategories, type BuiltinCategoryKey } from '@/lib/app-categories';
 import { CustomCategoryGrid } from '@/components/CustomCategoryGrid';
 import { blockProfanity } from '@/lib/profanity';
-import { useRoute } from '@/components/RouteMap';
+import { RouteMapView, useRoute } from '@/components/RouteMap';
+import { useAlongRoute } from '@/lib/use-along-route';
 
 const SECTION_CATEGORY: Record<HomeVehicleSection, BuiltinCategoryKey> = { local: 'goods', return: 'returns', cars: 'cars' };
 const sections: { key: HomeVehicleSection; te: string; en: string; className: string }[] = [
@@ -116,19 +117,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
     },
   });
 
-  const { data: alongRoute } = useQuery({
-    queryKey: ['route-vehicles', route.fromPoint, route.toPoint, route.date ?? ''],
-    enabled: Boolean(route.fromPoint && route.toPoint),
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc('search_route_vehicles', {
-        _from_lat: route.fromPoint!.latitude, _from_lng: route.fromPoint!.longitude,
-        _to_lat: route.toPoint!.latitude, _to_lng: route.toPoint!.longitude,
-        ...(route.date ? { _date: route.date } : {}),
-      });
-      if (error) throw error;
-      return new Set((data ?? []).map(row => row.post_id));
-    },
-  });
+  const { data: alongRoute } = useAlongRoute(route.from, route.to, route.date ?? '', { from: route.fromPoint, to: route.toPoint });
 
   const vehicleRows = homeVehicleResults(posts, { from: route.from, to: route.to, area: '', date: route.date, alongRoute }, today, vehicleSection);
 
@@ -307,6 +296,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
                 <span>రోడ్డు దూరం · Road distance: {displayKm} KM</span>
               </p>
             )}
+            {searched && roadQuery.data && <RouteMapView route={roadQuery.data} />}
           </div>
         )}
 

@@ -1,32 +1,10 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { findPlaces, normalizePlace, placeShards, type PlaceRow, type Coordinates } from '@/lib/india-places';
+import { normalizePlace, type PlaceRow, type Coordinates } from '@/lib/india-places';
+import { searchPlaces } from '@/lib/place-points';
 import { useAdminLists } from '@/lib/admin-lists';
 import { parsePlaceItem } from '@/lib/admin-lists-schema';
-
-// Our own bundled village list (no map, no external lookup); shard files are cached for instant repeat searches.
-const shardCache = new Map<string, Promise<PlaceRow[] | null>>();
-function loadShard(name: string) {
-  let hit = shardCache.get(name);
-  if (!hit) {
-    hit = fetch(`/places/${name}.json`).then(async response => {
-      if (response.status === 404) return null;
-      if (!response.ok) throw new Error('Place list unavailable');
-      return await response.json() as PlaceRow[];
-    });
-    hit.catch(() => shardCache.delete(name));
-    shardCache.set(name, hit);
-  }
-  return hit;
-}
-async function searchPlaces(query: string) {
-  for (const name of placeShards(query)) {
-    const rows = await loadShard(name);
-    if (rows) return findPlaces(rows, query);
-  }
-  return [];
-}
 
 export function IndiaPlaceInput({
   id,

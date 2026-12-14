@@ -1843,6 +1843,7 @@ export type Database = {
       }
       notification_preferences: {
         Row: {
+          vehicle_bell_sound: boolean
           always_on: boolean
           daily_limit: number | null
           enabled: boolean
@@ -1853,6 +1854,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          vehicle_bell_sound?: boolean
           always_on?: boolean
           daily_limit?: number | null
           enabled?: boolean
@@ -1862,6 +1864,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          vehicle_bell_sound?: boolean
           always_on?: boolean
           daily_limit?: number | null
           enabled?: boolean
@@ -1882,6 +1885,7 @@ export type Database = {
       }
       notifications: {
         Row: {
+          return_route_post: string | null
           app_call_id: string | null
           bell_actor: string | null
           bell_demand: string | null
@@ -1898,6 +1902,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          return_route_post?: string | null
           app_call_id?: string | null
           bell_actor?: string | null
           bell_demand?: string | null
@@ -1913,6 +1918,7 @@ export type Database = {
           vehicle_bell?: boolean
         }
         Update: {
+          return_route_post?: string | null
           app_call_id?: string | null
           bell_actor?: string | null
           bell_demand?: string | null
@@ -3659,6 +3665,7 @@ export type Database = {
       }
       vehicle_bell_demands: {
         Row: {
+          trip_date: string | null
           category: string
           display_name: string
           from_place: string
@@ -3671,6 +3678,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          trip_date?: string | null
           category: string
           display_name: string
           from_place: string
@@ -3682,6 +3690,7 @@ export type Database = {
           vehicle_type: string
         }
         Update: {
+          trip_date?: string | null
           category?: string
           display_name?: string
           from_place?: string
@@ -3933,6 +3942,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      notice_sound: { Args: { _notice: string }; Returns: string }
+      call_overrides_choices: { Args: { _call: string }; Returns: boolean }
+      notify_route_owners: { Args: { _demand: string; _from_lat: number; _from_lng: number; _to_lat: number; _to_lng: number }; Returns: number }
+      my_latest_vehicle_demand: { Args: Record<PropertyKey, never>; Returns: string | null }
+      plan_tier: { Args: { _user: string }; Returns: string }
       area_pioneer_slots: { Args: { _town: string }; Returns: number }
       award_my_opportunity: { Args: Record<PropertyKey, never>; Returns: Json }
       dispatch_award_opportunity_notices: { Args: Record<PropertyKey, never>; Returns: number }
@@ -4047,6 +4061,22 @@ export type Database = {
         Returns: Json
       }
       admin_remove_account_data: { Args: { _user: string }; Returns: undefined }
+      admin_recent_bells: {
+        Args: { _limit?: number }
+        Returns: {
+          actor_id: string
+          detail: string
+          full_name: string
+          id: string
+          kind: string
+          phone: string
+          photo: string
+          post_id: string | null
+          rang_at: string
+          section: string
+          trip_date: string | null
+        }[]
+      }
       admin_remove_bell_row: {
         Args: { _id: string; _section: string; _source: string }
         Returns: boolean
@@ -4381,6 +4411,7 @@ export type Database = {
           own: boolean
           phone: string
           photo: string
+          trip_date: string | null
           rang_at: string
           shown: boolean
         }[]
@@ -4491,7 +4522,7 @@ export type Database = {
       my_plan_tier: { Args: Record<PropertyKey, never>; Returns: string }
       my_bells_left_today: { Args: Record<PropertyKey, never>; Returns: number }
       area_free_slots_left: { Args: { _town: string }; Returns: number }
-      admin_grant_plan: { Args: { _amount: number; _enable: boolean; _user: string }; Returns: undefined }
+      admin_grant_plan: { Args: { _amount: number; _enable: boolean; _months?: number; _user: string }; Returns: undefined }
       my_notification_quota: { Args: Record<PropertyKey, never>; Returns: Json }
       my_payment_verification_pending: {
         Args: Record<PropertyKey, never>
@@ -4734,6 +4765,10 @@ export type Database = {
       ring_post: { Args: { _post_id: string }; Returns: string }
       ring_service: { Args: { _owner: string }; Returns: string }
       ring_vehicle_board: { Args: { _demand: string }; Returns: string }
+      ring_vehicle_demand_on_date: {
+        Args: { _category?: string; _date: string; _from?: string; _name_consent?: boolean; _post?: string; _to?: string; _vehicle?: string }
+        Returns: string
+      }
       ring_vehicle_demand: {
         Args: {
           _category?: string
