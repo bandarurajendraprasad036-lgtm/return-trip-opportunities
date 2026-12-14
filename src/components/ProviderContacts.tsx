@@ -7,6 +7,7 @@ import { MIN_PROVIDER_CONTACTS, validProviderContacts, type ProviderContactInput
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
+import { sendProviderContactsWhatsApp } from '@/lib/whatsapp-notify';
 
 const empty = (): ProviderContactInput => ({ town: '', service: '', mobile: '', consent: false });
 
@@ -146,6 +147,7 @@ export function ProviderContacts({ admin = false }: { admin?: boolean }) {
                 try {
                   const result = await supabase.rpc('submit_provider_contacts', { _rows: rows });
                   if (result.error) throw result.error;
+                  if (result.data) sendProviderContactsWhatsApp(result.data);
                   setRows([empty()]);
                   await qc.invalidateQueries({ queryKey: ['provider-contact-batches'] });
                   toast.success('నంబర్లు పరిశీలనకు పంపాం; అడ్మిన్ ఆమోదం తర్వాత 1 నెల ఉచిత గంట యాక్టివేట్ అవుతుంది');
