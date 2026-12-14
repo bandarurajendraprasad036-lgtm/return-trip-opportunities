@@ -86,9 +86,12 @@ export function CallManager() {
             const allowed = await supabase.rpc('can_call_member', { _other: row.sender_id });
             const c = await supabase.from('app_calls').select('video,ended_at').eq('id', row.call_id).single();
             const choices = readCommunicationChoices(me.id);
-            if (allowed.error || !allowed.data || c.error || c.data.ended_at || !(c.data.video ? choices.video : choices.voice)) continue;
+            // A ₹749 caller's call rings even when this person turned that call type (or the bell) off.
+            const override = await supabase.rpc('call_overrides_choices', { _call: row.call_id });
+            const forced = !override.error && override.data === true;
+            if (allowed.error || !allowed.data || c.error || c.data.ended_at || !(forced || (c.data.video ? choices.video : choices.voice))) continue;
             call.current = row.call_id; peer.current = row.sender_id; pending.current = { sdp: s.sdp, video: c.data.video };
-            setVideo(c.data.video); setState('ringing'); enableBellAudio(); if (choices.bell) playBell();
+            setVideo(c.data.video); setState('ringing'); enableBellAudio(); if (forced || choices.bell) playBell();
           } else if (row.call_id === call.current) {
             if (row.kind === 'answer' && s.sdp && pc.current) { await pc.current.setRemoteDescription(s.sdp); await applyCandidates(pc.current); }
             else if (row.kind === 'ice' && s.ice) { if (pc.current?.remoteDescription) await pc.current.addIceCandidate(s.ice); else candidates.current.push(s.ice); }

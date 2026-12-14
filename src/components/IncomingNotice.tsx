@@ -14,7 +14,7 @@ import { BELL_BOARD_REFRESH_MS } from '@/lib/bell-board-refresh';
 import { readCommunicationChoices } from '@/lib/dashboard-communications';
 
 export function IncomingNotice({ userId }: { userId: string }) {
-  const [notice, setNotice] = useState<{ body: string; sender?: string | undefined; post?: string | undefined; payment?: boolean; id?: string; vehicleBell?: boolean; callEvent?: boolean } | null>(null);
+  const [notice, setNotice] = useState<{ body: string; sender?: string | undefined; post?: string | undefined; payment?: boolean; id?: string; vehicleBell?: boolean; callEvent?: boolean; sound?: string | null } | null>(null);
   const { muted, change } = useBellSound();
   useEffect(() => {
     let active = true;
@@ -30,7 +30,9 @@ export function IncomingNotice({ userId }: { userId: string }) {
       if (preferences.error || !pushPolicy(new Date(),preferences.data,false).allowed) return;
       if (active && screenNoticeAllowed(!!next.id, !free?.error && free?.data === true, !eligibility.error && (eligibility.data as { alerts_ready?: boolean })?.alerts_ready === true)) {
         if (next.id) { if (seen.has(next.id)) return; seen.add(next.id); }
-        setNotice(next);
+        const sound = next.id ? await supabase.rpc('notice_sound', { _notice: next.id }) : null;
+        if (!active) return;
+        setNotice({ ...next, sound: sound && !sound.error ? sound.data : null });
       }
     };
     void listenForegroundPush(id => {
@@ -63,7 +65,11 @@ export function IncomingNotice({ userId }: { userId: string }) {
     }, BELL_BOARD_REFRESH_MS);
     return () => { active = false; clearInterval(timer); stopPush?.(); setNotice(null); void supabase.removeChannel(channel); };
   }, [userId]);
-  useEffect(() => { if (notice && readCommunicationChoices(userId).bell) playBell(); }, [notice, userId]);
+  // ₹749: vehicle bells always ring ('force'); ₹349 and others: screen only ('silent') unless they chose sound.
+  useEffect(() => {
+    if (!notice || notice.sound === 'silent') return;
+    if (notice.sound === 'force' || readCommunicationChoices(userId).bell) playBell();
+  }, [notice, userId]);
   const toggleSound=()=>change(muted);
   if (!notice) return null;
   return <aside role="status" className="fixed right-3 top-3 z-50 w-[min(320px,calc(100%-24px))] rounded-lg border border-secondary bg-card p-3 shadow-card">

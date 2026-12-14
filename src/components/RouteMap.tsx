@@ -59,7 +59,10 @@ export function RouteMapView({ route, fromLabel = 'బయలుదేరే చ�
 
   return failed
     ? <p role="alert" className="text-sm">మ్యాప్ రాలేదు; దూరం, సమయం పైన ఉన్నాయి</p>
-    : <div ref={container} className="h-64 w-full overflow-hidden rounded-lg border" role="img" aria-label="రూట్ మ్యాప్" />;
+    : <div className="flex flex-col gap-1">
+        <div ref={container} className="h-64 w-full overflow-hidden rounded-lg border" role="img" aria-label="రూట్ మ్యాప్" />
+        <p className="text-xs text-muted-foreground">గమనిక: కొన్ని మొబైల్స్‌లో maps రాకపోవచ్చు; దూరం, సమయం పైన ఉన్నాయి.</p>
+      </div>;
 }
 
 export function RouteSummary({ route }: { route: RouteResult }) {

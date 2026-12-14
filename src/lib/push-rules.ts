@@ -9,6 +9,10 @@ export function pushPolicy(now: Date, preference: PushPreference | null, sound: 
   if (preference?.always_on) return { allowed: preference.enabled !== false, silent: !sound };
   return { allowed: notificationWindowOpen(now, preference?.timezone ?? 'Asia/Kolkata') && preference?.enabled !== false && !inQuietHours(now, preference?.timezone ?? 'Asia/Kolkata', preference?.quiet_start ?? null, preference?.quiet_end ?? null), silent: !sound || isBellNight(now) };
 }
+/** Server sound decision for a notice: 'force' rings (₹749), 'silent' is screen only, 'choice' follows the phone's sound switch. */
+export function noticeSoundOn(decision: string | null | undefined, deviceSound: boolean) {
+  return decision === 'force' || (decision !== 'silent' && deviceSound);
+}
 export function pushFailure(status: number, body: string) {
   let code = '';
   try { const data = JSON.parse(body); code = data.error?.details?.find((d: { errorCode?: string }) => d.errorCode)?.errorCode ?? ''; } catch { /* Provider may return plain text. */ }
