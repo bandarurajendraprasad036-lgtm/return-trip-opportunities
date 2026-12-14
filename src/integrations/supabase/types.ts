@@ -3659,6 +3659,7 @@ export type Database = {
       }
       vehicle_bell_demands: {
         Row: {
+          trip_date: string | null
           category: string
           display_name: string
           from_place: string
@@ -3671,6 +3672,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          trip_date?: string | null
           category: string
           display_name: string
           from_place: string
@@ -3682,6 +3684,7 @@ export type Database = {
           vehicle_type: string
         }
         Update: {
+          trip_date?: string | null
           category?: string
           display_name?: string
           from_place?: string
@@ -4047,6 +4050,22 @@ export type Database = {
         Returns: Json
       }
       admin_remove_account_data: { Args: { _user: string }; Returns: undefined }
+      admin_recent_bells: {
+        Args: { _limit?: number }
+        Returns: {
+          actor_id: string
+          detail: string
+          full_name: string
+          id: string
+          kind: string
+          phone: string
+          photo: string
+          post_id: string | null
+          rang_at: string
+          section: string
+          trip_date: string | null
+        }[]
+      }
       admin_remove_bell_row: {
         Args: { _id: string; _section: string; _source: string }
         Returns: boolean
@@ -4381,6 +4400,7 @@ export type Database = {
           own: boolean
           phone: string
           photo: string
+          trip_date: string | null
           rang_at: string
           shown: boolean
         }[]
@@ -4734,6 +4754,10 @@ export type Database = {
       ring_post: { Args: { _post_id: string }; Returns: string }
       ring_service: { Args: { _owner: string }; Returns: string }
       ring_vehicle_board: { Args: { _demand: string }; Returns: string }
+      ring_vehicle_demand_on_date: {
+        Args: { _category?: string; _date: string; _from?: string; _name_consent?: boolean; _post?: string; _to?: string; _vehicle?: string }
+        Returns: string
+      }
       ring_vehicle_demand: {
         Args: {
           _category?: string

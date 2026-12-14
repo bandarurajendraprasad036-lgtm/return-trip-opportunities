@@ -9,10 +9,11 @@ export function vehicleSearchFrom(from: string, area: string) {
   // An explicit route wins over the saved work/service village preference.
   return from.trim() || area.trim();
 }
-export function vehiclePageRows(posts: Post[], kind: VehiclePageKind, from = '', to = '', date = '') {
+/** `alongRoute`: return vehicles whose road covers the searched towns (see useAlongRoute), shown even when the names differ. */
+export function vehiclePageRows(posts: Post[], kind: VehiclePageKind, from = '', to = '', date = '', alongRoute?: ReadonlySet<string>) {
   const norm = (v: string | null | undefined) => v?.trim().toLocaleLowerCase() || '';
   return posts.filter(p => p.module === 'vehicle' && jobIsVisible(p)
-    && (!from || norm(p.from_place).includes(norm(from))) && (!to || norm(p.to_place).includes(norm(to)))
+    && ((kind !== 'goods' && alongRoute?.has(p.id)) || ((!from || norm(p.from_place).includes(norm(from))) && (!to || norm(p.to_place).includes(norm(to)))))
     && (!date || p.trip_date === date)
     && (kind === 'cars' ? isCar(p.vehicle_type) : !isCar(p.vehicle_type)
       && (kind === 'goods' ? !!norm(p.from_place) && norm(p.from_place) === norm(p.to_place) : norm(p.from_place) !== norm(p.to_place))));

@@ -17,6 +17,7 @@ import { VehicleDemandBell } from '@/components/VehicleDemandBell';
 import { useMasterArea } from '@/lib/master-area';
 import { BELL_BOARD_REFRESH_MS } from '@/lib/bell-board-refresh';
 import { IncomingBellList } from '@/components/IncomingBellList';
+import { useAlongRoute } from '@/lib/use-along-route';
 import { GOODS_CAPACITY_CATEGORIES, GOODS_CAPACITY_HINT } from '@/lib/load-options';
 import { useLanguage } from '@/lib/language';
 
@@ -30,7 +31,9 @@ function Vehicles() {
   const search = Route.useSearch();
   const { data: categories = [] } = useAddedCategories(search.category);
   const { data: appCategories = [] } = useAppCategories();
-  const catalog = search.category === 'goods' ? GOODS_CAPACITY_CATEGORIES : builtinSubs(appCategories, search.category).map(categoryLabel);
+  // Local and return goods vehicles are listed by load capacity instead of vehicle names.
+  const byCapacity = search.category !== 'cars';
+  const catalog = byCapacity ? GOODS_CAPACITY_CATEGORIES : builtinSubs(appCategories, search.category).map(categoryLabel);
   const { data: me } = useMe();
   const language = useLanguage();
   const [area] = useMasterArea(search.from);
@@ -40,7 +43,8 @@ function Vehicles() {
   const [carMode, setCarMode] = useState<'advance' | 'return'>('advance');
   const instant = search.category === 'goods';
   const { data: posts = [], isError, isPending, refetch } = useQuery({ queryKey: ['vehicle-page-posts',me?.id], refetchInterval: BELL_BOARD_REFRESH_MS, queryFn: async () => { const result = await supabase.from('posts').select(POST_LIST_COLUMNS).eq('module','vehicle').eq('status','active').order('created_at',{ ascending: false }); if (result.error) throw result.error; return result.data as Post[]; } });
-  const rows = vehiclePageRows(posts, search.category, from, search.to, instant ? '' : date).filter(p => search.category !== 'cars' || carMode === 'advance' || (p.from_place ?? '').trim().toLowerCase() !== (p.to_place ?? '').trim().toLowerCase());
+  const { data: alongRoute } = useAlongRoute(from, search.to, instant ? '' : date, undefined, !instant);
+  const rows = vehiclePageRows(posts, search.category, from, search.to, instant ? '' : date, alongRoute).filter(p => search.category !== 'cars' || carMode === 'advance' || (p.from_place ?? '').trim().toLowerCase() !== (p.to_place ?? '').trim().toLowerCase());
   const display = vehicleDisplay(paid, isPending, isError, rows.length);
   return <div className="space-y-3 p-4"><h2 className="text-xl font-bold">{search.category === 'cars' ? 'స్థానిక కార్ల బుకింగ్ · Local cars booking' : search.category === 'returns' ? 'తిరిగి & ముందస్తు సరకు వాహనాలు · Return & advance goods' : 'స్థానిక సరకు వాహన బుకింగ్ · Local goods booking'}</h2>
     {(search.from || search.to) && <p>{search.from} → {search.to}</p>}
@@ -48,9 +52,9 @@ function Vehicles() {
     {instant ? <p className="text-muted-foreground">ఇప్పటికప్పుడు బుక్ చేసే వాహనాలు · Instant booking vehicles</p> : <><Label htmlFor="vehicle-date">వాహన తేదీ · Vehicle date</Label><Input id="vehicle-date" type="date" value={date} onChange={e => setDate(e.target.value)} /><Button variant="ghost" onClick={() => setDate('')}>అన్ని తేదీలు · All dates</Button></>}
     {isPending && <p role="status">వస్తున్నాయి · Loading</p>}{isError && <Button onClick={() => void refetch()}>మళ్లీ చూడండి · Retry</Button>}
     <p translate="no" className="text-sm">{from}</p>
-    {(display.showCatalog || categories.length > 0) && <ul className="space-y-2">{categoryNames(display.showCatalog ? catalog : [], categories).map(name => <li key={name} className="flex items-center justify-between gap-3 rounded-lg border bg-card p-3"><div className="min-w-0"><p className="text-lg font-bold" translate="no">{search.category === 'goods' ? `${name} 🔔` : name}</p><p className="text-sm text-muted-foreground">{paid ? 'వాహన రకం మాత్రమే; ఈ ఎంపికకు నమోదైన వాహనం లేదు · Category, not an available listing' : 'వాహన రకం మాత్రమే'}</p></div><VehicleDemandBell category={search.category} from={from} to={search.to} vehicle={name} /></li>)}</ul>}
+    {(display.showCatalog || categories.length > 0) && <ul className="space-y-2">{categoryNames(display.showCatalog ? catalog : [], categories).map(name => <li key={name} className="flex items-center justify-between gap-3 rounded-lg border bg-card p-3"><div className="min-w-0"><p className="text-lg font-bold" translate="no">{byCapacity ? `${name} 🔔` : name}</p><p className="text-sm text-muted-foreground">{paid ? 'వాహన రకం మాత్రమే; ఈ ఎంపికకు నమోదైన వాహనం లేదు · Category, not an available listing' : 'వాహన రకం మాత్రమే'}</p></div><VehicleDemandBell category={search.category} from={from} to={search.to} vehicle={name} date={instant ? undefined : date || undefined} /></li>)}</ul>}
     <IncomingBellList section={search.category} />
     {rows.map(post => <PostCard key={post.id} post={post} meId={me?.id} />)}
-    <AddCategoryBox label={search.category === 'goods' ? '+ Add Category' : 'కేటగిరి చేర్చండి'} section={search.category} placeholder={search.category === 'goods' ? GOODS_CAPACITY_HINT[language] ?? GOODS_CAPACITY_HINT['en'] : undefined} />
+    <AddCategoryBox label={byCapacity ? '+ Add Category' : 'కేటగిరి చేర్చండి'} section={search.category} placeholder={byCapacity ? GOODS_CAPACITY_HINT[language] ?? GOODS_CAPACITY_HINT['en'] : undefined} />
   </div>;
 }

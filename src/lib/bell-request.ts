@@ -26,6 +26,7 @@ export function bellErrorMessage(error: unknown) {
   const message = errorText(error);
   if (message.includes('PROFILE_REQUIRED')) return PROFILE_ACCESS_MESSAGE;
   if (message.includes('ACCOUNT_UNAVAILABLE')) return 'మీ ఖాతాకు అనుమతి లేదు; నిర్వాహకులను సంప్రదించండి';
+  if (message.includes('INVALID_TRIP_DATE')) return 'ఈరోజు లేదా రాబోయే తేదీ (ఒక సంవత్సరం లోపు) ఎంచుకోండి';
   if (message.includes('DAILY_BELL_LIMIT')) return 'ఈ రోజుకు 3 గంటల పరిమితి అయిపోయింది. రేపు మళ్ళీ గంట కొట్టండి.';
   if (message.includes('BELL_LIMIT_REACHED')) return BELL_LIMIT_MESSAGE;
   if (/SUBSCRIPTION_REQUIRED|PAID_BELL_REQUIRED|GOODS_MEMBERSHIP_REQUIRED|SERVICE_PLAN_ONLY/.test(message)) { showSubscriptionNotice(); return SUBSCRIPTION_MESSAGE; }

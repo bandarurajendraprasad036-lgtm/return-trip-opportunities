@@ -13,7 +13,7 @@ import { playTapBell } from '@/lib/bell';
 import { bellErrorMessage, OWN_POST_MESSAGE, requireCompleteProfile, retryBell, signedInUserId } from '@/lib/bell-request';
 import { VEHICLE_BELL_ROLE_LABELS, vehicleBellLabel, vehicleDemandCategory, type VehicleBellRole } from '@/lib/vehicle-demand';
 
-export function VehicleDemandBell({ postId, ownerId, postRoute, category, from, to, vehicle }: { postId?: string; ownerId?: string; postRoute?: { from_place: string | null; to_place: string | null; vehicle_type: string | null }; category?: VehiclePageKind; from?: string; to?: string; vehicle?: string }) {
+export function VehicleDemandBell({ postId, ownerId, postRoute, category, from, to, vehicle, date }: { date?: string | undefined; postId?: string; ownerId?: string; postRoute?: { from_place: string | null; to_place: string | null; vehicle_type: string | null }; category?: VehiclePageKind; from?: string; to?: string; vehicle?: string }) {
   const nav = useNavigate();
   const [consent, setConsent] = useState(false), [payment, setPayment] = useState(false), [busy, setBusy] = useState(false);
   const [role, setRole] = useState<VehicleBellRole | null>(null);
@@ -35,7 +35,9 @@ export function VehicleDemandBell({ postId, ownerId, postRoute, category, from, 
       await requireCompleteProfile();
       const baseVehicle = vehicle ?? postRoute?.vehicle_type ?? '';
       const vehicleValue = vehicleBellLabel(baseVehicle, role);
-      await retryBell(() => supabase.rpc('ring_vehicle_demand', { ...(postId ? { _post: postId, _vehicle: vehicleValue } : { _category: category ?? 'goods', _from: from ?? '', _to: to ?? '', _vehicle: vehicleValue }), _name_consent: false }));
+      const args = { ...(postId ? { _post: postId, _vehicle: vehicleValue } : { _category: category ?? 'goods', _from: from ?? '', _to: to ?? '', _vehicle: vehicleValue }), _name_consent: false };
+      // A chosen future day is kept with the bell, so the owner's list shows that day, not today.
+      await retryBell(() => !postId && date ? supabase.rpc('ring_vehicle_demand_on_date', { ...args, _date: date }) : supabase.rpc('ring_vehicle_demand', args));
       setConsent(false);
       setRole(null);
       if (from) rememberAreaIfEmpty(from);

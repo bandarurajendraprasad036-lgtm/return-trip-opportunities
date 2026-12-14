@@ -11,6 +11,8 @@ const input = z.object({
   to: z.string().trim().min(1).max(80),
   fromPoint: point.nullish(),
   toPoint: point.nullish(),
+  fromHint: point.nullish(),
+  toHint: point.nullish(),
   postId: z.string().uuid().nullish(),
 }).strict();
 
@@ -84,8 +86,8 @@ export const getRoute = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => input.parse(data))
   .handler(async ({ data }): Promise<RouteResult | null> => {
     const saved = data.postId ? await postPoints(data.postId) : null;
-    const from = data.fromPoint ?? saved?.from ?? await geocode(data.from);
-    const to = data.toPoint ?? saved?.to ?? await geocode(data.to);
+    const from = data.fromPoint ?? saved?.from ?? data.fromHint ?? await geocode(data.from);
+    const to = data.toPoint ?? saved?.to ?? data.toHint ?? await geocode(data.to);
     if (!from || !to) return null;
     const key = [from.latitude, from.longitude, to.latitude, to.longitude].map(value => value.toFixed(4)).join(',');
     if (routeCache.has(key)) return routeCache.get(key) ?? null;
