@@ -55,7 +55,7 @@ export function IndiaPlaceInput({
   const rows = useMemo(() => {
     const hidden = new Set((adminLists?.places?.removed ?? []).map(normalizePlace));
     const query = normalizePlace(value);
-    const extra: PlaceRow[] = query.length < 2 ? [] : (adminLists?.places?.added ?? [])
+    const extra: PlaceRow[] = Array.from(query).length < 2 ? [] : (adminLists?.places?.added ?? [])
       .map(parsePlaceItem)
       .filter(place => place !== null && normalizePlace(place.name).startsWith(query) && !hidden.has(normalizePlace(place.name)))
       .map(place => [`admin:${place!.name}`, place!.name, '', '', place!.latitude, place!.longitude, [], 0]);
@@ -68,7 +68,7 @@ export function IndiaPlaceInput({
   const [visibleCount, setVisibleCount] = useState(250);
 
   useEffect(() => {
-    if (!open || value.trim().length < 2) {
+    if (!open || Array.from(value.trim()).length < 2) {
       setRows([]);
       setLoading(false);
       return;

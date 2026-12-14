@@ -663,6 +663,12 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_plan_grants: {
+        Row: { amount: number; ends_at: string; granted_by: string | null; id: string; revoked_at: string | null; starts_at: string; user_id: string }
+        Insert: { amount: number; ends_at?: string; granted_by?: string | null; id?: string; revoked_at?: string | null; starts_at?: string; user_id: string }
+        Update: { amount?: number; ends_at?: string; granted_by?: string | null; id?: string; revoked_at?: string | null; starts_at?: string; user_id?: string }
+        Relationships: []
+      }
       app_settings: {
         Row: {
           key: string
@@ -1837,6 +1843,7 @@ export type Database = {
       }
       notification_preferences: {
         Row: {
+          always_on: boolean
           daily_limit: number | null
           enabled: boolean
           quiet_end: string | null
@@ -1846,6 +1853,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          always_on?: boolean
           daily_limit?: number | null
           enabled?: boolean
           quiet_end?: string | null
@@ -1854,6 +1862,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          always_on?: boolean
           daily_limit?: number | null
           enabled?: boolean
           quiet_end?: string | null
@@ -4479,6 +4488,10 @@ export type Database = {
         }[]
       }
       my_membership_price: { Args: Record<PropertyKey, never>; Returns: number }
+      my_plan_tier: { Args: Record<PropertyKey, never>; Returns: string }
+      my_bells_left_today: { Args: Record<PropertyKey, never>; Returns: number }
+      area_free_slots_left: { Args: { _town: string }; Returns: number }
+      admin_grant_plan: { Args: { _amount: number; _enable: boolean; _user: string }; Returns: undefined }
       my_notification_quota: { Args: Record<PropertyKey, never>; Returns: Json }
       my_payment_verification_pending: {
         Args: Record<PropertyKey, never>

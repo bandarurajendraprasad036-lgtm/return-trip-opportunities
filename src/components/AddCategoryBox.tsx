@@ -22,7 +22,7 @@ export function useAddedCategories(section: CategorySection) {
   } });
 }
 
-export function AddCategoryBox({ label, section }: { label: string; section: CategorySection }) {
+export function AddCategoryBox({ label, section, placeholder = 'కొత్త రకం పేరు' }: { label: string; section: CategorySection; placeholder?: string | undefined }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -42,7 +42,7 @@ export function AddCategoryBox({ label, section }: { label: string; section: Cat
   };
   return <div className="space-y-3 border-2 border-dashed border-primary p-3 rounded-lg">
     <Button variant="ghost" className="h-auto min-h-12 w-full justify-start whitespace-normal text-left text-lg font-bold text-primary" aria-expanded={open} onClick={() => setOpen(value => !value)}><PlusCircle className="size-7 shrink-0" />{label}</Button>
-    {open && <form onSubmit={event => { event.preventDefault(); void submit(); }} className="flex items-center gap-2"><Input aria-label="కొత్త రకం పేరు" placeholder="కొత్త రకం పేరు" value={name} onChange={event => setName(event.target.value)} maxLength={40} translate="no" disabled={busy} className="min-w-0 flex-1" /><Button type="submit" size="icon" aria-label="రకం చేర్చండి" disabled={busy || name.trim().length < 2}><PlusCircle /></Button></form>}
+    {open && <form onSubmit={event => { event.preventDefault(); void submit(); }} className="flex items-center gap-2"><Input aria-label={placeholder} placeholder={placeholder} value={name} onChange={event => setName(event.target.value)} maxLength={40} translate="no" disabled={busy} className="min-w-0 flex-1" /><Button type="submit" size="icon" aria-label="రకం చేర్చండి" disabled={busy || name.trim().length < 2}><PlusCircle /></Button></form>}
     {open && categories.map(row => <div key={row.id} className="flex items-center gap-2"><span translate="no" className="min-w-0 flex-1 break-words">{row.name}</span><AdminBellRowAction id={row.id} source="category" section={section} /></div>)}
   </div>;
 }

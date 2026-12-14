@@ -43,3 +43,17 @@ export const CAR_NAMES = [
   'Tata Indica', 'Tata Tiago', 'Tata Nexon', 'Tata Punch', 'Tata Sumo',
   'Honda City', 'Honda Amaze', 'Kia Carens', 'Kia Seltos', 'Renault Kwid', 'Renault Triber', 'Tempo Traveller',
 ];
+
+/** Goods vehicles are chosen by carrying capacity, not by vehicle name. */
+export const GOODS_CAPACITY_CATEGORIES = [
+  '100 (క్వింటల్)', '500 (క్వింటల్)', '1 ton (1000 kgs)', '2 ton (2000 kgs)',
+  '3 ton (3000 kgs)', '5 ton (5000 kgs)', '10 ton (10,000 kgs)', '20 ton (20,000 kgs)',
+];
+
+/** Hint in the goods "+ Add Category" box, in the visitor's chosen language. */
+export const GOODS_CAPACITY_HINT: Record<string, string> = {
+  te: 'మీ సరుకు సామర్థ్యం తెలియజేయండి',
+  en: 'Tell us your goods capacity',
+  hi: 'अपने माल की क्षमता बताएं',
+  mr: 'तुमच्या मालाची क्षमता सांगा',
+};

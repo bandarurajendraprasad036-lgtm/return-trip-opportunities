@@ -1,6 +1,6 @@
 import { BELL_BOARD_LABELS } from '@/lib/bell-board';
 import { POST_LIST_COLUMNS } from '@/lib/post-access';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { MapPin, Route, Search, X } from 'lucide-react';
@@ -27,6 +27,7 @@ import { BELL_BOARD_REFRESH_MS } from '@/lib/bell-board-refresh';
 import { builtinMain, useAppCategories, type BuiltinCategoryKey } from '@/lib/app-categories';
 import { CustomCategoryGrid } from '@/components/CustomCategoryGrid';
 import { blockProfanity } from '@/lib/profanity';
+import { useRoute } from '@/components/RouteMap';
 
 const SECTION_CATEGORY: Record<HomeVehicleSection, BuiltinCategoryKey> = { local: 'goods', return: 'returns', cars: 'cars' };
 const sections: { key: HomeVehicleSection; te: string; en: string; className: string }[] = [
@@ -35,22 +36,6 @@ const sections: { key: HomeVehicleSection; te: string; en: string; className: st
   { key: 'cars', te: 'స్థానిక కార్ల సమాచారం', en: 'Local Car Information', className: 'vehicle-choice-car' },
 ];
 
-// Zero-billing approximate road KM between two coordinates
-function estimateRoadKm(a?: Coordinates | null, b?: Coordinates | null): number | null {
-  if (!a || !b) return null;
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const R = 6371;
-  const dLat = toRad(b.latitude - a.latitude);
-  const dLon = toRad(b.longitude - a.longitude);
-  const lat1 = toRad(a.latitude);
-  const lat2 = toRad(b.latitude);
-  const h =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  const straightKm = R * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
-  const roadFactor = straightKm < 40 ? 1.25 : 1.2;
-  return Math.max(1, Math.round(straightKm * roadFactor));
-}
 
 export function HomeListings({ today, settings }: { today: string; settings: HomeSettings }) {
   const [from, setFrom] = useState(settings.fromLocation);
@@ -105,8 +90,16 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
   const searched = Boolean(route.from || route.to);
   const vehiclesUnlocked = Boolean(route.from && route.to);
 
-  const previewKm = useMemo(() => estimateRoadKm(fromCoords, toCoords), [fromCoords, toCoords]);
-  const displayKm = route.km ?? previewKm;
+  // Real road distance (OSRM via getRoute), never a straight-line guess.
+  const roadQuery = useRoute(
+    searched ? route.from : from,
+    searched ? route.to : to,
+    searched ? vehiclesUnlocked : Boolean(fromCoords && toCoords),
+    { from: searched ? route.fromPoint ?? null : fromCoords, to: searched ? route.toPoint ?? null : toCoords },
+  );
+  const roadKm = roadQuery.data?.km ?? null;
+  const roadKmLoading = roadQuery.isFetching && roadKm === null;
+  const displayKm = roadKm;
 
   const { data: posts = [], isLoading, isError } = useQuery({
     queryKey: ['posts'],
@@ -172,7 +165,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
                 >
                   <MapPin className="shrink-0" />
                   <span>
-                    లొకేషన్ చేంజ్ చేసుకోండి మీకు నచ్చిన ప్లేస్ లో మీకు నచ్చిన మా సర్వీస్ ను యూస్ చేసుకోవచ్చు
+                    మా సర్వీసు ఇతర ప్రాంతాల్లో కూడా వాడుకునే అవకాశం ఉంటుంది. కాబట్టి ఇతర ప్రాంతాల్లో వాడుకోవాలంటే ఏ ఏరియా అనేది ఇక్కడ కింద బాక్స్ లో టైపు చేయండి
                   </span>
                 </Button>
                 <p translate="no" className="w-full break-words px-1 text-center text-xs">
@@ -205,7 +198,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
             setRoute({
               from: cleanFrom,
               to: cleanTo,
-              km: estimateRoadKm(fromCoords, toCoords),
+              km: null,
               date: tripDate,
               fromPoint: fromCoords,
               toPoint: toCoords,
@@ -286,7 +279,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
               <div className="flex items-center justify-between gap-2 text-sm">
                 <span className="min-w-0 break-words font-medium">
                   {[route.from, route.to].filter(Boolean).join(' → ')}
-                  {route.km !== null ? ` · సుమారు ${route.km} KM` : ''}
+                  {roadKm !== null ? ` · రోడ్డు దూరం ${roadKm} KM` : roadKmLoading ? ' · దూరం లెక్కిస్తున్నాం…' : ''}
                 </span>
                 <Button
                   type="button"
@@ -311,7 +304,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
             {!searched && displayKm !== null && (
               <p className="flex items-center gap-1 font-medium">
                 <Route className="h-3.5 w-3.5 shrink-0" />
-                <span>అంచనా దూరం: సుమారు {displayKm} KM (100% ఫ్రీ · No Billing)</span>
+                <span>రోడ్డు దూరం · Road distance: {displayKm} KM</span>
               </p>
             )}
           </div>

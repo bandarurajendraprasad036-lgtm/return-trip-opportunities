@@ -16,10 +16,11 @@ describe('Approximate endpoint radius', () => {
 });
 describe('India place suggestions after one or two letters', () => {
   const rows: PlaceRow[] = [['1', 'Mancherial', 'మంచిర్యాల', 'Telangana', 18.8, 79.4, ['Mancherial', 'మంచిర్యాల'], 100]];
-  it('matches one Latin letter from the top list and two from a prefix shard', () => {
+  it('uses the top list for one letter and finds places from two letters', () => {
     expect(placeShard('M')).toBe('top');
     expect(placeShard('Ma')).toBe('6d-61');
-    expect(findPlaces(rows, 'M')[0]?.[1]).toBe('Mancherial');
+    expect(findPlaces(rows, 'M')).toEqual([]);
+    expect(findPlaces(rows, 'ma')[0]?.[1]).toBe('Mancherial');
     expect(findPlaces(rows, 'Ma')[0]?.[4]).toBe(18.8);
   });
   it('preserves Telugu marks and returns no invented result', () => {

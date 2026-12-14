@@ -56,8 +56,15 @@ function chime(ctx: AudioContext, level: number) {
     });
   });
 }
-/** True when the bell may make sound now: not switched off and within the 9:00 AM – 8:30 PM lock. */
-export function bellSoundLive(now = new Date()) { return !bellMuted() && !isBellNight(now); }
+/** True when the bell may make sound now: not switched off, and 24-hour bell on or within 9:00 AM – 8:30 PM. */
+export function bellSoundLive(now = new Date()) { return !bellMuted() && (bell24h() || !isBellNight(now)); }
+const BELL_24H_KEY = 'gayatri-bell-24h';
+/** 24-hour bell on this device: sound at any hour (only no internet stops it). */
+export function bell24h() { try { return safeLocal.getItem(BELL_24H_KEY) === 'yes'; } catch { return false; } }
+export function setBell24h(on: boolean) {
+  try { if (on) safeLocal.setItem(BELL_24H_KEY, 'yes'); else safeLocal.removeItem(BELL_24H_KEY); } catch { /* storage blocked */ }
+  window.dispatchEvent(new Event(BELL_PREFERENCE_EVENT));
+}
 export function stopBell() { if (ringTimer) clearInterval(ringTimer); ringTimer = undefined; }
 /** Incoming alert: repeats like a phone call for 30 seconds. Outside the time lock it stays silent (screen notice only). */
 export function playBell() {

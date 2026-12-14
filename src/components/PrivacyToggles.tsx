@@ -49,5 +49,6 @@ export function PrivacyToggles() {
       <span className="text-lg">{label}: <b>{hidden ? 'దాచారు' : 'కనబడుతుంది'}</b></span>
       <Button type="button" variant={hidden ? 'default' : 'outline'} disabled={busy} className="min-h-11" onClick={() => void toggle(key)}>{hidden ? <><Eye />చూపించు</> : <><EyeOff />దాచు</>}</Button>
     </div>; })}
+    <p className="text-sm leading-relaxed text-muted-foreground">గమనిక: ₹749 ప్లాన్ మెంబర్స్‌కు మీరు దాచినా కూడా మీ పేరు, ఫోటో, మొబైల్ నెంబర్ కనిపిస్తాయి.</p>
   </section>;
 }

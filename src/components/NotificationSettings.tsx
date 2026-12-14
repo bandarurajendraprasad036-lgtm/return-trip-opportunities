@@ -13,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useBellSound } from '@/lib/use-bell-sound';
 import { playTapBell } from '@/lib/bell';
+import { Bell24hSetting } from '@/components/Bell24hSetting';
 
 const SWIGGY_BELL_SOUND_URL = 'http://swiggy-bell.mp3';
 
@@ -50,6 +51,7 @@ export function NotificationSettings() {
 
   return (
     <section className="space-y-4 border-y py-4">
+      <Bell24hSetting />
       <div className="flex items-center justify-between gap-3">
         <span id="dashboard-notification-sound" className="text-lg font-bold">
           నోటిఫికేషన్ గంట శబ్దం

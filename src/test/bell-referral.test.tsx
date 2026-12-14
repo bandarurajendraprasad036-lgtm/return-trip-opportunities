@@ -36,23 +36,24 @@ describe('home bell: mobile + OTP, then vote', () => {
     expect(screen.getByTestId('verify-phone')).toBeTruthy();
     expect(screen.queryByText('OWN123')).toBeNull();
   });
-  it('a verified member who has not voted is taken to vote', async () => {
+  it('a verified member who has not voted chooses Vote Now or Vote Later', async () => {
     state.me = { id: 'owner', profile: { referral_code: 'OWN123' } }; state.voted = false;
     render(<BellJoin />); ring();
-    await waitFor(() => expect(window.location.hash).toBe('#awards'));
+    await waitFor(() => expect(screen.getByText('ఇప్పుడే ఓటు వేయండి · Vote Now')).toBeTruthy());
+    expect(screen.getByText('తర్వాత ఓటు వేస్తాను · Vote Later')).toBeTruthy();
+    fireEvent.click(screen.getByText('ఇప్పుడే ఓటు వేయండి · Vote Now'));
+    expect(window.location.hash).toBe('#awards');
   });
-  it('a verified member who already voted sees their own referral code each time', async () => {
+  it('a verified member who already voted is not asked for referral numbers', async () => {
     state.me = { id: 'owner', profile: { referral_code: 'OWN123' } };
     render(<BellJoin />);
-    for (let i = 0; i < 2; i++) {
-      ring();
-      await waitFor(() => expect(screen.getByText('OWN123')).toBeTruthy());
-      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-    }
+    ring();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByText('OWN123')).toBeNull();
   });
-  it('resumes the referral view after returning to #bell-referral', () => {
+  it('clears an old #bell-referral link without opening the referral view', () => {
     window.history.replaceState(null, '', '/#bell-referral'); state.me = { id: 'owner', profile: { referral_code: 'OWN123' } };
     render(<BellJoin />);
-    expect(screen.getByText('OWN123')).toBeTruthy(); expect(window.location.hash).toBe('');
+    expect(screen.queryByText('OWN123')).toBeNull(); expect(window.location.hash).toBe('');
   });
 });

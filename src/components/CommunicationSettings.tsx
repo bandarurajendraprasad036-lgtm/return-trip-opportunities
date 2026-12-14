@@ -22,5 +22,6 @@ export function CommunicationSettings() {
       if (saveCommunicationChoices(me.id, next)) setChoices(next);
       else toast.error('ఎంపిక నిలవలేదు. మళ్లీ ప్రయత్నించండి');
     }}>{choices[kind] ? 'ఆన్' : 'ఆఫ్'}</Button></div>)}
+    <p className="text-sm leading-relaxed text-muted-foreground">గమనిక: ఇవి ఆఫ్ చేసినా ₹749 ప్లాన్ మెంబర్స్ మీకు గంట, వాయిస్ / వీడియో కాల్ చేయగలరు (మీ నెట్ ఆఫ్ ఉంటే తప్ప).</p>
   </section>;
 }

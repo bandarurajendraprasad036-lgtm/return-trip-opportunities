@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { useMe } from '@/lib/session';
 import { BELL_BOARD_REFRESH_MS } from '@/lib/bell-board-refresh';
 import { displayBellArea, type BellBoardSection } from '@/lib/bell-board';
-import { bellDateTime } from '@/lib/bell-details';
+import { bellDateTime, tripDateLabel } from '@/lib/bell-details';
 
 export function IncomingBellList({ section, post, hideEmpty = false }: { section: BellBoardSection; post?: string | undefined; hideEmpty?: boolean }) {
   const hydrated = useHydrated();
@@ -22,16 +22,24 @@ export function IncomingBellList({ section, post, hideEmpty = false }: { section
       const times = await supabase.rpc('incoming_bell_times', { _section: section, ...(post ? { _post: post } : {}) });
       if (times.error) throw times.error;
       const withTime = <T extends { id: string; source: string }>(row: T) => ({ ...row, rang_at: times.data.find(time => time.id === row.id && time.source === row.source)?.rang_at ?? null });
+      // The booked (future) trip date of the post, shown instead of the day someone rang.
+      const withTripDate = async <T extends { post_id: string | null }>(list: T[]) => {
+        const ids = [...new Set(list.map(row => row.post_id).filter((id): id is string => !!id))];
+        if (!ids.length) return list.map(row => ({ ...row, trip_date: null as string | null }));
+        const trips = await supabase.from('posts').select('id,trip_date').in('id', ids);
+        const dates = new Map((trips.data ?? []).map(trip => [trip.id, trip.trip_date]));
+        return list.map(row => ({ ...row, trip_date: (row.post_id && dates.get(row.post_id)) || null }));
+      };
       if (post) {
         const result = await supabase.rpc('list_post_bell_contacts', { _post: post });
         if (result.error) throw result.error;
-        return result.data.map(withTime);
+        return withTripDate(result.data.map(withTime));
       }
       const result = await supabase.rpc('my_incoming_bell_contacts', { _section: section });
       if (result.error) throw result.error;
       const hidden = await supabase.from('dashboard_dismissals').select('item_id,source').eq('kind', 'bell');
       if (hidden.error) throw hidden.error;
-      return result.data.filter(row => !hidden.data.some(d => d.item_id === row.id && d.source === row.source)).map(row => withTime({ ...row, can_delete: true }));
+      return withTripDate(result.data.filter(row => !hidden.data.some(d => d.item_id === row.id && d.source === row.source)).map(row => withTime({ ...row, can_delete: true })));
     },
   });
   if (!hydrated || (!me && !post)) return null;
@@ -53,9 +61,10 @@ export function IncomingBellList({ section, post, hideEmpty = false }: { section
       const name = row.full_name.trim() || digits || 'వివరాలు దాచారు';
       const canDial = digits.length === 10;
       const dateTime = bellDateTime(row.rang_at);
+      const tripDate = tripDateLabel(row.trip_date);
       return <div key={`${row.source}-${row.id}`} className="flex min-h-20 w-full items-center gap-2 rounded-md border border-primary p-2">
         {row.photo ? <SignedImg src={row.photo} alt="" className="size-16 shrink-0 rounded-full border-2 border-primary object-cover" /> : <span aria-hidden className="flex size-16 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-primary text-3xl font-bold text-primary-foreground">{(name[0] ?? '?').toUpperCase()}</span>}
-        <span className="min-w-0 flex-1 break-words" translate="no"><span className="block text-xl font-bold leading-tight">{name}</span>{digits && name !== digits && <span className="block text-lg font-semibold">{digits}</span>}<span className="block text-sm">{row.need} · {displayBellArea(section, row.area)}</span>{dateTime ? <span className="block text-sm">గంట కొట్టిన తేదీ / సమయం: <time dateTime={row.rang_at ?? undefined}>{dateTime}</time></span> : <span className="block text-sm">గంట కొట్టిన సమయం అందుబాటులో లేదు</span>}</span>
+        <span className="min-w-0 flex-1 break-words" translate="no"><span className="block text-xl font-bold leading-tight">{name}</span>{digits && name !== digits && <span className="block text-lg font-semibold">{digits}</span>}<span className="block text-sm">{row.need} · {displayBellArea(section, row.area)}</span>{tripDate && <span className="block text-base font-bold text-primary">బుకింగ్ తేదీ · Booked for: <time dateTime={row.trip_date ?? undefined}>{tripDate}</time></span>}{dateTime ? <span className="block text-xs text-muted-foreground">గంట కొట్టిన సమయం: <time dateTime={row.rang_at ?? undefined}>{dateTime}</time></span> : <span className="block text-sm">గంట కొట్టిన సమయం అందుబాటులో లేదు</span>}</span>
         <div className="grid shrink-0 grid-cols-2 items-center gap-1 sm:flex">
           <Button size="icon" className="size-11 [&_svg]:size-6" aria-label={`${name} తో చాట్`} onClick={() => void open(row.id, row.source, row.other_id, row.can_delete)}><MessageCircle className="size-6" /></Button>
           {canDial ? <Button asChild size="icon" variant="outline" className="size-11 [&_svg]:size-6"><a href={`https://wa.me/91${digits}`} target="_blank" rel="noopener noreferrer" aria-label={`${name} కు వాట్సాప్ సందేశం`} title="వాట్సాప్ సందేశం"><MessageSquare className="size-6" /></a></Button> : <Button size="icon" variant="outline" className="size-11 [&_svg]:size-6" disabled aria-label="వాట్సాప్ కోసం నంబర్ లేదు"><MessageSquare className="size-6" /></Button>}

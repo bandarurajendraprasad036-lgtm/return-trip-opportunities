@@ -13,12 +13,14 @@ export function placeShards(query: string) {
   return [shardKey(chars, 4), shardKey(chars, 3)];
 }
 export function placeShard(query: string) { return placeShards(query)[0] ?? 'top'; }
+/** Places whose English, Telugu or alternate name starts with the typed text (two letters or more). */
 export function findPlaces(rows: PlaceRow[], query: string) {
   const q = normalizePlace(query);
   if (Array.from(q).length < 2) return [];
   const seen = new Set<string>();
   return rows.filter(row => {
-    if (!normalizePlace(row[1]).startsWith(q)) return false;
+    const names = [row[1], row[2], ...(Array.isArray(row[6]) ? row[6] : [])];
+    if (!names.some(name => typeof name === 'string' && normalizePlace(name).startsWith(q))) return false;
     const key = normalizePlace(row[1]);
     if (seen.has(key)) return false;
     seen.add(key);

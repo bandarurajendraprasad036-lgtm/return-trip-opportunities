@@ -39,3 +39,12 @@ export function inviteErrorMessage(error: unknown) {
   const key = Object.keys(ERRORS).find(k => text.includes(k));
   return key ? ERRORS[key]! : 'ఇప్పుడు కుదరలేదు. మళ్లీ ప్రయత్నించండి.';
 }
+
+/** Every distinct Indian mobile (10 digits starting 6-9) in pasted text or contact numbers, e.g. "+91 98480 12345". */
+export function mobilesFromText(text: string): string[] {
+  const found = new Set<string>();
+  for (const match of text.matchAll(/(?<!\d)(?:(?:\+|00)?91[\s-]?|0)?([6-9](?:[\s-]?\d){9})(?!\d)/g)) {
+    found.add(match[1]!.replace(/\D/g, ''));
+  }
+  return [...found];
+}
