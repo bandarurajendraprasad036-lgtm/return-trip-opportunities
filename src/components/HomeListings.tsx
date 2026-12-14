@@ -29,6 +29,7 @@ import { CustomCategoryGrid } from '@/components/CustomCategoryGrid';
 import { blockProfanity } from '@/lib/profanity';
 import { RouteMapView, useRoute } from '@/components/RouteMap';
 import { useAlongRoute } from '@/lib/use-along-route';
+import { AvailableVehicles } from '@/components/AvailableVehicles';
 
 const SECTION_CATEGORY: Record<HomeVehicleSection, BuiltinCategoryKey> = { local: 'goods', return: 'returns', cars: 'cars' };
 const sections: { key: HomeVehicleSection; te: string; en: string; className: string }[] = [
@@ -120,6 +121,10 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
   const { data: alongRoute } = useAlongRoute(route.from, route.to, route.date ?? '', { from: route.fromPoint, to: route.toPoint });
 
   const vehicleRows = homeVehicleResults(posts, { from: route.from, to: route.to, area: '', date: route.date, alongRoute }, today, vehicleSection);
+  // Every section at once for the list under the route map, each vehicle once.
+  const availableVehicles = searched
+    ? [...new Map(vehicleSections.flatMap(section => homeVehicleResults(posts, { from: route.from, to: route.to, area: '', date: route.date, alongRoute }, today, section.key)).map(post => [post.id, post])).values()]
+    : [];
 
   const status = () => {
     if (!searched) return <p className="home-empty">ఊరి పేరు రాయండి · Enter your place</p>;
@@ -299,6 +304,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
             {searched && roadQuery.data && <RouteMapView route={roadQuery.data} />}
           </div>
         )}
+        {searched && <div className="mt-2"><AvailableVehicles rows={availableVehicles} loading={isLoading} meId={me?.id} /></div>}
 
         {settings.showVehicles && (
           <div className="grid grid-cols-3 gap-2 mt-2" role="group" aria-label="వాహన ఎంపికలు · Vehicle options">
