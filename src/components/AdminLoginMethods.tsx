@@ -4,16 +4,17 @@ import { toast } from 'sonner';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
-import { LOGIN_CONFIG_KEY, parseLoginConfig, type LoginConfig } from '@/lib/login-config';
+import { anyLoginEnabled, LOGIN_CONFIG_KEY, parseLoginConfig, type LoginConfig } from '@/lib/login-config';
 import { PUBLIC_SETTINGS_QUERY } from '@/lib/use-public-settings';
 import { useMe } from '@/lib/session';
 
 const METHODS: { key: keyof LoginConfig; label: string; hint: string }[] = [
   { key: 'enable_google_login', label: 'Google Login', hint: 'Continue with Google · గూగుల్‌తో లాగిన్' },
   { key: 'enable_otp_login', label: 'Mobile SMS OTP Login', hint: 'మొబైల్ నంబర్ + SMS కోడ్' },
+  { key: 'enable_whatsapp_otp_login', label: 'WasenderAPI WhatsApp OTP Login', hint: 'WhatsApp కు 6 అంకెల కోడ్' },
 ];
 
-/** Admin on/off switches for each login method; at least one always stays on. */
+/** Login & Authentication Controls: admin on/off switches for each login method; at least one always stays on. */
 export function AdminLoginMethods() {
   const { data: me } = useMe();
   const qc = useQueryClient();
@@ -33,7 +34,7 @@ export function AdminLoginMethods() {
   const toggle = async (key: keyof LoginConfig, on: boolean) => {
     if (!config.data) return;
     const next = { ...config.data, [key]: on };
-    if (!next.enable_google_login && !next.enable_otp_login) { toast.error('కనీసం ఒక లాగిన్ పద్ధతి ఆన్‌లో ఉండాలి'); return; }
+    if (!anyLoginEnabled(next)) { toast.error('కనీసం ఒక లాగిన్ పద్ధతి ఆన్‌లో ఉండాలి'); return; }
     setBusy(true);
     const { error } = await supabase.from('app_settings').upsert({ key: LOGIN_CONFIG_KEY, value: JSON.stringify(next) }, { onConflict: 'key' });
     setBusy(false);
@@ -43,8 +44,8 @@ export function AdminLoginMethods() {
     toast.success(on ? 'ఆన్ చేశాం' : 'ఆఫ్ చేశాం');
   };
 
-  return <section className="flex flex-col gap-3 border-y py-4" aria-labelledby={`${id}-title`}>
-    <h2 id={`${id}-title`} className="text-xl font-bold">లాగిన్ సెట్టింగ్స్ (Login Methods Control)</h2>
+  return <section className="flex flex-col gap-3 rounded-xl border bg-card p-4" aria-labelledby={`${id}-title`}>
+    <h3 id={`${id}-title`} className="text-xl font-bold">లాగిన్ & ధృవీకరణ నియంత్రణలు · Login & Authentication Controls</h3>
     {config.isPending && <p role="status">చూస్తున్నాం…</p>}
     {config.isError && <p role="alert">సెట్టింగ్స్ రాలేదు</p>}
     {config.data && <ul className="flex flex-col gap-2">

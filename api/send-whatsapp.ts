@@ -1,4 +1,5 @@
-import { createClient } from '@supabase/supabase-js';
+import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 const WASENDER_ENDPOINT = 'https://wasenderapi.com' + '/api/send-message';
 // Each request sends a small chunk so it finishes well inside the function timeout; clients loop for more.
@@ -8,11 +9,22 @@ const WELCOME_WINDOW_MS = 30 * 60 * 1000;
 const CONTACTS_WINDOW_MS = 30 * 60 * 1000;
 const MAX_ADMIN_MESSAGE = 1000;
 const MOBILE = /^[6-9]\d{9}$/;
+const OTP_TTL_MS = 5 * 60 * 1000;
+const OTP_RESEND_GAP_MS = 60 * 1000;
+const OTP_SEND_WINDOW_MS = 60 * 60 * 1000;
+const OTP_MAX_SENDS_PER_WINDOW = 5;
+const OTP_MAX_ATTEMPTS = 5;
+const LOGIN_CONFIG_KEY = 'login_config';
+// Must stay identical to PHONE_EMAIL in src/lib/phone-auth.functions.ts: existing credentials depend on it.
+const PHONE_EMAIL = (phone: string) => `${phone}@phone.returnconnect.app`;
 
 const WELCOME_MESSAGE =
   'గాయత్రి వన్‌కు స్వాగతం! మీ ఖాతా విజయవంతంగా నమోదైంది. 🙏\nWelcome to Gayatri One! Your account has been created successfully.\nhttps://www.gayatrione.com';
 const CONTACT_MESSAGE =
   'నమస్కారం! మీకు తెలిసిన వారు మీ నంబర్‌ను గాయత్రి వన్‌లో సర్వీస్ ప్రొవైడర్‌గా సిఫార్సు చేశారు. పని అవకాశాల కోసం ఉచితంగా చేరండి.\nHello! Someone you know recommended you as a service provider on Gayatri One. Join free to get work opportunities.\nhttps://www.gayatrione.com';
+
+const otpMessage = (code: string) =>
+  `గాయత్రి వన్ లాగిన్ కోడ్: ${code}\nYour Gayatri One login code is ${code}. It expires in 5 minutes. Do not share it with anyone.`;
 
 type SendResult = { phone: string; ok: boolean; error?: string };
 
@@ -57,6 +69,115 @@ async function sendAll(apiKey: string, mobiles: string[], text: string) {
   return results;
 }
 
+type OtpRecord = { hash: string; expiresAt: number; attempts: number; sentAt: number; windowStart: number; sends: number };
+
+const otpKey = (mobile: string) => `whatsapp_login_otp:${mobile}`;
+
+function otpHash(mobile: string, code: string) {
+  // Keyed with the server-only service key so stored values cannot be brute-forced offline.
+  return createHmac('sha256', process.env['SUPABASE_SERVICE_ROLE_KEY'] ?? '').update(`${mobile}:${code}`).digest('hex');
+}
+
+function parseOtpRecord(value: unknown): OtpRecord | null {
+  try {
+    const raw = JSON.parse(String(value ?? 'null')) as Partial<OtpRecord> | null;
+    if (!raw || typeof raw.hash !== 'string') return null;
+    return { hash: raw.hash, expiresAt: Number(raw.expiresAt) || 0, attempts: Number(raw.attempts) || 0, sentAt: Number(raw.sentAt) || 0, windowStart: Number(raw.windowStart) || 0, sends: Number(raw.sends) || 0 };
+  } catch { return null; }
+}
+
+async function whatsappLoginEnabled(db: SupabaseClient) {
+  const { data } = await db.from('app_settings').select('value').eq('key', LOGIN_CONFIG_KEY).maybeSingle();
+  try { return (JSON.parse(String(data?.value ?? 'null')) as Record<string, unknown> | null)?.['enable_whatsapp_otp_login'] === true; }
+  catch { return false; }
+}
+
+/** Updates the stored OTP only if nobody changed it since it was read, so parallel guesses cannot share one attempt. */
+async function replaceOtp(db: SupabaseClient, mobile: string, previous: string | null, next: OtpRecord | null) {
+  const key = otpKey(mobile);
+  if (previous === null) {
+    if (!next) return true;
+    const { error } = await db.from('app_settings').insert({ key, value: JSON.stringify(next), updated_at: new Date().toISOString() });
+    return !error;
+  }
+  const query = next
+    ? db.from('app_settings').update({ value: JSON.stringify(next), updated_at: new Date().toISOString() })
+    : db.from('app_settings').delete();
+  const { data, error } = await query.eq('key', key).eq('value', previous).select('key');
+  return !error && (data?.length ?? 0) === 1;
+}
+
+/** The account that owns this WhatsApp number, or a new mobile-only account for it. */
+async function accountForMobile(db: SupabaseClient, mobile: string): Promise<string> {
+  const verified = await db.from('phone_verifications').select('user_id').eq('phone', mobile).maybeSingle();
+  if (verified.data?.user_id) return verified.data.user_id;
+  const holder = await db.from('profiles').select('id').like('phone', `%${mobile}`).limit(1).maybeSingle();
+  if (holder.data) {
+    const owner = await db.auth.admin.getUserById(holder.data.id);
+    if (owner.data.user?.email !== PHONE_EMAIL(mobile)) throw new Error('MOBILE_ON_OTHER_ACCOUNT');
+    return holder.data.id;
+  }
+  const created = await db.auth.admin.createUser({ email: PHONE_EMAIL(mobile), email_confirm: true, user_metadata: { phone: mobile } });
+  if (created.error || !created.data.user) throw new Error('REGISTRATION_FAILED');
+  await db.from('profiles').update({ phone: mobile }).eq('id', created.data.user.id);
+  return created.data.user.id;
+}
+
+async function sessionTokenFor(db: SupabaseClient, userId: string) {
+  const user = await db.auth.admin.getUserById(userId);
+  const email = user.data.user?.email;
+  if (!email) throw new Error('LOGIN_FAILED');
+  const link = await db.auth.admin.generateLink({ type: 'magiclink', email });
+  const tokenHash = link.data.properties?.hashed_token;
+  if (link.error || !tokenHash) throw new Error('LOGIN_FAILED');
+  return tokenHash;
+}
+
+async function sendLoginOtp(db: SupabaseClient, apiKey: string, body: Record<string, unknown>, res: any) {
+  const mobile = toIndianMobile(body['phone']);
+  if (!mobile) return res.status(400).json({ error: 'VALID_MOBILE_REQUIRED' });
+  const { data: row } = await db.from('app_settings').select('value').eq('key', otpKey(mobile)).maybeSingle();
+  const previous = row?.value ?? null;
+  const record = parseOtpRecord(previous);
+  const now = Date.now();
+  if (record && now - record.sentAt < OTP_RESEND_GAP_MS) {
+    return res.status(429).json({ error: 'OTP_RESEND_TOO_SOON', retryAfter: Math.ceil((OTP_RESEND_GAP_MS - (now - record.sentAt)) / 1000) });
+  }
+  const sameWindow = record && now - record.windowStart < OTP_SEND_WINDOW_MS;
+  const sends = sameWindow ? record.sends + 1 : 1;
+  if (sends > OTP_MAX_SENDS_PER_WINDOW) return res.status(429).json({ error: 'OTP_TOO_MANY_REQUESTS' });
+
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  const next: OtpRecord = { hash: otpHash(mobile, code), expiresAt: now + OTP_TTL_MS, attempts: 0, sentAt: now, windowStart: sameWindow ? record.windowStart : now, sends };
+  if (!(await replaceOtp(db, mobile, previous, next))) return res.status(409).json({ error: 'OTP_BUSY' });
+  const [result] = await sendAll(apiKey, [mobile], otpMessage(code));
+  if (!result?.ok) return res.status(502).json({ error: 'WHATSAPP_SEND_FAILED' });
+  return res.status(200).json({ success: true, expiresIn: OTP_TTL_MS / 1000 });
+}
+
+async function verifyLoginOtp(db: SupabaseClient, body: Record<string, unknown>, res: any) {
+  const mobile = toIndianMobile(body['phone']);
+  const code = typeof body['code'] === 'string' ? body['code'] : '';
+  if (!mobile || !/^\d{6}$/.test(code)) return res.status(400).json({ error: 'INVALID_CODE' });
+  const { data: row } = await db.from('app_settings').select('value').eq('key', otpKey(mobile)).maybeSingle();
+  const previous = row?.value ?? null;
+  const record = parseOtpRecord(previous);
+  if (!record || !record.hash || Date.now() > record.expiresAt) return res.status(400).json({ error: 'OTP_EXPIRED' });
+  if (record.attempts >= OTP_MAX_ATTEMPTS) return res.status(429).json({ error: 'OTP_TOO_MANY_ATTEMPTS' });
+
+  const expected = Buffer.from(record.hash, 'hex');
+  const actual = Buffer.from(otpHash(mobile, code), 'hex');
+  const matches = expected.length === actual.length && timingSafeEqual(expected, actual);
+  // Every guess is recorded first; a correct code also replaces its hash so it works only once.
+  const next: OtpRecord = { ...record, hash: matches ? 'used' : record.hash, attempts: record.attempts + 1 };
+  if (!(await replaceOtp(db, mobile, previous, next))) return res.status(409).json({ error: 'OTP_BUSY' });
+  if (!matches) return res.status(400).json({ error: 'OTP_INCORRECT', attemptsLeft: Math.max(0, OTP_MAX_ATTEMPTS - next.attempts) });
+
+  const userId = await accountForMobile(db, mobile);
+  const tokenHash = await sessionTokenFor(db, userId);
+  return res.status(200).json({ success: true, tokenHash, phone: mobile });
+}
+
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
@@ -66,6 +187,21 @@ export default async function handler(req: any, res: any) {
     if (!apiKey || !db) {
       console.error('[send-whatsapp] missing WASENDER_API_KEY or Supabase server credentials');
       return res.status(503).json({ error: 'WHATSAPP_NOT_CONFIGURED' });
+    }
+
+    const requestBody = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {};
+    // Signed-out login by WhatsApp code: allowed only while the admin keeps the WhatsApp OTP switch on.
+    if (requestBody['type'] === 'login_otp_send' || requestBody['type'] === 'login_otp_verify') {
+      if (!(await whatsappLoginEnabled(db))) return res.status(403).json({ error: 'WHATSAPP_LOGIN_DISABLED' });
+      try {
+        return requestBody['type'] === 'login_otp_send'
+          ? await sendLoginOtp(db, apiKey, requestBody, res)
+          : await verifyLoginOtp(db, requestBody, res);
+      } catch (error) {
+        const code = error instanceof Error ? error.message : '';
+        if (code === 'MOBILE_ON_OTHER_ACCOUNT') return res.status(409).json({ error: code });
+        throw error;
+      }
     }
 
     const auth = String(req.headers?.authorization ?? '');

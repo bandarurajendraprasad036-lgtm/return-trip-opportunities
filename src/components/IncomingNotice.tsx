@@ -12,9 +12,10 @@ import { listenForegroundPush } from '@/lib/firebase-push';
 import { screenNoticeAllowed } from '@/lib/screen-notice-rules';
 import { BELL_BOARD_REFRESH_MS } from '@/lib/bell-board-refresh';
 import { readCommunicationChoices } from '@/lib/dashboard-communications';
+import { MatchedBellBanner } from '@/components/MatchedBellBanner';
 
 export function IncomingNotice({ userId }: { userId: string }) {
-  const [notice, setNotice] = useState<{ body: string; sender?: string | undefined; post?: string | undefined; payment?: boolean; id?: string; vehicleBell?: boolean; callEvent?: boolean; sound?: string | null } | null>(null);
+  const [notice, setNotice] = useState<{ body: string; sender?: string | undefined; post?: string | undefined; payment?: boolean; id?: string; vehicleBell?: boolean; callEvent?: boolean; sound?: string | null; postId?: string | undefined; section?: string | null } | null>(null);
   const { muted, change } = useBellSound();
   useEffect(() => {
     let active = true;
@@ -38,12 +39,12 @@ export function IncomingNotice({ userId }: { userId: string }) {
     void listenForegroundPush(id => {
       // Ignore payload text: read only the authenticated owner's stored notice.
       void (async () => {
-        const result = await supabase.from('notifications').select('id,message,vehicle_bell,app_call_id').eq('id', id).eq('user_id', userId).maybeSingle();
-        if (active && !result.error && result.data) await receive({ id: result.data.id, body: result.data.message, vehicleBell: result.data.vehicle_bell === true, callEvent: !!result.data.app_call_id });
+        const result = await supabase.from('notifications').select('id,message,vehicle_bell,app_call_id,post_id,bell_demand').eq('id', id).eq('user_id', userId).maybeSingle();
+        if (active && !result.error && result.data) await receive({ id: result.data.id, body: result.data.message, vehicleBell: result.data.vehicle_bell === true, callEvent: !!result.data.app_call_id, postId: result.data.post_id ?? undefined, section: result.data.bell_demand });
       })().catch(() => {});
     }).then(stop => { if (active) stopPush = stop; else stop(); }).catch(() => {});
     const channel = supabase.channel(`screen-notice-${userId}`)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` }, payload => { void receive({ body: String(payload.new["message"] ?? "నోటిఫికేషన్"), id: String(payload.new['id']), vehicleBell: payload.new['vehicle_bell'] === true || String(payload.new['message']).includes(' → '), callEvent: !!payload.new['app_call_id'] }); })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` }, payload => { void receive({ body: String(payload.new["message"] ?? "నోటిఫికేషన్"), id: String(payload.new['id']), vehicleBell: payload.new['vehicle_bell'] === true || String(payload.new['message']).includes(' → '), callEvent: !!payload.new['app_call_id'], postId: typeof payload.new['post_id'] === 'string' ? payload.new['post_id'] : undefined, section: typeof payload.new['bell_demand'] === 'string' ? payload.new['bell_demand'] : null }); })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `receiver_id=eq.${userId}` }, payload => { if (payload.new['body'] === 'హాయ్ · Hi' || payload.new['app_call_id']) return; const key = `message:${payload.new['id']}`; if (seen.has(key)) return; seen.add(key); void receive({ body: 'కొత్త సమాధానం', sender: String(payload.new["sender_id"]), payment: payload.new['needs_admin'] === true, post: typeof payload.new["post_id"] === "string" ? payload.new["post_id"] : undefined }); })
       .subscribe();
     // Realtime can be unavailable on another host/device. Read only owner-visible
@@ -52,8 +53,8 @@ export function IncomingNotice({ userId }: { userId: string }) {
       if (!active || polling || document.visibilityState !== 'visible') return;
       polling = true;
       void (async () => {
-        const notices = await supabase.from('notifications').select('id,message,vehicle_bell,app_call_id').eq('user_id',userId).gt('created_at',startedAt).order('created_at').limit(100);
-        for (const row of notices.data ?? []) { if (!active) return; await receive({ id: row.id, body: row.message, vehicleBell: row.vehicle_bell, callEvent: !!row.app_call_id }); }
+        const notices = await supabase.from('notifications').select('id,message,vehicle_bell,app_call_id,post_id,bell_demand').eq('user_id',userId).gt('created_at',startedAt).order('created_at').limit(100);
+        for (const row of notices.data ?? []) { if (!active) return; await receive({ id: row.id, body: row.message, vehicleBell: row.vehicle_bell, callEvent: !!row.app_call_id, postId: row.post_id ?? undefined, section: row.bell_demand }); }
         const messages = await supabase.from('messages').select('id,sender_id,post_id,needs_admin,app_call_id').eq('receiver_id',userId).gt('created_at',startedAt).order('created_at').limit(100);
         for (const row of messages.data ?? []) {
           if (row.app_call_id) continue;
@@ -67,11 +68,16 @@ export function IncomingNotice({ userId }: { userId: string }) {
   }, [userId]);
   // ₹749: vehicle bells always ring ('force'); ₹349 and others: screen only ('silent') unless they chose sound.
   useEffect(() => {
-    if (!notice || notice.sound === 'silent') return;
+    if (!notice || notice.sound === 'silent' || (notice.vehicleBell && notice.id)) return;
     if (notice.sound === 'force' || readCommunicationChoices(userId).bell) playBell();
   }, [notice, userId]);
   const toggleSound=()=>change(muted);
   if (!notice) return null;
+  // A matched vehicle bell gets the full-width ringing banner; it owns its own continuous ringtone.
+  if (notice.vehicleBell && notice.id) {
+    const ring = notice.sound !== 'silent' && (notice.sound === 'force' || readCommunicationChoices(userId).bell);
+    return <MatchedBellBanner key={notice.id} notice={{ id: notice.id, body: notice.body, postId: notice.postId, section: notice.section }} userId={userId} ring={ring} onClose={() => setNotice(null)} />;
+  }
   return <aside role="status" className="fixed right-3 top-3 z-50 w-[min(320px,calc(100%-24px))] rounded-lg border border-secondary bg-card p-3 shadow-card">
     <div className="flex items-center gap-2"><BellRing key={notice.id ?? notice.body} className="bell-shake size-6 shrink-0 text-primary" aria-hidden="true" /><p className="min-w-0 flex-1 text-sm font-bold">నోటిఫికేషన్</p><BellLiveBadge /><Button variant="ghost" size="icon" aria-label="మూసివేయండి · Dismiss" onClick={() => setNotice(null)}><X /></Button></div>
     <p className="line-clamp-3 break-words py-2 text-sm">{notice.callEvent ? notice.body : 'గాయత్రి వన్‌లో కొత్త సమాచారం ఉంది'}</p>
