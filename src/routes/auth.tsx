@@ -5,6 +5,9 @@ import { takeAuthReturn } from "@/lib/auth-navigation";
 import { DesignFooter } from "@/components/DesignFooter";
 import { useMe } from "@/lib/session";
 import { Button } from '@/components/ui/button';
+import { sendWelcomeWhatsApp } from "@/lib/whatsapp-notify";
+import { useLoginConfig } from "@/lib/use-public-settings";
+import type { LoginConfig } from "@/lib/login-config";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -21,6 +24,7 @@ export const Route = createFileRoute("/auth")({
 function AuthPage() {
   const { data: me } = useMe();
   const navigate = useNavigate();
+  const login = useLoginConfig();
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col bg-background">
       <header className="bg-royal px-5 py-8 text-on-royal">
@@ -30,11 +34,11 @@ function AuthPage() {
             నిర్వాహకుల ప్రవేశం
           </Link>
         )}
-        <p className="mt-3 text-lg">WhatsApp కోడ్, Google, లేదా మొబైల్ SMS కోడ్‌తో లాగిన్ అవ్వండి</p>
+        <p className="mt-3 text-lg">{loginIntro(login)}</p>
       </header>
       <main className="flex flex-1 flex-col gap-5 px-5 py-8">
         {me ? <Button asChild className="h-12"><Link to="/dashboard" hash="account-profile">మీరు లాగిన్ అయ్యారు · నా ప్రొఫైల్ తెరవండి</Link></Button> : <>
-          <LoginChoices purpose="login" onDone={() => void navigate({ href: takeAuthReturn('/'), replace: true })} />
+          <LoginChoices purpose="login" onDone={() => { sendWelcomeWhatsApp(); void navigate({ href: takeAuthReturn('/'), replace: true }); }} />
           <p className="text-sm leading-relaxed">ఏ విధంగా లాగిన్ అయినా, మీ 10 అంకెల మొబైల్ నంబర్ ప్రొఫైల్‌లో తప్పనిసరి.</p>
         </>}
         <Button asChild variant="outline" className="h-auto min-h-12 w-full whitespace-normal">
@@ -44,4 +48,14 @@ function AuthPage() {
       <DesignFooter />
     </div>
   );
+}
+
+/** Header line naming only the login methods the admin has switched on. */
+function loginIntro(login: LoginConfig) {
+  const methods = [
+    login.enable_google_login && 'Google',
+    login.enable_otp_login && 'మొబైల్ నంబర్ (SMS కోడ్)',
+    login.enable_whatsapp_otp_login && 'WhatsApp కోడ్',
+  ].filter((method): method is string => !!method);
+  return `${methods.join(' లేదా ')} తో లాగిన్ అవ్వండి`;
 }

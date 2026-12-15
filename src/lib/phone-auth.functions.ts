@@ -146,26 +146,6 @@ async function loginProvenPhone(phone: string, provider: 'firebase' | 'whatsapp'
   return sessionTokenFor(userId);
 }
 
-const whatsappInput = z.object({ phone: z.string().regex(/^[6-9]\d{9}$/), code: z.string().regex(/^\d{6}$/) }).strict();
-
-/** Login / registration with the 6-digit code sent to the person's own WhatsApp by /api/send-whatsapp. */
-export const whatsappLogin = createServerFn({ method: 'POST' })
-  .inputValidator((data: unknown) => whatsappInput.parse(data))
-  .handler(async ({ data }) => {
-    const { currentLoginConfig } = await import('./login-config.server');
-    if (!(await currentLoginConfig()).enable_whatsapp_login) throw new Error('WHATSAPP_LOGIN_DISABLED');
-    const { checkWhatsappLoginCode } = await import('./whatsapp-otp.server');
-    const result = await checkWhatsappLoginCode(data.phone, data.code);
-    if (result !== 'OK') throw new Error(`CODE_${result}`);
-    return { tokenHash: await loginProvenPhone(data.phone, 'whatsapp') };
-  });
-
-/**
- * "Continue with Google" in the login modal: Firebase proves the Gmail address in a popup (no page redirect), then
- * the person is signed in to the account with that address, or a new account is opened for it. The verified
- * address is saved on the profile so the admin sees Gmail and mobile together; `hasMobile` tells the modal
- * whether to ask for the number before continuing.
- */
 export const googleLogin = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => tokenInput.parse(data))
   .handler(async ({ data }) => {

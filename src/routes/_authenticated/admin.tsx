@@ -14,7 +14,6 @@ import { AdminAlertBell } from "@/components/AdminAlertBell";
 import { AdminAwardCategories } from "@/components/AdminAwardCategories";
 import { AdminHomeAnnouncements } from "@/components/AdminHomeAnnouncements";
 import { AdminMemberContacts } from "@/components/AdminMemberContacts";
-import { AdminLoginMethods } from "@/components/AdminLoginMethods";
 import { AdminBellNotifications } from "@/components/AdminBellNotifications";
 import { AdminAboutVideos } from "@/components/AdminAboutVideos";
 import { AdminHelpVideo } from "@/components/AdminHelpVideo";
@@ -23,6 +22,7 @@ import { AdminCategoriesManager } from "@/components/AdminCategoriesManager";
 import { AdminVillageListings } from "@/components/AdminVillageListings";
 import { AdminPlanGrant } from '@/components/AdminPlanGrant';
 import { InviteWhatsApp } from "@/components/InviteWhatsApp";
+import { sendAdminWhatsApp } from "@/lib/whatsapp-notify";
 import { AdminListsEditor } from "@/components/AdminListsEditor";
 import { AdminPlacesEditor } from "@/components/AdminPlacesEditor";
 import { AdminNotificationSettings } from "@/components/AdminNotificationSettings";
@@ -173,6 +173,15 @@ function Admin() {
     await refetch();
   };
 
+  const autoSendWhatsApp = async (phones: string[], message: string) => {
+    const progress = toast.loading(`వాట్సాప్ పంపుతున్నాం: 0 / ${phones.length}`);
+    const accepted = await sendAdminWhatsApp(phones, message, (done, sent) =>
+      toast.loading(`వాట్సాప్ పంపుతున్నాం: ${done} / ${phones.length} (పంపినవి ${sent})`, { id: progress }));
+    if (accepted.length === phones.length) toast.success(`${accepted.length} నంబర్లకు వాట్సాప్ పంపాం`, { id: progress });
+    else toast.warning(`${accepted.length} / ${phones.length} నంబర్లకు మాత్రమే పంపగలిగాం`, { id: progress });
+    return accepted;
+  };
+
   const deletePost = async (id: string) => {
     if (!confirm("ఈ ప్రకటన తొలగించాలా?")) return;
     const { error } = await supabase.from("posts").delete().eq("id", id);
@@ -202,7 +211,6 @@ function Admin() {
       </div>
 
       <AdminBellNotifications />
-      <AdminLoginMethods />
       <AdminMemberContacts />
       <AdminAboutVideos />
       <AdminHelpVideo />
@@ -212,7 +220,7 @@ function Admin() {
       <AdminAwardCategories />
       <AdminVillageListings />
       <AdminPlanGrant />
-      <InviteWhatsApp bulk title="అడ్మిన్: వాట్సాప్ ద్వారా కొత్తవారిని ఆహ్వానించండి (500 నంబర్ల వరకు)" />
+      <InviteWhatsApp bulk onAutoSend={autoSendWhatsApp} title="అడ్మిన్: వాట్సాప్ ద్వారా కొత్తవారిని ఆహ్వానించండి (500 నంబర్ల వరకు)" />
 
       {/* 1. అడ్మిన్ నోట్స్ / స్క్రిప్ట్ ఎడిటర్ */}
       <section className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3">

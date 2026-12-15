@@ -71,12 +71,9 @@ export function LoginChoices({ purpose, onDone }: { purpose: OtpPurpose; onDone:
 
   if (step === 'mobile') return <GoogleMobileStep onSaved={() => onDone('google')} />;
 
-  const or = <p className="flex items-center gap-3 text-sm font-bold text-muted-foreground" aria-hidden="true">
-    <span className="h-px flex-1 bg-border" />లేదా · or<span className="h-px flex-1 bg-border" />
-  </p>;
   return <div className="flex flex-col gap-4">
-    {login.enable_whatsapp_login && <WhatsAppOtp onDone={() => onDone('whatsapp')} />}
-    {login.enable_whatsapp_login && (login.enable_google_login || login.enable_otp_login) && or}
+    {login.enable_whatsapp_otp_login && <WhatsAppOtp onDone={() => onDone('whatsapp')} />}
+    {login.enable_whatsapp_otp_login && (login.enable_google_login || login.enable_otp_login) && <OrDivider />}
     {login.enable_google_login && <>
     <Button type="button" translate="no" onClick={() => void google()} disabled={busy}
       className="h-auto min-h-14 w-full whitespace-normal border-2 border-foreground bg-foreground text-lg font-bold text-background hover:bg-foreground">
@@ -85,9 +82,15 @@ export function LoginChoices({ purpose, onDone }: { purpose: OtpPurpose; onDone:
     {notice && <p role="status" className="text-base leading-relaxed">{notice}</p>}
     {error && <p role="alert" className="rounded-md border border-destructive p-2 text-base leading-relaxed">{error}</p>}
     </>}
-    {login.enable_google_login && login.enable_otp_login && or}
+    {login.enable_google_login && login.enable_otp_login && <OrDivider />}
     {login.enable_otp_login && <PhoneOtp mode="login" purpose={purpose} title="మొబైల్ నంబర్ + SMS కోడ్‌తో లాగిన్" onDone={() => onDone('phone')} />}
   </div>;
+}
+
+function OrDivider() {
+  return <p className="flex items-center gap-3 text-sm font-bold text-muted-foreground" aria-hidden="true">
+    <span className="h-px flex-1 bg-border" />లేదా · or<span className="h-px flex-1 bg-border" />
+  </p>;
 }
 
 /** Required after Google sign-in when the profile has no mobile number; saved for the admin's phone check, no SMS. */
