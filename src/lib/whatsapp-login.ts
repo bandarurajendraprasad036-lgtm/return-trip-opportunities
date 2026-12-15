@@ -36,7 +36,8 @@ export function whatsAppOtpMessage(failure: unknown): string {
     case 'OTP_INCORRECT': return `కోడ్ తప్పు. ఇంకా ${error.detail?.attemptsLeft ?? 0} సార్లు ప్రయత్నించవచ్చు`;
     case 'OTP_TOO_MANY_ATTEMPTS': return 'చాలా తప్పు ప్రయత్నాలు. కొత్త కోడ్ అడగండి';
     case 'OTP_EXPIRED': return 'కోడ్ గడువు ముగిసింది. కొత్త కోడ్ అడగండి';
-    case 'MOBILE_ON_OTHER_ACCOUNT': return 'ఈ నంబర్ ఇంకో ఖాతాలో ఉంది. Google లేదా SMS తో లాగిన్ అవ్వండి';
+    case 'MOBILE_ON_MANY_ACCOUNTS': return 'ఈ నంబర్ ఒకటి కంటే ఎక్కువ ఖాతాల్లో ఉంది. సహాయం కోసం నిర్వాహకుడిని సంప్రదించండి';
+    case 'ACCOUNT_BLOCKED': return 'ఈ ఖాతాను నిర్వాహకుడు నిలిపివేశారు';
     case 'WHATSAPP_LOGIN_DISABLED': return 'WhatsApp లాగిన్ ప్రస్తుతం ఆఫ్‌లో ఉంది';
     case 'WHATSAPP_NOT_CONFIGURED':
     case 'WHATSAPP_SEND_FAILED': return 'WhatsApp కోడ్ పంపలేకపోయాం. కొద్దిసేపటి తర్వాత ప్రయత్నించండి';
