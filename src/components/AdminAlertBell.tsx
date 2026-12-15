@@ -10,6 +10,7 @@ import { safeLocal } from '@/lib/safe-storage';
 
 type AdminAlert = { id: string; kind: string; message_te: string; message_en: string; details: string | null; occurrences: number; first_at: string; last_at: string };
 const MUTED_KEY = 'gayatri-admin-alert-muted';
+const RUNG_KEY = 'gayatri-admin-alert-rung';
 const KIND_LABEL: Record<string, string> = {
   otp_quota: 'SMS OTP కోటా', otp_failure: 'SMS OTP', whatsapp: 'WhatsApp', payment: 'పేమెంట్', database: 'డేటాబేస్', auth: 'లాగిన్', push: 'ఫోన్ నోటిఫికేషన్', service: 'సర్వీస్ బ్యాలెన్స్',
 };
@@ -33,11 +34,16 @@ export function AdminAlertBell() {
   const latest = alerts[0]?.last_at ?? '';
   const ringing = alerts.length > 0 && latest > mutedUntil;
   const rungFor = useRef('');
+  useEffect(() => { try { rungFor.current = safeLocal.getItem(RUNG_KEY) ?? ''; } catch { /* optional */ } }, []);
 
   // Sound repeats every 10 s while a new, unmuted problem is open.
   useEffect(() => {
     if (!ringing) return;
-    if (rungFor.current !== latest) { rungFor.current = latest; playTapBell(); }
+    // A refresh never re-rings a problem this device already rang for.
+    if (rungFor.current >= latest) return;
+    rungFor.current = latest;
+    try { safeLocal.setItem(RUNG_KEY, latest); } catch { /* optional */ }
+    playTapBell();
     const timer = window.setInterval(() => playTapBell(), 10_000);
     return () => window.clearInterval(timer);
   }, [ringing, latest]);

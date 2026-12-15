@@ -5,6 +5,7 @@ import { CallButtons } from '@/components/CallManager';
 import { PostCard, type Post } from '@/components/PostCard';
 import { SignedImg } from '@/components/SignedImg';
 import { vehicleTypeLabel } from '@/lib/vehicle-types';
+import type { RouteGap } from '@/lib/use-along-route';
 
 type OwnerCard = { post_id: string; owner_id: string; full_name: string; phone: string; photo: string };
 
@@ -13,7 +14,7 @@ type OwnerCard = { post_id: string; owner_id: string; full_name: string; phone: 
  * name, photo, vehicle category, mobile and call / bell buttons. Contact fields follow the owner's
  * privacy choices (₹749 members and admins see them all).
  */
-export function AvailableVehicles({ rows, loading, meId }: { rows: Post[]; loading: boolean; meId?: string | undefined }) {
+export function AvailableVehicles({ rows, loading, meId, gaps, searchFrom = '', searchTo = '' }: { rows: Post[]; loading: boolean; meId?: string | undefined; gaps?: ReadonlyMap<string, RouteGap> | undefined; searchFrom?: string; searchTo?: string }) {
   const ids = rows.map(post => post.id).slice(0, 30);
   const owners = useQuery({
     queryKey: ['vehicle-owner-cards', ids],
@@ -49,9 +50,22 @@ export function AvailableVehicles({ rows, loading, meId }: { rows: Post[]; loadi
               : <span className="block text-xs text-muted-foreground">మొబైల్ నంబర్ ఓనర్ దాచారు · ₹749 ప్లాన్‌లో కనిపిస్తుంది</span>}
           </span>
         </div>
+        {gaps?.get(post.id) && <RouteGapNote gap={gaps.get(post.id)!} post={post} searchFrom={searchFrom} searchTo={searchTo} />}
         <PostCard post={post} meId={meId} compact />
         {meId && meId !== post.user_id && <CallButtons peer={post.user_id} />}
       </article>;
     })}
   </section>;
+}
+
+/** How far the searched towns are from this vehicle's road, e.g. "మంచిర్యాల నుండి బెల్లంపల్లి 20 కి.మీ." (aerial). */
+function RouteGapNote({ gap, post, searchFrom, searchTo }: { gap: RouteGap; post: Post; searchFrom: string; searchTo: string }) {
+  const lines = [
+    gap.startGapKm >= 1 && searchFrom ? `${post.from_place || 'వాహనం దారి'} నుండి ${searchFrom} ${gap.startGapKm} కి.మీ.` : '',
+    gap.endGapKm >= 1 && searchTo ? `${post.to_place || 'వాహనం దారి'} నుండి ${searchTo} ${gap.endGapKm} కి.మీ.` : '',
+  ].filter(Boolean);
+  return <p translate="no" className="rounded-md bg-muted px-2 py-1 text-sm leading-relaxed">
+    {lines.length ? lines.join(' · ') : 'మీ రూట్ ఈ వాహనం దారిలోనే ఉంది'}
+    <span className="block text-xs text-muted-foreground">{gap.radiusKm} కి.మీ. (మీ ప్రయాణ దూరంలో 25%) పరిధిలో సరిపోయింది · ఆకాశ మార్గ దూరం</span>
+  </p>;
 }

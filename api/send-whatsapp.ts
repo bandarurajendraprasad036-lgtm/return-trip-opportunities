@@ -88,7 +88,7 @@ function parseOtpRecord(value: unknown): OtpRecord | null {
 
 async function whatsappLoginEnabled(db: SupabaseClient) {
   const { data } = await db.from('app_settings').select('value').eq('key', LOGIN_CONFIG_KEY).maybeSingle();
-  try { return (JSON.parse(String(data?.value ?? 'null')) as Record<string, unknown> | null)?.['enable_whatsapp_otp_login'] === true; }
+  try { return (JSON.parse(String(data?.value ?? 'null')) as Record<string, unknown> | null)?.['enable_whatsapp_otp_login'] !== false; }
   catch { return false; }
 }
 

@@ -30,6 +30,7 @@ import { blockProfanity } from '@/lib/profanity';
 import { RouteMapView, useRoute } from '@/components/RouteMap';
 import { useAlongRoute } from '@/lib/use-along-route';
 import { AvailableVehicles } from '@/components/AvailableVehicles';
+import { HomeHelpVideoBox } from '@/components/HomeHelpVideoBox';
 
 const SECTION_CATEGORY: Record<HomeVehicleSection, BuiltinCategoryKey> = { local: 'goods', return: 'returns', cars: 'cars' };
 const sections: { key: HomeVehicleSection; te: string; en: string; className: string }[] = [
@@ -125,6 +126,15 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
   const availableVehicles = searched
     ? [...new Map(vehicleSections.flatMap(section => homeVehicleResults(posts, { from: route.from, to: route.to, area: '', date: route.date, alongRoute }, today, section.key)).map(post => [post.id, post])).values()]
     : [];
+  // e.g. "మంచిర్యాల నుండి బెల్లంపల్లి 20.6 కి.మీ." for return vehicles matched inside the 25% radius.
+  const mapNotes = [...new Set(availableVehicles.flatMap(post => {
+    const gap = alongRoute?.get(post.id);
+    if (!gap) return [];
+    return [
+      gap.startGapKm >= 1 && post.from_place ? `${post.from_place} నుండి ${route.from} ${gap.startGapKm} కి.మీ.` : '',
+      gap.endGapKm >= 1 && post.to_place ? `${post.to_place} నుండి ${route.to} ${gap.endGapKm} కి.మీ.` : '',
+    ].filter(Boolean);
+  }))].slice(0, 3);
 
   const status = () => {
     if (!searched) return <p className="home-empty">ఊరి పేరు రాయండి · Enter your place</p>;
@@ -181,6 +191,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
         )}
         {!actualArea && areaMessage && <p className="pb-1 text-xs text-muted-foreground">{areaMessage}</p>}
         {activeLandmark && <VillageTopList town={activeLandmark} />}
+        <HomeHelpVideoBox />
 
         <form
           className="home-location-form"
@@ -250,10 +261,8 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
                 min={today || undefined}
                 onChange={event => setTripDate(event.target.value)}
                 className="h-11 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-base text-foreground"
-                aria-describedby="home-date-help"
               />
             </div>
-            <p id="home-date-help" className="text-xs">తేదీ ఖాళీగా వదిలితే అన్ని తేదీల వాహనాలు. ఊరి పేరు లిస్ట్ నుండి ఎంచుకుంటే మధ్య దారిలోని రిటర్న్ వాహనాలు కూడా కనిపిస్తాయి.</p>
           </div>
           <Button type="submit" aria-label="వెతకండి · Search">
             <Search />
@@ -301,10 +310,10 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
                 <span>రోడ్డు దూరం · Road distance: {displayKm} KM</span>
               </p>
             )}
-            {searched && roadQuery.data && <RouteMapView route={roadQuery.data} />}
+            {searched && roadQuery.data && <RouteMapView route={roadQuery.data} notes={mapNotes} />}
           </div>
         )}
-        {searched && <div className="mt-2"><AvailableVehicles rows={availableVehicles} loading={isLoading} meId={me?.id} /></div>}
+        {searched && <div className="mt-2"><AvailableVehicles rows={availableVehicles} loading={isLoading} meId={me?.id} gaps={alongRoute} searchFrom={route.from} searchTo={route.to} /></div>}
 
         {settings.showVehicles && (
           <div className="grid grid-cols-3 gap-2 mt-2" role="group" aria-label="వాహన ఎంపికలు · Vehicle options">

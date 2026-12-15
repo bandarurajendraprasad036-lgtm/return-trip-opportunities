@@ -107,6 +107,8 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
 
   const click = async () => {
     markHomeBellRung(me?.id); setTouched(true); playTapBell();
+    // Notifications switch on with this one tap (the browser only allows asking during a tap).
+    void activate();
     if (!installed && install) { try { await install.prompt(); } catch { toast.info('మీ బ్రౌజర్ లో డౌన్లోడ్ ఎంచుకోండి'); } setInstall(null); }
     if (!me) { setStage('login'); return; }
     if (!verified.data) { setStage('verify'); return; }
