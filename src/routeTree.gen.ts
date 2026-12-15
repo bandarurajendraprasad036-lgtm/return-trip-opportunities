@@ -33,6 +33,7 @@ import { Route as AuthenticatedMyPostsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
 import { Route as AuthenticatedServiceProfileRouteImport } from './routes/_authenticated/service-profile'
 import { Route as AuthenticatedVehicleDemandsRouteImport } from './routes/_authenticated/vehicle-demands'
+import { Route as ApiSendWhatsappRouteImport } from './routes/api/send-whatsapp'
 import { Route as AuthCallbackRouteImport } from './routes/auth_.callback'
 import { Route as CategoriesIdRouteImport } from './routes/categories.$id'
 import { Route as JoinCodeRouteImport } from './routes/join.$code'
@@ -164,6 +165,11 @@ const AuthenticatedVehicleDemandsRoute =
     path: '/vehicle-demands',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiSendWhatsappRoute = ApiSendWhatsappRouteImport.update({
+  id: '/api/send-whatsapp',
+  path: '/api/send-whatsapp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth_/callback',
   path: '/auth/callback',
@@ -224,6 +230,7 @@ export interface FileRoutesByFullPath {
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/service-profile': typeof AuthenticatedServiceProfileRoute
   '/vehicle-demands': typeof AuthenticatedVehicleDemandsRoute
+  '/api/send-whatsapp': typeof ApiSendWhatsappRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/categories/$id': typeof CategoriesIdRoute
   '/join/$code': typeof JoinCodeRoute
@@ -256,6 +263,7 @@ export interface FileRoutesByTo {
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/service-profile': typeof AuthenticatedServiceProfileRoute
   '/vehicle-demands': typeof AuthenticatedVehicleDemandsRoute
+  '/api/send-whatsapp': typeof ApiSendWhatsappRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/categories/$id': typeof CategoriesIdRoute
   '/join/$code': typeof JoinCodeRoute
@@ -290,6 +298,7 @@ export interface FileRoutesById {
   '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
   '/_authenticated/service-profile': typeof AuthenticatedServiceProfileRoute
   '/_authenticated/vehicle-demands': typeof AuthenticatedVehicleDemandsRoute
+  '/api/send-whatsapp': typeof ApiSendWhatsappRoute
   '/auth_/callback': typeof AuthCallbackRoute
   '/categories/$id': typeof CategoriesIdRoute
   '/join/$code': typeof JoinCodeRoute
@@ -324,6 +333,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/service-profile'
     | '/vehicle-demands'
+    | '/api/send-whatsapp'
     | '/auth/callback'
     | '/categories/$id'
     | '/join/$code'
@@ -356,6 +366,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/service-profile'
     | '/vehicle-demands'
+    | '/api/send-whatsapp'
     | '/auth/callback'
     | '/categories/$id'
     | '/join/$code'
@@ -389,6 +400,7 @@ export interface FileRouteTypes {
     | '/_authenticated/notifications'
     | '/_authenticated/service-profile'
     | '/_authenticated/vehicle-demands'
+    | '/api/send-whatsapp'
     | '/auth_/callback'
     | '/categories/$id'
     | '/join/$code'
@@ -413,6 +425,7 @@ export interface RootRouteChildren {
   ServicesRoute: typeof ServicesRoute
   VehiclesRoute: typeof VehiclesRoute
   WorkRoute: typeof WorkRoute
+  ApiSendWhatsappRoute: typeof ApiSendWhatsappRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   CategoriesIdRoute: typeof CategoriesIdRoute
   JoinCodeRoute: typeof JoinCodeRoute
@@ -590,6 +603,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedVehicleDemandsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/send-whatsapp': {
+      id: '/api/send-whatsapp'
+      path: '/api/send-whatsapp'
+      fullPath: '/api/send-whatsapp'
+      preLoaderRoute: typeof ApiSendWhatsappRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth_/callback': {
       id: '/auth_/callback'
       path: '/auth/callback'
@@ -690,6 +710,7 @@ const rootRouteChildren: RootRouteChildren = {
   ServicesRoute: ServicesRoute,
   VehiclesRoute: VehiclesRoute,
   WorkRoute: WorkRoute,
+  ApiSendWhatsappRoute: ApiSendWhatsappRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   CategoriesIdRoute: CategoriesIdRoute,
   JoinCodeRoute: JoinCodeRoute,
