@@ -107,19 +107,28 @@ async function replaceOtp(db: SupabaseClient, mobile: string, previous: string |
   return !error && (data?.length ?? 0) === 1;
 }
 
-/** The account that owns this WhatsApp number, or a new mobile-only account for it. */
+/**
+ * The account that already has this WhatsApp number (verified owner first, then the one profile that saved it,
+ * e.g. a Gmail account), so the code signs into that same account. Only with no such account is a new one created.
+ */
 async function accountForMobile(db: SupabaseClient, mobile: string): Promise<string> {
   const verified = await db.from('phone_verifications').select('user_id').eq('phone', mobile).maybeSingle();
+  if (verified.error) throw new Error('LOGIN_FAILED');
   if (verified.data?.user_id) return verified.data.user_id;
-  const holder = await db.from('profiles').select('id').like('phone', `%${mobile}`).limit(1).maybeSingle();
-  if (holder.data) {
-    const owner = await db.auth.admin.getUserById(holder.data.id);
-    if (owner.data.user?.email !== PHONE_EMAIL(mobile)) throw new Error('MOBILE_ON_OTHER_ACCOUNT');
-    return holder.data.id;
+  const holders = await db.from('profiles').select('id').or(`phone.eq.${mobile},phone.eq.+91${mobile},phone.eq.91${mobile},phone.eq.0${mobile}`).limit(2);
+  if (holders.error) throw new Error('LOGIN_FAILED');
+  // Two accounts with the same unverified number: never guess which one to open.
+  if (holders.data.length > 1) throw new Error('MOBILE_ON_MANY_ACCOUNTS');
+  const holder = holders.data[0]?.id;
+  if (holder) {
+    // The WhatsApp code proves this number, so it becomes the account's verified number.
+    await db.from('phone_verifications').upsert({ user_id: holder, phone: mobile, provider: 'whatsapp', verified_at: new Date().toISOString() });
+    return holder;
   }
   const created = await db.auth.admin.createUser({ email: PHONE_EMAIL(mobile), email_confirm: true, user_metadata: { phone: mobile } });
   if (created.error || !created.data.user) throw new Error('REGISTRATION_FAILED');
   await db.from('profiles').update({ phone: mobile }).eq('id', created.data.user.id);
+  await db.from('phone_verifications').upsert({ user_id: created.data.user.id, phone: mobile, provider: 'whatsapp', verified_at: new Date().toISOString() });
   return created.data.user.id;
 }
 
@@ -174,6 +183,9 @@ async function verifyLoginOtp(db: SupabaseClient, body: Record<string, unknown>,
   if (!matches) return res.status(400).json({ error: 'OTP_INCORRECT', attemptsLeft: Math.max(0, OTP_MAX_ATTEMPTS - next.attempts) });
 
   const userId = await accountForMobile(db, mobile);
+  const blocked = await db.from('account_blocks').select('user_id').eq('user_id', userId).maybeSingle();
+  if (blocked.error) throw new Error('LOGIN_FAILED');
+  if (blocked.data) return res.status(403).json({ error: 'ACCOUNT_BLOCKED' });
   const tokenHash = await sessionTokenFor(db, userId);
   return res.status(200).json({ success: true, tokenHash, phone: mobile });
 }
@@ -199,7 +211,7 @@ export default async function handler(req: any, res: any) {
           : await verifyLoginOtp(db, requestBody, res);
       } catch (error) {
         const code = error instanceof Error ? error.message : '';
-        if (code === 'MOBILE_ON_OTHER_ACCOUNT') return res.status(409).json({ error: code });
+        if (code === 'MOBILE_ON_MANY_ACCOUNTS') return res.status(409).json({ error: code });
         throw error;
       }
     }
