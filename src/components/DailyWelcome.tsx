@@ -27,7 +27,11 @@ export function DailyWelcome() {
     let last: string | null = null;
     try { last = safeLocal.getItem("gayatri-welcome-day"); } catch { /* Storage can be disabled. */ }
     // Browsers may block sound before a tap; the button below then plays it.
-    if (welcomeDue(last, new Date())) void audio().play().catch(() => {});
+    // Only the day's first open tries to play; the day is recorded even when the browser blocks the sound.
+    if (welcomeDue(last, new Date())) {
+      try { safeLocal.setItem("gayatri-welcome-day", indianDay(new Date())); } catch { /* Optional persistence. */ }
+      void audio().play().catch(() => {});
+    }
     return () => player.current?.pause();
   }, []);
   const toggle = () => {

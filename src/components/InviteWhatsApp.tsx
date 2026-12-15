@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { CalendarClock, Check, Contact, FileUp, MessageCircle, RotateCcw, X } from 'lucide-react';
-import { useBulkContactsEnabled } from '@/lib/use-public-settings';
+import { PUBLIC_SETTINGS_QUERY, useBulkContactsEnabled } from '@/lib/use-public-settings';
+import { useQueryClient } from '@tanstack/react-query';
 import { WHATSAPP_MAX_MESSAGE } from '@/lib/whatsapp-notify';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -10,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
 import { INVITE_PROFESSIONS, contactsFromVcf, inviteErrorMessage, inviteMessage, inviteMessageWithoutCode, mobilesFromText, whatsappUrl } from '@/lib/invites';
+import { duplicateSummary, lockBulkContacts } from '@/lib/phone-dedupe';
 
 type ContactsManager = { select: (props: string[], options: { multiple: boolean }) => Promise<{ name?: string[]; tel?: string[] }[]> };
 type Invitee = { phone: string; name: string; sent: boolean; selected: boolean };
@@ -37,6 +39,7 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
 }) {
   const { data: me } = useMe();
   const bulkContactsOn = useBulkContactsEnabled();
+  const qc = useQueryClient();
   const [customAt, setCustomAt] = useState('');
   const [scheduling, setScheduling] = useState(false);
   const id = useId();
@@ -53,8 +56,9 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
   if (!me) return null;
   const chosen = profession === 'other' ? other.trim() : profession;
   const autoMessage = customMessage ?? defaultMessage ?? (chosen.length >= 2 ? inviteMessageWithoutCode(chosen) : '');
-  // Picking many contacts at once only while the admin's master switch is on (the admin's own tool always works).
-  const bulkAllowed = me.isAdmin || bulkContactsOn;
+  // Contact picker and .vcf upload only while the admin's master switch is ON, on every device (the admin's too);
+  // typing a number and the admin's bulk paste always work.
+  const bulkAllowed = bulkContactsOn;
   const picker = bulkAllowed ? contactsApi() : null;
   const pending = queue.filter(row => !row.sent && row.selected);
   const unsent = queue.filter(row => !row.sent);
@@ -67,8 +71,7 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
       const fresh = rows.filter(row => !known.has(row.phone) && known.add(row.phone));
       const next = [...current, ...fresh.map(row => ({ ...row, sent: false, selected: true }))].slice(0, max);
       if (current.length + fresh.length > max) toast.error(`ఒకేసారి గరిష్టంగా ${max} నంబర్లు`);
-      if (fresh.length) toast.success(`${fresh.length} నంబర్లు జోడించాం`);
-      else if (rows.length) toast.info('ఈ నంబర్లు ఇప్పటికే లిస్ట్‌లో ఉన్నాయి');
+      if (rows.length) (fresh.length ? toast.success : toast.info)(duplicateSummary(fresh.length, rows.length - fresh.length));
       return next;
     });
   };
@@ -81,6 +84,7 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
       const rows = picked.flatMap(contact => mobilesFromText((contact.tel ?? []).join(' ')).slice(0, 1).map(mobile => ({ phone: mobile, name: contact.name?.[0]?.trim() ?? '' })));
       if (!rows.length && picked.length) toast.error('ఎంచుకున్న కాంటాక్ట్స్‌లో సరైన 10 అంకెల మొబైల్ నంబర్ లేదు');
       addNumbers(rows);
+      if (picked.length) await afterImport();
     } catch { /* Picker closed without choosing. */ }
     finally { setPicking(false); }
   };
@@ -92,6 +96,13 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
     const rows = contactsFromVcf(await file.text());
     if (!rows.length) { toast.error('ఈ ఫైల్‌లో సరైన 10 అంకెల మొబైల్ నంబర్లు లేవు'); return; }
     addNumbers(rows);
+    await afterImport();
+  };
+
+  /** One import per switch-on: the admin's Contacts/.vcf switch goes back OFF on every phone right away. */
+  const afterImport = async () => {
+    await lockBulkContacts();
+    await qc.invalidateQueries({ queryKey: PUBLIC_SETTINGS_QUERY });
   };
 
   /** One typed number: saved to the list and WhatsApp opens with the message in the same tap. Several: just listed. */

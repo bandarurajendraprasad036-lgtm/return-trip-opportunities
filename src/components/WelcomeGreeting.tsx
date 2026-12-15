@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
 import { bellMuted } from '@/lib/bell';
-import { safeSession } from '@/lib/safe-storage';
+import { safeLocal } from '@/lib/safe-storage';
+import { indianDay } from '@/lib/daily-devotional';
 
-const SESSION_KEY = 'gayatri-welcome-spoken';
+const DAY_KEY = 'gayatri-welcome-spoken-day';
 
 function voiceFor(lang: string) {
   const voices = window.speechSynthesis.getVoices();
@@ -35,12 +36,18 @@ function speakWelcome(): Promise<boolean> {
   });
 }
 
-/** Once per visit, voice only (no popup): "Welcome to Gayatri One / వెల్‌కమ్ టు గాయత్రి వన్", or on the first tap where autoplay is blocked. */
+/**
+ * Once per day (Indian date), voice only: "Welcome to Gayatri One / వెల్‌కమ్ టు గాయత్రి వన్" on the day's first
+ * app open, or on that day's first tap where autoplay is blocked. Reopening the app the same day stays silent.
+ */
 export function WelcomeGreeting() {
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    if (safeSession.getItem(SESSION_KEY) === 'yes' || bellMuted()) return;
-    safeSession.setItem(SESSION_KEY, 'yes');
+    const today = indianDay(new Date());
+    let last: string | null = null;
+    try { last = safeLocal.getItem(DAY_KEY); } catch { /* Storage can be disabled. */ }
+    if (last === today || bellMuted()) return;
+    try { safeLocal.setItem(DAY_KEY, today); } catch { /* Optional persistence. */ }
     let cancelled = false;
     const events = ['pointerdown', 'keydown'] as const;
     const onFirstTap = () => {

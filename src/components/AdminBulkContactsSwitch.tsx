@@ -18,6 +18,8 @@ export function AdminBulkContactsSwitch() {
   const setting = useQuery({
     queryKey,
     enabled: !!me?.isAdmin,
+    // Shows the automatic switch-off right after a phone imports contacts.
+    refetchInterval: 15_000,
     queryFn: async () => {
       const { data, error } = await supabase.from('app_settings').select('value').eq('key', BULK_CONTACTS_KEY).maybeSingle();
       if (error) throw error;
@@ -36,14 +38,16 @@ export function AdminBulkContactsSwitch() {
   };
 
   return <section className="flex flex-col gap-3 rounded-xl border bg-card p-4" aria-labelledby={`${id}-title`}>
-    <h3 id={`${id}-title`} className="text-xl font-bold">మొబైల్ కాంటాక్ట్స్ · Bulk Contact Sync</h3>
+    <h3 id={`${id}-title`} className="text-xl font-bold">కాంటాక్ట్స్ & .vcf · Master ON/OFF</h3>
     {setting.isPending && <p role="status">చూస్తున్నాం…</p>}
     {setting.isError && <p role="alert">సెట్టింగ్ రాలేదు</p>}
     {setting.data !== undefined && <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
       <Label htmlFor={`${id}-switch`} className="flex flex-col gap-0.5">
-        <span className="text-base font-bold">మొబైల్ కాంటాక్ట్స్ మొత్తం తీసుకునే ఆప్షన్ · {setting.data ? 'ON' : 'OFF'}</span>
+        <span className="text-base font-bold">కాంటాక్ట్స్ & .vcf ఫైల్ అప్‌లోడ్ ఆప్షన్ (Contacts Picker & .vcf Upload) · {setting.data ? 'ON' : 'OFF'}</span>
         <span className="text-sm font-normal leading-relaxed text-muted-foreground">
-          {setting.data ? 'సభ్యుల ఫోన్లలో "కాంటాక్ట్స్ నుండి ఎంచుకోండి" బటన్ కనిపిస్తుంది.' : 'సభ్యులు నంబర్లను చేతితో ఒక్కొక్కటిగా మాత్రమే జోడించగలరు.'}
+          {setting.data
+            ? 'ఒక ఫోన్ కాంటాక్ట్స్ / .vcf తీసుకోగానే ఇది ఆటోమేటిక్‌గా OFF అవుతుంది. తర్వాతి ఫోన్ కోసం మళ్ళీ ON చేయండి.'
+            : 'కాంటాక్ట్స్ బటన్, .vcf అప్‌లోడ్ అన్ని ఫోన్లలో దాచబడ్డాయి. నంబర్లు చేతితో లేదా పేస్ట్ చేసి మాత్రమే జోడించవచ్చు.'}
         </span>
       </Label>
       <Switch id={`${id}-switch`} checked={setting.data} disabled={busy} onCheckedChange={value => void toggle(value)} />

@@ -4058,6 +4058,7 @@ export type Database = {
       award_voters: { Args: { _nominee: string }; Returns: { name: string; voted_at: string }[] }
       claim_invite: { Args: { _code: string }; Returns: Json }
       cancel_whatsapp_campaign: { Args: { _id: string }; Returns: boolean }
+      lock_bulk_contacts: { Args: never; Returns: boolean }
       claim_whatsapp_campaign_batch: {
         Args: { _size: number }
         Returns: { campaign_id: string; message: string; phones: string[]; first_index: number; total: number }[]
