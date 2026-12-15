@@ -36,6 +36,7 @@ import { Route as AuthenticatedVehicleDemandsRouteImport } from './routes/_authe
 import { Route as ApiSendWhatsappRouteImport } from './routes/api/send-whatsapp'
 import { Route as AuthCallbackRouteImport } from './routes/auth_.callback'
 import { Route as CategoriesIdRouteImport } from './routes/categories.$id'
+import { Route as CronPushDispatchRouteImport } from './routes/cron/push-dispatch'
 import { Route as JoinCodeRouteImport } from './routes/join.$code'
 import { Route as ProfileUserIdRouteImport } from './routes/profile.$userId'
 import { Route as AuthenticatedChatUserIdRouteImport } from './routes/_authenticated/chat.$userId'
@@ -180,6 +181,11 @@ const CategoriesIdRoute = CategoriesIdRouteImport.update({
   path: '/categories/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CronPushDispatchRoute = CronPushDispatchRouteImport.update({
+  id: '/cron/push-dispatch',
+  path: '/cron/push-dispatch',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const JoinCodeRoute = JoinCodeRouteImport.update({
   id: '/join/$code',
   path: '/join/$code',
@@ -233,6 +239,7 @@ export interface FileRoutesByFullPath {
   '/api/send-whatsapp': typeof ApiSendWhatsappRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/categories/$id': typeof CategoriesIdRoute
+  '/cron/push-dispatch': typeof CronPushDispatchRoute
   '/join/$code': typeof JoinCodeRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/chat/$userId': typeof AuthenticatedChatUserIdRoute
@@ -266,6 +273,7 @@ export interface FileRoutesByTo {
   '/api/send-whatsapp': typeof ApiSendWhatsappRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/categories/$id': typeof CategoriesIdRoute
+  '/cron/push-dispatch': typeof CronPushDispatchRoute
   '/join/$code': typeof JoinCodeRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/chat/$userId': typeof AuthenticatedChatUserIdRoute
@@ -301,6 +309,7 @@ export interface FileRoutesById {
   '/api/send-whatsapp': typeof ApiSendWhatsappRoute
   '/auth_/callback': typeof AuthCallbackRoute
   '/categories/$id': typeof CategoriesIdRoute
+  '/cron/push-dispatch': typeof CronPushDispatchRoute
   '/join/$code': typeof JoinCodeRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/_authenticated/chat/$userId': typeof AuthenticatedChatUserIdRoute
@@ -336,6 +345,7 @@ export interface FileRouteTypes {
     | '/api/send-whatsapp'
     | '/auth/callback'
     | '/categories/$id'
+    | '/cron/push-dispatch'
     | '/join/$code'
     | '/profile/$userId'
     | '/chat/$userId'
@@ -369,6 +379,7 @@ export interface FileRouteTypes {
     | '/api/send-whatsapp'
     | '/auth/callback'
     | '/categories/$id'
+    | '/cron/push-dispatch'
     | '/join/$code'
     | '/profile/$userId'
     | '/chat/$userId'
@@ -403,6 +414,7 @@ export interface FileRouteTypes {
     | '/api/send-whatsapp'
     | '/auth_/callback'
     | '/categories/$id'
+    | '/cron/push-dispatch'
     | '/join/$code'
     | '/profile/$userId'
     | '/_authenticated/chat/$userId'
@@ -428,6 +440,7 @@ export interface RootRouteChildren {
   ApiSendWhatsappRoute: typeof ApiSendWhatsappRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   CategoriesIdRoute: typeof CategoriesIdRoute
+  CronPushDispatchRoute: typeof CronPushDispatchRoute
   JoinCodeRoute: typeof JoinCodeRoute
   ProfileUserIdRoute: typeof ProfileUserIdRoute
   ApiPublicPushDispatchRoute: typeof ApiPublicPushDispatchRoute
@@ -624,6 +637,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CategoriesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/cron/push-dispatch': {
+      id: '/cron/push-dispatch'
+      path: '/cron/push-dispatch'
+      fullPath: '/cron/push-dispatch'
+      preLoaderRoute: typeof CronPushDispatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/join/$code': {
       id: '/join/$code'
       path: '/join/$code'
@@ -713,6 +733,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSendWhatsappRoute: ApiSendWhatsappRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   CategoriesIdRoute: CategoriesIdRoute,
+  CronPushDispatchRoute: CronPushDispatchRoute,
   JoinCodeRoute: JoinCodeRoute,
   ProfileUserIdRoute: ProfileUserIdRoute,
   ApiPublicPushDispatchRoute: ApiPublicPushDispatchRoute,
