@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell } from 'lucide-react';
 import { InstallButton } from '@/components/AppHelpers';
+import { promptInstall, useInstallPrompt } from '@/lib/install-prompt';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -20,7 +21,6 @@ import { BellLiveBadge } from '@/components/BellLiveBadge';
 import { playTapBell } from '@/lib/bell';
 import { safeLocal } from '@/lib/safe-storage';
 
-type InstallEvent = Event & { prompt: () => Promise<void> };
 type Stage = 'login' | 'verify' | 'vote';
 const LOGIN_PROMPT = 'గంట కొట్టడానికి మరియు ఓటు వేయడానికి Google తో లేదా మొబైల్ నంబర్ + SMS OTP తో లాగిన్ అవ్వండి.';
 
@@ -37,7 +37,7 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
     enabled: !!me,
     queryFn: async () => ((await supabase.from('award_votes').select('category').eq('voter_id', me!.id).limit(1)).data ?? []).length > 0,
   });
-  const [install, setInstall] = useState<InstallEvent | null>(null);
+  const install = useInstallPrompt();
   const [installed, setInstalled] = useState(false);
   const [stage, setStage] = useState<Stage | null>(null);
   const [touched, setTouched] = useState(false);
@@ -47,11 +47,9 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
   useEffect(() => {
     setInstalled(safeLocal.getItem('gayatri-installed-confirmed') === '1' || matchMedia('(display-mode: standalone)').matches);
     setTouched(safeLocal.getItem('gayatri-home-bell-touched') === '1');
-    const onPrompt = (e: Event) => { e.preventDefault(); setInstall(e as InstallEvent); };
-    const onInstalled = () => { safeLocal.setItem('gayatri-installed-confirmed', '1'); setInstalled(true); setInstall(null); };
-    window.addEventListener('beforeinstallprompt', onPrompt);
+    const onInstalled = () => { safeLocal.setItem('gayatri-installed-confirmed', '1'); setInstalled(true); };
     window.addEventListener('appinstalled', onInstalled);
-    return () => { window.removeEventListener('beforeinstallprompt', onPrompt); window.removeEventListener('appinstalled', onInstalled); };
+    return () => window.removeEventListener('appinstalled', onInstalled);
   }, []);
 
   // Returning from another sign-in path (e.g. an older link) reopens the referral view once.
@@ -109,7 +107,7 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
     markHomeBellRung(me?.id); setTouched(true); playTapBell();
     // Notifications switch on with this one tap (the browser only allows asking during a tap).
     void activate();
-    if (!installed && install) { try { await install.prompt(); } catch { toast.info('మీ బ్రౌజర్ లో డౌన్లోడ్ ఎంచుకోండి'); } setInstall(null); }
+    if (!installed && install) await promptInstall();
     if (!me) { setStage('login'); return; }
     if (!verified.data) { setStage('verify'); return; }
     await afterVerified(!voted.data);
