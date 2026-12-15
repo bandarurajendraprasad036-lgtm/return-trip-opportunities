@@ -226,6 +226,8 @@ function NewPost() {
     if (!error && savedPost && !isJob && capturedPoints.from && capturedPoints.to) {
       const registered = await supabase.rpc('save_vehicle_post_points', { _post: savedPost.id, _from_lat: capturedPoints.from.latitude, _from_lng: capturedPoints.from.longitude, _to_lat: capturedPoints.to.latitude, _to_lng: capturedPoints.to.longitude });
       if (registered.error) toast.error('ప్రకటన భద్రపడింది; పరిధి స్థానాలు భద్రపడలేదు · Post saved; radius coordinates not saved');
+      // Main + alternate highway routes, saved in the background so 25% route matching and bells start now.
+      else void import('@/lib/vehicle-routes.functions').then(({ saveMyVehicleRoutes }) => saveMyVehicleRoutes({ data: { postId: savedPost.id } })).catch(() => {});
     }
     setBusy(false);
     if (error) {

@@ -18,6 +18,8 @@ export function useAlongRoute(from: string, to: string, date: string, points?: {
     staleTime: 60_000,
     queryFn: async (): Promise<ReadonlyMap<string, RouteGap>> => {
       const { placePoint } = await import('@/lib/place-points');
+      // New vehicles get their highway routes saved in the background, so the next search matches them too.
+      void import('@/lib/vehicle-routes.functions').then(({ fillPendingVehicleRoutes }) => fillPendingVehicleRoutes()).catch(() => {});
       const [a, b] = await Promise.all([points?.from ?? placePoint(start), points?.to ?? placePoint(end)]);
       if (!a || !b) return new Map();
       const { data, error } = await supabase.rpc('search_route_vehicles', {

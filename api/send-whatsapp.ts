@@ -1,7 +1,7 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-const WASENDER_ENDPOINT = 'https://wasenderapi.com' + '/api/send-message';
+const WASENDER_ENDPOINT = 'https://www.wasenderapi.com' + '/api/send-message';
 // Each request sends a small chunk so it finishes well inside the function timeout; clients loop for more.
 const CHUNK_SIZE = 5;
 const SEND_GAP_MS = 3000;

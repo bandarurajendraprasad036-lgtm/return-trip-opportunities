@@ -1,11 +1,8 @@
 import { useEffect } from 'react';
-import { toast } from 'sonner';
-import { Volume2 } from 'lucide-react';
 import { bellMuted } from '@/lib/bell';
 import { safeSession } from '@/lib/safe-storage';
 
 const SESSION_KEY = 'gayatri-welcome-spoken';
-const TOAST_TEXT = 'వెల్‌కమ్ టు గాయత్రి వన్ · Welcome to Gayatri One';
 
 function voiceFor(lang: string) {
   const voices = window.speechSynthesis.getVoices();
@@ -38,7 +35,7 @@ function speakWelcome(): Promise<boolean> {
   });
 }
 
-/** Once per visit: "Welcome to Gayatri One / వెల్‌కమ్ టు గాయత్రి వన్", or on the first tap where autoplay is blocked. */
+/** Once per visit, voice only (no popup): "Welcome to Gayatri One / వెల్‌కమ్ టు గాయత్రి వన్", or on the first tap where autoplay is blocked. */
 export function WelcomeGreeting() {
   useEffect(() => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -53,7 +50,6 @@ export function WelcomeGreeting() {
     void (async () => {
       const spoke = await speakWelcome();
       if (cancelled) return;
-      toast(TOAST_TEXT, { id: 'welcome-voice', icon: <Volume2 className="size-4" aria-hidden="true" />, duration: 3500, description: spoke ? undefined : 'వినడానికి స్క్రీన్‌పై ఎక్కడైనా టచ్ చేయండి · Tap anywhere to hear it' });
       if (!spoke) events.forEach(name => window.addEventListener(name, onFirstTap, { once: true }));
     })();
     return () => { cancelled = true; events.forEach(name => window.removeEventListener(name, onFirstTap)); };
