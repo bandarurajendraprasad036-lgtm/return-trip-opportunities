@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { SignedImg } from '@/components/SignedImg';
 import { Link } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -22,11 +23,22 @@ function NoticePost({ id }: { id: string }) {
 export function AdminInbox() {
   const { data: me } = useMe(); const qc = useQueryClient();
   const [openId, setOpenId] = useState<string | null>(null);
-  const { data = [], isError } = useQuery({ queryKey: ['admin-inbox', me?.id], enabled: !!me?.isAdmin, refetchInterval: 3000, queryFn: async () => { const r = await supabase.rpc('admin_activity_feed'); if (r.error) throw r.error; return r.data as Notice[]; } });
+  const [expanded, setExpanded] = useState(false);
+  const listId = useId();
+  const { data = [], isError } = useQuery({ queryKey: ['admin-inbox', me?.id], enabled: !!me?.isAdmin, refetchInterval: expanded ? 3000 : 30_000, queryFn: async () => { const r = await supabase.rpc('admin_activity_feed'); if (r.error) throw r.error; return r.data as Notice[]; } });
   if (!me?.isAdmin) return null;
   const markRead = async (id: string) => { const r = await supabase.from('admin_activity_notices').update({ is_read: true }).eq('id', id); if (!r.error) { await qc.invalidateQueries({ queryKey: ['admin-inbox'] }); await qc.invalidateQueries({ queryKey: ['unread'] }); } };
-  return <section id="admin-notices" data-subscription-exempt className="space-y-3 py-2">
-    <h2 className="text-2xl font-bold">నిర్వాహక సూచనలు</h2>
+  const unread = data.filter(n => !n.is_read).length;
+  // Closed by default: only a small box with the unread count; the cards appear after the admin taps it.
+  return <section id="admin-notices" data-subscription-exempt className="rounded-lg border bg-card">
+    <h2 className="m-0">
+      <button type="button" aria-expanded={expanded} aria-controls={listId} onClick={() => setExpanded(v => !v)} className="flex min-h-12 w-full items-center gap-2 p-3 text-left text-lg font-bold">
+        <span className="flex-1">నిర్వాహక సూచనలు</span>
+        <span className="rounded-full bg-primary px-2.5 py-0.5 text-sm font-bold text-primary-foreground" aria-label={`${unread} కొత్తవి`}>{unread}</span>
+        <ChevronDown className={`size-5 shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+    </h2>
+    {expanded && <div id={listId} className="flex flex-col gap-3 border-t p-3">
     {isError && <p role="alert">సూచనలు రాలేదు</p>}
     {!data.length && !isError && <p>ఇంకా కొత్త సూచనలు లేవు</p>}
     {data.map(n => {
@@ -52,5 +64,6 @@ export function AdminInbox() {
         {!n.is_read && <Button variant="outline" onClick={() => void markRead(n.id)}>చూశాను</Button>}
       </article>;
     })}
+    </div>}
   </section>;
 }

@@ -1924,6 +1924,7 @@ export type Database = {
       }
       notifications: {
         Row: {
+          admin_bell: boolean
           return_route_post: string | null
           app_call_id: string | null
           bell_actor: string | null
@@ -1941,6 +1942,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          admin_bell?: boolean
           return_route_post?: string | null
           app_call_id?: string | null
           bell_actor?: string | null
@@ -1957,6 +1959,7 @@ export type Database = {
           vehicle_bell?: boolean
         }
         Update: {
+          admin_bell?: boolean
           return_route_post?: string | null
           app_call_id?: string | null
           bell_actor?: string | null
