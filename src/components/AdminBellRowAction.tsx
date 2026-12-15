@@ -6,7 +6,6 @@ import { useMe } from '@/lib/session';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { useManageableAdditions } from '@/lib/manage-additions';
 import { useHydrated } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { adminDeleteDiscoveryCategory } from '@/lib/admin-discovery-category.functions';
@@ -17,19 +16,16 @@ function exactError(error: unknown) {
   return String(error);
 }
 
-export function AdminBellRowAction({ id, source, section, own = false }: { id: string; source: string; section: string; own?: boolean }) {
+export function AdminBellRowAction({ id, source, section }: { id: string; source: string; section: string; own?: boolean }) {
   const hydrated = useHydrated();
   const { data: me } = useMe();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const { data: manageable = [] } = useManageableAdditions();
   const deleteCategory = useServerFn(adminDeleteDiscoveryCategory);
 
-  // Categories are add-only for members; only the admin can delete one.
-  const canRemove = source === 'category'
-    ? Boolean(me?.isAdmin)
-    : Boolean(me?.isAdmin || own || manageable.some(row => row.id === id && row.source === source && row.section === section));
+  // Every list is add-only for members; only the admin can delete (the database enforces the same rule).
+  const canRemove = Boolean(me?.isAdmin);
 
   if (!hydrated || !canRemove) return null;
 
