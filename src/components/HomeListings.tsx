@@ -126,6 +126,15 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
   const availableVehicles = searched
     ? [...new Map(vehicleSections.flatMap(section => homeVehicleResults(posts, { from: route.from, to: route.to, area: '', date: route.date, alongRoute }, today, section.key)).map(post => [post.id, post])).values()]
     : [];
+  // e.g. "మంచిర్యాల నుండి బెల్లంపల్లి 20.6 కి.మీ." for return vehicles matched inside the 20% radius.
+  const mapNotes = [...new Set(availableVehicles.flatMap(post => {
+    const gap = alongRoute?.get(post.id);
+    if (!gap) return [];
+    return [
+      gap.startGapKm >= 1 && post.from_place ? `${post.from_place} నుండి ${route.from} ${gap.startGapKm} కి.మీ.` : '',
+      gap.endGapKm >= 1 && post.to_place ? `${post.to_place} నుండి ${route.to} ${gap.endGapKm} కి.మీ.` : '',
+    ].filter(Boolean);
+  }))].slice(0, 3);
 
   const status = () => {
     if (!searched) return <p className="home-empty">ఊరి పేరు రాయండి · Enter your place</p>;
@@ -301,7 +310,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
                 <span>రోడ్డు దూరం · Road distance: {displayKm} KM</span>
               </p>
             )}
-            {searched && roadQuery.data && <RouteMapView route={roadQuery.data} />}
+            {searched && roadQuery.data && <RouteMapView route={roadQuery.data} notes={mapNotes} />}
           </div>
         )}
         {searched && <div className="mt-2"><AvailableVehicles rows={availableVehicles} loading={isLoading} meId={me?.id} gaps={alongRoute} searchFrom={route.from} searchTo={route.to} /></div>}

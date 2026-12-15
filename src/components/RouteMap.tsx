@@ -29,7 +29,7 @@ export function useRoute(from: string, to: string, enabled: boolean, points?: { 
 }
 
 /** Leaflet touches window, so it is loaded only in the browser once the route is known. */
-export function RouteMapView({ route, fromLabel = 'బయలుదేరే చోటు' }: { route: RouteResult; fromLabel?: string }) {
+export function RouteMapView({ route, fromLabel = 'బయలుదేరే చోటు', notes = [] }: { route: RouteResult; fromLabel?: string; notes?: readonly string[] }) {
   const container = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
 
@@ -60,6 +60,9 @@ export function RouteMapView({ route, fromLabel = 'బయలుదేరే చ�
   return failed
     ? <p role="alert" className="text-sm">మ్యాప్ రాలేదు; దూరం, సమయం పైన ఉన్నాయి</p>
     : <div className="flex flex-col gap-1">
+        {notes.length > 0 && <ul translate="no" aria-label="దగ్గరి రిటర్న్ వాహనాల దూరం" className="flex flex-col gap-0.5 rounded-md border-2 border-primary bg-card px-2 py-1 text-sm font-bold leading-relaxed">
+          {notes.map(note => <li key={note}>{note}</li>)}
+        </ul>}
         <div ref={container} className="h-64 w-full overflow-hidden rounded-lg border" role="img" aria-label="రూట్ మ్యాప్" />
         <p className="text-xs text-muted-foreground">గమనిక: కొన్ని మొబైల్స్‌లో maps రాకపోవచ్చు; దూరం, సమయం పైన ఉన్నాయి.</p>
       </div>;
