@@ -11,6 +11,7 @@ import { useRouterState } from '@tanstack/react-router';
 import { PROFILE_ACCESS_MESSAGE } from '@/lib/profile-access';
 import { Prime99Payment } from '@/components/Prime99Payment';
 import { AdminChatButton } from '@/components/AdminChatButton';
+import { HomeHelpVideoBox } from '@/components/HomeHelpVideoBox';
 
 export function useProfileAccess() {
   const { data: me } = useMe();
@@ -54,7 +55,7 @@ export function TopProfileBox({ compact = false }: { compact?: boolean }) {
 
 export function GuestCategories() {
   const [requested, setRequested] = useState(false);
-  return <section className="space-y-3 px-4 py-4" aria-label="బయటి వర్గాలు"><div className="grid grid-cols-2 gap-3">{['వాహనాలు', 'ఉద్యోగాలు', 'షాప్', 'వ్యాపారం', 'సేవలు'].map(label => <Button key={label} variant="outline" className="min-h-16 whitespace-normal text-lg" onClick={() => { setRequested(true); document.getElementById('top-profile-box')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{label}</Button>)}</div>{requested && <p role="alert" className="text-lg">పైన ఉన్న ప్రొఫైల్ బాక్స్ ఫిలప్ చేయండి</p>}</section>;
+  return <section className="space-y-3 px-4 py-4" aria-label="బయటి వర్గాలు"><HomeHelpVideoBox /><div className="grid grid-cols-2 gap-3">{['వాహనాలు', 'ఉద్యోగాలు', 'షాప్', 'వ్యాపారం', 'సేవలు'].map(label => <Button key={label} variant="outline" className="min-h-16 whitespace-normal text-lg" onClick={() => { setRequested(true); document.getElementById('top-profile-box')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{label}</Button>)}</div>{requested && <p role="alert" className="text-lg">పైన ఉన్న ప్రొఫైల్ బాక్స్ ఫిలప్ చేయండి</p>}</section>;
 }
 
 export function ProfileAccessGate({ children }: { children: React.ReactNode }) {
