@@ -62,9 +62,8 @@ describe('current confirmed receipt rules in PostgreSQL', () => {
   expect((await db.query<{n:number}>('SELECT count(*)::int n FROM referral_invitee_rewards')).rows[0]?.n).toBe(0);
   await expect(db.exec(`SELECT review_prime99((SELECT id FROM prime99_payments WHERE reference='JOIN-100'),true,'again')`)).rejects.toThrow('NO_PENDING_PAYMENT');
  });
- it('twenty consented numbers change price to 49 only after admin review',async()=>{
+ it('twenty numbers change price to 49 only after admin review',async()=>{
   await actor(other); await expect(db.query('SELECT submit_provider_contacts($1::jsonb)',[JSON.stringify(contacts.slice(1))])).rejects.toThrow('MINIMUM_TWENTY_CONTACTS');
-  await expect(db.query('SELECT submit_provider_contacts($1::jsonb)',[JSON.stringify(contacts.map(r=>({...r,consent:false})))])).rejects.toThrow('CONTACT_CONSENT_AND_DETAILS_REQUIRED');
   const b=await db.query<{id:string}>('SELECT submit_provider_contacts($1::jsonb) id',[JSON.stringify(contacts)]);const id=b.rows[0]?.id;if(!id)throw new Error('batch missing');
   expect((await db.query<{price:number}>('SELECT my_membership_price() price')).rows[0]?.price).toBe(100);
   await expect(db.query('SELECT review_provider_contacts($1,true,$2)',[id,'reviewed'])).rejects.toThrow('ADMIN_ONLY');

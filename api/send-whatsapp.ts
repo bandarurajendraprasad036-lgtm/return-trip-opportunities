@@ -263,7 +263,7 @@ export default async function handler(req: any, res: any) {
 
       const { data: contacts, error: contactsError } = await db
         .from('provider_contacts')
-        .select('mobile, consent_confirmed')
+        .select('mobile')
         .eq('batch_id', batchId)
         .eq('user_id', user.id)
         .order('id')
@@ -271,10 +271,10 @@ export default async function handler(req: any, res: any) {
       if (contactsError) throw contactsError;
 
       const mobiles = (contacts ?? [])
-        .filter(c => c.consent_confirmed)
         .map(c => toIndianMobile(c.mobile))
         .filter((m): m is string => Boolean(m));
-      const results = await sendAll(apiKey, mobiles, CONTACT_MESSAGE);
+      const refused = await optedOut(db, mobiles);
+      const results = await sendAll(apiKey, mobiles.filter(m => !refused.has(m)), CONTACT_MESSAGE);
       const nextOffset = (contacts?.length ?? 0) === CHUNK_SIZE ? offset + CHUNK_SIZE : null;
       return res.status(200).json({ success: results.every(r => r.ok), results, nextOffset });
     }

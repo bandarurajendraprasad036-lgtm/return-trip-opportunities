@@ -18,8 +18,6 @@ import { ResponsibilityNotice } from "@/components/ResponsibilityNotice";
 import { HomeListings } from "@/components/HomeListings";
 import { ServiceDirectory } from "@/components/ServiceDirectory";
 import { DEFAULT_HOME_SETTINGS, useHomeSettings } from "@/lib/home-settings";
-import { ReferralBoard } from '@/components/ReferralBoard';
-import { WeeklyWinners } from '@/components/WeeklyWinners';
 import { GuestCategories, TopProfileBox, useProfileAccess } from '@/components/TopProfileBox';
 import { ReelsFeed } from '@/components/ReelsFeed';
 import { AwardsBox } from '@/components/AwardsBox';
@@ -96,7 +94,7 @@ function Index() {
         <SafeSection name="about-videos"><AboutVideos /></SafeSection>
         <SafeSection name="reels"><ReelsFeed preview /></SafeSection>
         <SafeSection name="announcements"><HomeAnnouncements /></SafeSection>
-        {profileReady && <SafeSection name="competition">{homeSettings.showSharing && <SharingImage />}<WeeklyWinners /><ReferralBoard /></SafeSection>}
+        {profileReady && homeSettings.showSharing && <SafeSection name="competition"><SharingImage /></SafeSection>}
         <Button asChild variant="secondary" size="xl" className="w-full">
           <Link to="/auth">ప్రారంభించండి · Get Started</Link>
         </Button>

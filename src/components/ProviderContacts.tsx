@@ -92,15 +92,7 @@ export function ProviderContacts({ admin = false }: { admin?: boolean }) {
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-2">
-                <label className="flex items-center gap-2 text-xs">
-                  <input
-                    type="checkbox"
-                    checked={r.consent}
-                    onChange={e => update(i, 'consent', e.target.checked)}
-                  />
-                  ఈ వ్యక్తి నంబర్ ఇవ్వడానికి అనుమతి ఉంది / I have permission to share this number
-                </label>
+              <div className="flex items-center justify-end gap-2">
                 <Button
                   type="button"
                   variant="ghost"
@@ -152,7 +144,7 @@ export function ProviderContacts({ admin = false }: { admin?: boolean }) {
                   await qc.invalidateQueries({ queryKey: ['provider-contact-batches'] });
                   toast.success('నంబర్లు పరిశీలనకు పంపాం; అడ్మిన్ ఆమోదం తర్వాత 1 నెల ఉచిత గంట యాక్టివేట్ అవుతుంది');
                 } catch {
-                  toast.error('నంబర్లు భద్రపడలేదు; కనీసం 5 వేర్వేరు నంబర్లు, అనుమతి చెక్ చేయండి');
+                  toast.error('నంబర్లు భద్రపడలేదు; కనీసం 5 వేర్వేరు 10 అంకెల నంబర్లు ఇవ్వండి');
                 } finally {
                   setBusy(false);
                 }

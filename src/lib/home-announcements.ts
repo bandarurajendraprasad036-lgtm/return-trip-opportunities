@@ -11,9 +11,5 @@ export const announcementSchema = z.object({
 export const announcementsSchema = z.array(announcementSchema).max(30);
 export type Announcement = z.infer<typeof announcementSchema>;
 
-export const DEFAULT_ANNOUNCEMENTS: Announcement[] = [{
-  id: 'weekly-winners',
-  title: '🏆 వారపు విజేతలు · Weekly Winners',
-  body: 'ప్రతి ఆదివారం రాత్రి వారపు విజేతలను, టాప్ 100 జాబితాను ప్రకటిస్తాం. ఎక్కువ మంది నిజమైన సభ్యులను చేర్చి, మీకు నచ్చిన విజేతకు ఓటు వేయండి.',
-  visible: true,
-}];
+// The old weekly winners / Top 100 card was removed; the admin adds any announcement from the panel.
+export const DEFAULT_ANNOUNCEMENTS: Announcement[] = [];

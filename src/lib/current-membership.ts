@@ -13,7 +13,7 @@ export const MIN_PROVIDER_CONTACTS = 20;
 export type ProviderContactInput = { town: string; service: string; mobile: string; consent: boolean };
 export function validProviderContacts(rows: ProviderContactInput[]) {
   return rows.length >= MIN_PROVIDER_CONTACTS && rows.length <= 500 && new Set(rows.map(r => r.mobile)).size === rows.length
-    && rows.every(r => r.town.trim().length >= 2 && r.town.length <= 80 && r.service.trim().length >= 2 && r.service.length <= 100 && /^[6-9]\d{9}$/.test(r.mobile) && r.consent);
+    && rows.every(r => r.town.trim().length >= 2 && r.town.length <= 80 && r.service.trim().length >= 2 && r.service.length <= 100 && /^[6-9]\d{9}$/.test(r.mobile));
 }
 export function publicationRemaining(visibleAfter: string, now: number) {
   return Math.max(0, Math.ceil((Date.parse(visibleAfter) - now) / 1000));
