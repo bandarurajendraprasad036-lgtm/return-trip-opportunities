@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { optedOut, sendAll, supabaseAdmin } from './send-whatsapp';
+// The `.js` extension is required: Vercel runs these functions as plain ES modules.
+import { optedOut, sendAll, supabaseAdmin } from './send-whatsapp.js';
 
 const BATCH_SIZE = 5;
 const BATCHES_PER_RUN = 2;

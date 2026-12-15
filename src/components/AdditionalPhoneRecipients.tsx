@@ -7,6 +7,7 @@ import { MIN_PROVIDER_CONTACTS, validProviderContacts, type ProviderContactInput
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
+import { dedupeByMobile, duplicateSummary, savedInBatch } from '@/lib/phone-dedupe';
 
 const empty = (): ProviderContactInput => ({ town: '', service: '', mobile: '', consent: false });
 
@@ -69,9 +70,11 @@ export function ProviderContacts({ admin = false }: { admin?: boolean }) {
       }
 
       // మొదటి బ్యాచ్ + రెండో బ్యాచ్ కలిపి మొత్తం డేటాబేస్‌లోకి పంపడం
-      const combinedRows = [...firstBatchRows, ...rows];
+      const { unique: combinedRows, duplicates } = dedupeByMobile([...firstBatchRows, ...rows], row => row.mobile, (row, mobile) => ({ ...row, mobile }));
       const result = await supabase.rpc('submit_provider_contacts', { _rows: combinedRows });
       if (result.error) throw result.error;
+      const saved = result.data ? await savedInBatch(result.data) : null;
+      if (saved !== null) toast.info(duplicateSummary(saved, duplicates + (combinedRows.length - saved)));
 
       setRows([empty()]);
       setFirstBatchRows([]);

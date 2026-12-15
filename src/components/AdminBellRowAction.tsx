@@ -6,7 +6,7 @@ import { useMe } from '@/lib/session';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { useHydrated } from '@tanstack/react-router';
+import { useHydrated, useRouterState } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { adminDeleteDiscoveryCategory } from '@/lib/admin-discovery-category.functions';
 
@@ -24,8 +24,10 @@ export function AdminBellRowAction({ id, source, section }: { id: string; source
   const [busy, setBusy] = useState(false);
   const deleteCategory = useServerFn(adminDeleteDiscoveryCategory);
 
-  // Every list is add-only for members; only the admin can delete (the database enforces the same rule).
-  const canRemove = Boolean(me?.isAdmin);
+  // Every list is add-only on member pages (even for the admin browsing them); deleting happens only inside the
+  // admin panel, and the database refuses deletes from anyone but the admin.
+  const pathname = useRouterState({ select: state => state.location.pathname });
+  const canRemove = Boolean(me?.isAdmin) && pathname.startsWith('/admin');
 
   if (!hydrated || !canRemove) return null;
 

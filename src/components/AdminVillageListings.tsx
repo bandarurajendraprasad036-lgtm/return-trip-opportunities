@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { supabase } from '@/integrations/supabase/client';
+import { dedupeByMobile, duplicateSummary } from '@/lib/phone-dedupe';
 
 type Row = { name: string; phone: string; category: string };
 const blank = (): Row => ({ name: '', phone: '', category: '' });
@@ -35,11 +36,13 @@ export function AdminVillageListings() {
     const bad = filled.find(r => r.name.trim().length < 2 || !/^[6-9]\d{9}$/.test(r.phone) || r.category.trim().length < 2);
     if (!filled.length || bad) { toast.error('ప్రతి వరుసలో పేరు, సరైన 10 అంకెల నంబర్, వృత్తి/వాహనం నింపండి'); return; }
     setBusy(true);
-    const payload = filled.map(r => ({ town: town.trim(), kind, category: r.category.trim(), name: r.name.trim(), phone: r.phone, consent: true }));
+    const { unique, duplicates } = dedupeByMobile(filled, r => r.phone, (r, phone) => ({ ...r, phone }));
+    const payload = unique.map(r => ({ town: town.trim(), kind, category: r.category.trim(), name: r.name.trim(), phone: r.phone, consent: true }));
     const { data, error } = await supabase.rpc('admin_add_village_listings', { _rows: payload });
     setBusy(false);
     if (error) { toast.error('సేవ్ కాలేదు'); return; }
-    toast.success(`${data} మందిని ${town} లో చేర్చాం`);
+    // Numbers already listed anywhere are skipped by the database too.
+    toast.success(`${town}: ${duplicateSummary(data ?? 0, duplicates + (payload.length - (data ?? 0)))}`);
     setRows(Array.from({ length: 5 }, blank)); setConsent(false);
     await Promise.all([qc.invalidateQueries({ queryKey: ['admin-village-listings'] }), qc.invalidateQueries({ queryKey: ['village-top'] })]);
   };

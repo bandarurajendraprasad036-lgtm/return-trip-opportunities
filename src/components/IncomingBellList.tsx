@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { SignedImg } from '@/components/SignedImg';
-import { useHydrated, useNavigate } from '@tanstack/react-router';
+import { useHydrated, useNavigate, useRouterState } from '@tanstack/react-router';
 import { BellRing, MessageCircle, MessageSquare, Phone, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -13,6 +13,8 @@ import { bellDateTime, tripDateLabel } from '@/lib/bell-details';
 export function IncomingBellList({ section, post, hideEmpty = false }: { section: BellBoardSection; post?: string | undefined; hideEmpty?: boolean }) {
   const hydrated = useHydrated();
   const { data: me } = useMe();
+  // Member pages are add-only; the admin deletes from the admin panel.
+  const onAdminPage = useRouterState({ select: state => state.location.pathname }).startsWith('/admin');
   const nav = useNavigate();
   const qc = useQueryClient();
   const { data: rows = [], isPending, isError } = useQuery({
@@ -70,7 +72,7 @@ export function IncomingBellList({ section, post, hideEmpty = false }: { section
           {canDial ? <Button asChild size="icon" variant="outline" className="size-11 [&_svg]:size-6"><a href={`https://wa.me/91${digits}`} target="_blank" rel="noopener noreferrer" aria-label={`${name} కు వాట్సాప్ సందేశం`} title="వాట్సాప్ సందేశం"><MessageSquare className="size-6" /></a></Button> : <Button size="icon" variant="outline" className="size-11 [&_svg]:size-6" disabled aria-label="వాట్సాప్ కోసం నంబర్ లేదు"><MessageSquare className="size-6" /></Button>}
           <span role="img" aria-label="గంట కొట్టారు" className="flex size-11 items-center justify-center rounded-md border border-primary text-primary"><BellRing className="size-6" /></span>
           {canDial ? <Button asChild size="icon" variant="outline" className="size-11 [&_svg]:size-6"><a href={`tel:+91${digits}`} aria-label={`ఫోన్ ${digits}`}><Phone className="size-6" /></a></Button> : <Button size="icon" variant="outline" className="size-11 [&_svg]:size-6" disabled aria-label="ఫోన్ నంబర్ లేదు"><Phone className="size-6" /></Button>}
-          {row.can_delete && me?.isAdmin && <Button size="icon" variant="ghost" className="size-11" aria-label="గంట వివరాలు తొలగించండి" title="గంట వివరాలు తొలగించండి" onClick={async () => {
+          {row.can_delete && me?.isAdmin && onAdminPage && <Button size="icon" variant="ghost" className="size-11" aria-label="గంట వివరాలు తొలగించండి" title="గంట వివరాలు తొలగించండి" onClick={async () => {
             if (!window.confirm('ఈ గంట వివరాలను మీ ఖాతా నుంచి తొలగించాలా?')) return;
             const r = await supabase.rpc('dismiss_incoming_bell', { _id: row.id, _source: row.source, _section: section, ...(post ? { _post: post } : {}) });
             if (r.error) { toast.error('తొలగించలేకపోయాం'); return; }

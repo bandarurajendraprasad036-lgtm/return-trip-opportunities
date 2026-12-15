@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { sendProviderContactsWhatsApp } from '@/lib/whatsapp-notify';
+import { dedupeByMobile, duplicateSummary, savedInBatch } from '@/lib/phone-dedupe';
 
 const empty = (): ProviderContactInput => ({ town: '', service: '', mobile: '', consent: false });
 
@@ -137,9 +138,12 @@ export function ProviderContacts({ admin = false }: { admin?: boolean }) {
               onClick={async () => {
                 setBusy(true);
                 try {
-                  const result = await supabase.rpc('submit_provider_contacts', { _rows: rows });
+                  const { unique, duplicates } = dedupeByMobile(rows, row => row.mobile, (row, mobile) => ({ ...row, mobile }));
+                  const result = await supabase.rpc('submit_provider_contacts', { _rows: unique });
                   if (result.error) throw result.error;
                   if (result.data) sendProviderContactsWhatsApp(result.data);
+                  const saved = result.data ? await savedInBatch(result.data) : null;
+                  if (saved !== null) toast.info(duplicateSummary(saved, duplicates + (unique.length - saved)));
                   setRows([empty()]);
                   await qc.invalidateQueries({ queryKey: ['provider-contact-batches'] });
                   toast.success('నంబర్లు పరిశీలనకు పంపాం; అడ్మిన్ ఆమోదం తర్వాత 1 నెల ఉచిత గంట యాక్టివేట్ అవుతుంది');
