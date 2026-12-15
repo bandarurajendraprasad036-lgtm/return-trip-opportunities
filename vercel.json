@@ -1,5 +1,6 @@
 {
   "crons": [
-    { "path": "/api/public/push-dispatch", "schedule": "30 0 * * *" }
+    { "path": "/api/public/push-dispatch", "schedule": "30 0 * * *" },
+    { "path": "/api/cron-send-whatsapp", "schedule": "0 3 * * *" }
   ]
 }

@@ -137,6 +137,60 @@ export type Database = {
         }
         Relationships: []
       }
+      scheduled_whatsapp_campaigns: {
+        Row: {
+          created_at: string
+          created_by: string
+          failed_count: number
+          finished_at: string | null
+          id: string
+          locked_until: string | null
+          message: string
+          next_index: number
+          phones: string[]
+          send_at: string
+          sent_count: number
+          skipped_count: number
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          failed_count?: number
+          finished_at?: string | null
+          id?: string
+          locked_until?: string | null
+          message: string
+          next_index?: number
+          phones: string[]
+          send_at: string
+          sent_count?: number
+          skipped_count?: number
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          failed_count?: number
+          finished_at?: string | null
+          id?: string
+          locked_until?: string | null
+          message?: string
+          next_index?: number
+          phones?: string[]
+          send_at?: string
+          sent_count?: number
+          skipped_count?: number
+          status?: string
+        }
+        Relationships: []
+      }
+      whatsapp_opt_outs: {
+        Row: { added_by: string | null; created_at: string; phone: string }
+        Insert: { added_by?: string | null; created_at?: string; phone: string }
+        Update: { added_by?: string | null; created_at?: string; phone?: string }
+        Relationships: []
+      }
       whatsapp_login_otps: {
         Row: {
           attempts: number
@@ -4003,6 +4057,15 @@ export type Database = {
       award_overall_leader: { Args: Record<PropertyKey, never>; Returns: Json }
       award_voters: { Args: { _nominee: string }; Returns: { name: string; voted_at: string }[] }
       claim_invite: { Args: { _code: string }; Returns: Json }
+      cancel_whatsapp_campaign: { Args: { _id: string }; Returns: boolean }
+      claim_whatsapp_campaign_batch: {
+        Args: { _size: number }
+        Returns: { campaign_id: string; message: string; phones: string[]; first_index: number; total: number }[]
+      }
+      finish_whatsapp_campaign_batch: {
+        Args: { _id: string; _sent: number; _failed: number; _skipped: number }
+        Returns: undefined
+      }
       create_invite: { Args: { _phone: string; _profession: string }; Returns: string }
       dispatch_award_daily_leader: { Args: Record<PropertyKey, never>; Returns: number }
       dispatch_award_gap_notices: { Args: Record<PropertyKey, never>; Returns: number }

@@ -149,15 +149,7 @@ export function ProviderContacts({ admin = false }: { admin?: boolean }) {
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-2">
-                <label className="flex items-center gap-2 text-xs">
-                  <input
-                    type="checkbox"
-                    checked={r.consent}
-                    onChange={e => update(i, 'consent', e.target.checked)}
-                  />
-                  ఈ వ్యక్తి నంబర్ ఇవ్వడానికి అనుమతి ఉంది / I have permission to share this number
-                </label>
+              <div className="flex items-center justify-end gap-2">
                 <Button
                   type="button"
                   variant="ghost"

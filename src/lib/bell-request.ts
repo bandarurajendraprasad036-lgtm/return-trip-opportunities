@@ -33,7 +33,7 @@ export function bellErrorMessage(error: unknown) {
   if (message.includes('SIGN_IN_REQUIRED') || message.includes('JWT') || message.includes('AuthSessionMissing')) return SIGN_IN_MESSAGE;
   if (message.includes('OWN_POST')) return OWN_POST_MESSAGE;
   if (message.includes('POST_UNAVAILABLE') || message.includes('ENTRY_UNAVAILABLE')) return 'ఇది మీ సొంత ప్రకటన లేదా ఈ ప్రకటన గడువు ముగిసింది. వేరే ప్రకటనకు గంట కొట్టండి';
-  if (message.includes('VEHICLE_ROUTE_REQUIRED')) return 'ఎక్కడి నుంచి, ఎక్కడికి, వాహన రకం — మూడూ ఇవ్వండి';
+  if (message.includes('VEHICLE_ROUTE_REQUIRED')) return 'మీ ఊరు / ఏరియా పేరు ఇవ్వండి (రిటర్న్ వాహనాలకు ఎక్కడి నుంచి, ఎక్కడికి రెండూ)';
   if (message.includes('ROUTE') && message.includes('TYPE')) return 'ప్రొఫైల్‌లో మీ రూట్, వాహన రకం ఎంచుకోండి';
   if (isNetworkFailure(error)) return NETWORK_MESSAGE;
   return 'గంట నమోదు కాలేదు. మళ్లీ నొక్కండి';

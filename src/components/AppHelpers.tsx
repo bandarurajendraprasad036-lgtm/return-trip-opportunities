@@ -2,49 +2,36 @@ import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { toast } from 'sonner';
+import { isStandalone, promptInstall, useInstallPrompt } from '@/lib/install-prompt';
 import { pushPolicy } from '@/lib/push-rules';
 import { safeLocal } from '@/lib/safe-storage';
 
-type InstallEvent = Event & { prompt: () => Promise<void> };
-
-/** Always available installation action with browser prompt or platform help. */
+/** Download App: one touch opens the browser's own "Install Gayatri One" pop-up (icon goes on the home screen). */
 export function InstallButton({ compact = false, remind = false, homeRow = false }: { compact?: boolean; remind?: boolean; homeRow?: boolean }) {
-  const [evt, setEvt] = useState<InstallEvent | null>(null);
+  const prompt = useInstallPrompt();
   const [installed, setInstalled] = useState(false);
-  const [help, setHelp] = useState(false);
-  const [ios, setIos] = useState(false);
   const [touched, setTouched] = useState(false);
   useEffect(() => {
     setTouched(safeLocal.getItem('gayatri-download-touched') === '1');
-    setInstalled(window.matchMedia("(display-mode: standalone)").matches || ("standalone" in navigator && navigator.standalone === true));
-    setIos(/iPad|iPhone|iPod/.test(navigator.userAgent));
-    const h = (e: Event) => { e.preventDefault(); setEvt(e as InstallEvent); };
-    const done = () => { safeLocal.setItem('gayatri-installed-confirmed', '1'); setInstalled(true); setEvt(null); };
-    window.addEventListener("beforeinstallprompt", h);
+    setInstalled(isStandalone());
+    const done = () => setInstalled(true);
     window.addEventListener("appinstalled", done);
-    return () => { window.removeEventListener("beforeinstallprompt", h); window.removeEventListener("appinstalled", done); };
+    return () => window.removeEventListener("appinstalled", done);
   }, []);
   return (
-    <>
-      <Button variant="outline" aria-label={installed ? 'ఫోన్‌లో ఉంది' : 'ఫోన్‌లో పెట్టుకోండి'} title={installed ? 'ఫోన్‌లో ఉంది' : 'ఫోన్‌లో పెట్టుకోండి'} className={`${homeRow ? 'home-action' : compact ? 'gold-ring shrink-0 p-0' : 'h-auto min-h-14 w-full whitespace-normal border-2 border-secondary px-3 py-3'} ${remind && !touched && !installed ? 'homeRow-reminder' : ''}`} onClick={async () => {
-        setTouched(true);
-        safeLocal.setItem('gayatri-download-touched', '1');
-        if (installed) { toast.info('ఈ ఫోన్‌లో ఇప్పటికే జోడించబడింది'); return; }
-        if (!evt) { setHelp(true); return; }
-        try { await evt.prompt(); } catch { setHelp(true); } finally { setEvt(null); }
-      }}>
-        <Download className="size-5 shrink-0" />{(!compact || homeRow) && <span className="min-w-0">{homeRow ? 'డౌన్లోడ్' : installed ? 'ఫోన్‌లో ఉంది' : 'డౌన్లోడ్'}</span>}
-      </Button>
-      <Dialog open={help} onOpenChange={setHelp}>
-        <DialogContent className="max-w-[calc(100%-2rem)] sm:max-w-sm">
-          <DialogHeader><DialogTitle>ఫోన్ తెరపై జోడించు · Add to Home screen</DialogTitle><DialogDescription>
-            {ios ? "పంచుకునే గుర్తు నొక్కి, ‘హోమ్ స్క్రీన్‌కు జోడించు’ ఎంచుకోండి. · Tap Share, then Add to Home Screen." : "వెబ్‌సైట్‌ను మీ బ్రౌజర్‌లో తెరిచి, మూడు చుక్కల దగ్గర ‘యాప్ ఇన్‌స్టాల్’ లేదా ‘హోమ్ స్క్రీన్‌కు జోడించు’ ఎంచుకోండి. · Open the published site in your browser, then choose Install app or Add to Home screen from its menu."}
-          </DialogDescription></DialogHeader>
-        </DialogContent>
-      </Dialog>
-    </>
+    <Button variant="outline" aria-label={installed ? 'ఫోన్‌లో ఉంది' : 'ఫోన్‌లో పెట్టుకోండి'} title={installed ? 'ఫోన్‌లో ఉంది' : 'ఫోన్‌లో పెట్టుకోండి'} className={`${homeRow ? 'home-action' : compact ? 'gold-ring shrink-0 p-0' : 'h-auto min-h-14 w-full whitespace-normal border-2 border-secondary px-3 py-3'} ${remind && !touched && !installed ? 'homeRow-reminder' : ''}`} onClick={async () => {
+      setTouched(true);
+      safeLocal.setItem('gayatri-download-touched', '1');
+      if (installed) { toast.info('ఈ ఫోన్‌లో ఇప్పటికే ఉంది'); return; }
+      const outcome = await promptInstall();
+      if (outcome === 'accepted') toast.success('గాయత్రి వన్ మీ హోమ్ స్క్రీన్‌పై వస్తోంది');
+      // iPhone browsers have no install pop-up; a single short line instead of the old instructions.
+      else if (outcome === 'unavailable' && /iPad|iPhone|iPod/.test(navigator.userAgent)) toast.info('Share నొక్కి “Add to Home Screen” ఎంచుకోండి');
+      else if (outcome === 'unavailable') toast.info('ఈ ఫోన్‌లో ఇప్పటికే ఉంది లేదా కొద్దిసేపట్లో మళ్ళీ టచ్ చేయండి');
+    }} data-ready={prompt ? 'true' : 'false'}>
+      <Download className="size-5 shrink-0" />{(!compact || homeRow) && <span className="min-w-0">{homeRow ? 'డౌన్లోడ్' : installed ? 'ఫోన్‌లో ఉంది' : 'డౌన్లోడ్'}</span>}
+    </Button>
   );
 }
 

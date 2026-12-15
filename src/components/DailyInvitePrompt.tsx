@@ -8,6 +8,7 @@ import { useMe } from '@/lib/session';
 import { useHomeBellRung } from '@/lib/home-bell';
 import { referralLink } from '@/lib/account-program';
 import { safeLocal } from '@/lib/safe-storage';
+import { useBulkContactsEnabled } from '@/lib/use-public-settings';
 
 const SHOWN_KEY = 'gayatri-invite-prompt-day';
 const MAX_NUMBERS = 10;
@@ -49,6 +50,7 @@ export function DailyInvitePrompt() {
   const [typed, setTyped] = useState('');
   const [error, setError] = useState('');
   const [canPick, setCanPick] = useState(false);
+  const bulkContactsOn = useBulkContactsEnabled();
   const code = me?.profile?.referral_code ?? '';
   const eligible = !!me && !me.isAdmin && !!code && rung && !HIDDEN_PATHS.includes(pathname);
 
@@ -125,7 +127,7 @@ export function DailyInvitePrompt() {
         </DialogDescription>
 
         <div className="flex flex-col gap-3">
-          {canPick && (
+          {canPick && bulkContactsOn && (
             <Button type="button" size="lg" className="h-auto min-h-12 whitespace-normal" onClick={() => void pickContacts()}>
               <Contact aria-hidden="true" />ఫోన్ కాంటాక్ట్స్ నుండి ఎంచుకోండి
             </Button>

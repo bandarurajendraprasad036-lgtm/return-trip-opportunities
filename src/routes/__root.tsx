@@ -16,6 +16,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
 import appCss from "../styles.css?url";
 import { setupOfflineSupport } from "@/lib/offline";
+import { INSTALL_CAPTURE_SCRIPT } from "@/lib/install-prompt";
 import { PushSoundSync } from '@/components/PushSoundSync';
 import {AccountBlockGate} from '@/components/AccountBlockGate';
 import { restoreLanguage } from '@/lib/language';
@@ -123,6 +124,8 @@ function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="te">
       <head>
+        {/* Must run before the app loads so the browser's one-time install offer is never missed. */}
+        <script dangerouslySetInnerHTML={{ __html: INSTALL_CAPTURE_SCRIPT }} />
         <HeadContent />
       </head>
       <body>

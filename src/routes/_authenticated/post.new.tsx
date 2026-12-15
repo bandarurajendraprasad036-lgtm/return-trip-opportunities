@@ -198,7 +198,11 @@ function NewPost() {
     setContentError('');
     const { company_name: companyName = '', vacancies = '', ...fields } = f;
     const employerInfo = kind === 'employer' ? [companyName.trim() && `కంపెనీ · Company: ${companyName.trim()}`, vacancies.trim() && `ఖాళీలు · Vacancies: ${vacancies.trim()}`].filter(Boolean).join('\n') : '';
-    const jobData = isJob ? { ...fields, ...(employerInfo ? { description: [employerInfo, fields['description']?.trim()].filter(Boolean).join('\n') } : {}), skill: generalWorkValue(f['skill'] ?? '', f['general_work'] ?? '', generalWork), ...(generalWork ? { category: 'other' } : {}) } : f;
+    // Local goods vehicle: one area/town is enough; it is saved as both from and to (from = to means local).
+    const onePlace = (f['from_place'] ?? '').trim() || (f['to_place'] ?? '').trim();
+    const vehicleFields = !isJob && !isCar(f['vehicle_type']) && onePlace && !((f['from_place'] ?? '').trim() && (f['to_place'] ?? '').trim())
+      ? { ...f, from_place: onePlace, to_place: onePlace } : f;
+    const jobData = isJob ? { ...fields, ...(employerInfo ? { description: [employerInfo, fields['description']?.trim()].filter(Boolean).join('\n') } : {}), skill: generalWorkValue(f['skill'] ?? '', f['general_work'] ?? '', generalWork), ...(generalWork ? { category: 'other' } : {}) } : vehicleFields;
     if (hasProhibitedPostText(Object.values(jobData).join(' '))) {
       setContentError('అనుచిత పదాలు అనుమతించబడవు. ఊరు, పని, వివరాల్లో ఆ పదాలను తీసివేసి మళ్లీ పంపండి. · Remove prohibited words before posting.');
       return;

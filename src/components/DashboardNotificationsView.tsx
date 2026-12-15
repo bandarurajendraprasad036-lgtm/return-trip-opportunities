@@ -9,7 +9,6 @@ import { useMe } from "@/lib/session";
 import { FREE_DAILY_ALERTS } from "@/lib/jobs";
 import { usePrime99 } from '@/lib/prime99';
 import { Button } from '@/components/ui/button';
-import { ReferralBoard } from '@/components/ReferralBoard';
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { MessageCircle } from "lucide-react";
@@ -84,7 +83,6 @@ export function DashboardNotifications() {
           ఇంకా కొత్త సూచనలు లేవు.
         </div>
       )}
-      {prime?.alerts_ready && <ReferralBoard />}
       {(prime?.alerts_ready || data.length > 0) && (["job", "vehicle", "other"] as const).map((section) => { const items = data.filter((n) => (n.post?.module === "job" || n.post?.module === "vehicle" ? n.post.module : "other") === section); if (!items.length) return null; return <section key={section} className="space-y-2"><h3 className="border-b pt-2 text-xl font-bold">{section === "job" ? "ఉద్యోగ అలర్ట్స్ · Job alerts" : section === "vehicle" ? "వాహన అలర్ట్స్ · Vehicle alerts" : "ఇతర అలర్ట్స్ · Other alerts"}</h3>{items.map((n) => (
         <div key={n.id} className={`space-y-2 rounded-xl p-2 ${n.is_read ? "" : "bg-secondary/30"}`}>
           <p className="flex items-start gap-2 px-1 font-semibold">

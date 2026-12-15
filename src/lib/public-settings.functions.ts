@@ -2,8 +2,9 @@ import { createServerFn } from '@tanstack/react-start';
 import { parseManagedVideos, YOUTUBE_VIDEOS_KEY, type ManagedVideo } from '@/lib/about-videos';
 import { LOGIN_CONFIG_KEY, parseLoginConfig, type LoginConfig } from '@/lib/login-config';
 import { HELP_VIDEO_KEY, parseHelpVideo } from '@/lib/help-video';
+import { BULK_CONTACTS_KEY, parseBulkContacts } from '@/lib/bulk-contacts';
 
-export type PublicSettings = { videos: ManagedVideo[]; login: LoginConfig; helpVideo: string };
+export type PublicSettings = { videos: ManagedVideo[]; login: LoginConfig; helpVideo: string; bulkContacts?: boolean };
 
 /**
  * Public read of the admin's videos and login switches. app_settings only lets admins read new keys, so this
@@ -11,12 +12,13 @@ export type PublicSettings = { videos: ManagedVideo[]; login: LoginConfig; helpV
  */
 export const getPublicSettings = createServerFn({ method: 'GET' }).handler(async (): Promise<PublicSettings> => {
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-  const { data, error } = await supabaseAdmin.from('app_settings').select('key, value').in('key', [YOUTUBE_VIDEOS_KEY, LOGIN_CONFIG_KEY, HELP_VIDEO_KEY]);
+  const { data, error } = await supabaseAdmin.from('app_settings').select('key, value').in('key', [YOUTUBE_VIDEOS_KEY, LOGIN_CONFIG_KEY, HELP_VIDEO_KEY, BULK_CONTACTS_KEY]);
   if (error) throw new Error('SETTINGS_UNAVAILABLE');
   const value = (key: string) => data.find(row => row.key === key)?.value;
   return {
     videos: parseManagedVideos(value(YOUTUBE_VIDEOS_KEY)).filter(video => video.visible),
     login: parseLoginConfig(value(LOGIN_CONFIG_KEY)),
     helpVideo: parseHelpVideo(value(HELP_VIDEO_KEY)),
+    bulkContacts: parseBulkContacts(value(BULK_CONTACTS_KEY)),
   };
 });

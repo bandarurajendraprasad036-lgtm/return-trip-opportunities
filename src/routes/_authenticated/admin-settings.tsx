@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { AdminLoginMethods } from '@/components/AdminLoginMethods';
+import { AdminBulkContactsSwitch } from '@/components/AdminBulkContactsSwitch';
 
 export const Route = createFileRoute('/_authenticated/admin-settings')({
   beforeLoad: async () => {
@@ -59,6 +60,7 @@ function AdminSettings() {
   return <div className="space-y-4 p-4">
     <div className="flex items-center justify-between gap-3"><h2 className="text-2xl font-bold">అడ్మిన్ సెట్టింగులు · Settings</h2><Button asChild variant="outline"><Link to="/admin">డాష్‌బోర్డు · Dashboard</Link></Button></div>
     <AdminLoginMethods />
+    <AdminBulkContactsSwitch />
     {isPending && <p role="status">సెట్టింగులు వస్తున్నాయి · Loading</p>}
     {isError && <p role="alert">సెట్టింగులు రాలేదు · Could not load settings</p>}
     {form && <form className="space-y-4" onSubmit={save}>
