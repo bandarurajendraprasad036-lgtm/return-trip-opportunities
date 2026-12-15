@@ -126,7 +126,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
   const availableVehicles = searched
     ? [...new Map(vehicleSections.flatMap(section => homeVehicleResults(posts, { from: route.from, to: route.to, area: '', date: route.date, alongRoute }, today, section.key)).map(post => [post.id, post])).values()]
     : [];
-  // e.g. "మంచిర్యాల నుండి బెల్లంపల్లి 20.6 కి.మీ." for return vehicles matched inside the 20% radius.
+  // e.g. "మంచిర్యాల నుండి బెల్లంపల్లి 20.6 కి.మీ." for return vehicles matched inside the 25% radius.
   const mapNotes = [...new Set(availableVehicles.flatMap(post => {
     const gap = alongRoute?.get(post.id);
     if (!gap) return [];

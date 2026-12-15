@@ -66,6 +66,6 @@ function RouteGapNote({ gap, post, searchFrom, searchTo }: { gap: RouteGap; post
   ].filter(Boolean);
   return <p translate="no" className="rounded-md bg-muted px-2 py-1 text-sm leading-relaxed">
     {lines.length ? lines.join(' · ') : 'మీ రూట్ ఈ వాహనం దారిలోనే ఉంది'}
-    <span className="block text-xs text-muted-foreground">{gap.radiusKm} కి.మీ. (మీ ప్రయాణ దూరంలో 20%) పరిధిలో సరిపోయింది · ఆకాశ మార్గ దూరం</span>
+    <span className="block text-xs text-muted-foreground">{gap.radiusKm} కి.మీ. (మీ ప్రయాణ దూరంలో 25%) పరిధిలో సరిపోయింది · ఆకాశ మార్గ దూరం</span>
   </p>;
 }

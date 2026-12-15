@@ -2,12 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import type { Coordinates } from '@/lib/india-places';
 
-/** Aerial km from the searched start / end to the vehicle's road, and the 20% radius used for the match. */
+/** Aerial km from the searched start / end to the vehicle's road, and the 25% radius used for the match. */
 export type RouteGap = { startGapKm: number; endGapKm: number; radiusKm: number };
 
 /**
- * Vehicles (anywhere in India) whose road passes the searched start and ends within 20% of the searched trip's
- * aerial distance (10–100 km) of the searched destination, in the travel direction — e.g. a Hyderabad → Mancherial vehicle for
+ * Vehicles (anywhere in India) whose road passes the searched start and ends within 25% of the searched trip's
+ * aerial distance (at least 10 km) of the searched destination, on its main or any alternate highway, in the travel direction — e.g. a Hyderabad → Mancherial vehicle for
  * Siddipet → Mandamarri or Bellampalli. Points picked from the list win; typed names use our place list.
  */
 export function useAlongRoute(from: string, to: string, date: string, points?: { from?: Coordinates | null | undefined; to?: Coordinates | null | undefined }, enabled = true) {

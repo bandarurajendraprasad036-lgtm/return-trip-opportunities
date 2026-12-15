@@ -287,8 +287,15 @@ export type Database = {
         }
         Relationships: []
       }
+      vehicle_post_alt_paths: {
+        Row: { km: number | null; minutes: number | null; path: number[]; post_id: string; rank: number; updated_at: string }
+        Insert: { km?: number | null; minutes?: number | null; path: number[]; post_id: string; rank: number; updated_at?: string }
+        Update: { km?: number | null; minutes?: number | null; path?: number[]; post_id?: string; rank?: number; updated_at?: string }
+        Relationships: []
+      }
       vehicle_post_paths: {
         Row: {
+          alternates_checked: boolean
           km: number | null
           minutes: number | null
           path: number[]
@@ -296,6 +303,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          alternates_checked?: boolean
           km?: number | null
           minutes?: number | null
           path: number[]
@@ -303,6 +311,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          alternates_checked?: boolean
           km?: number | null
           minutes?: number | null
           path?: number[]
