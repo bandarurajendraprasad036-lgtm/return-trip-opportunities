@@ -18,8 +18,9 @@ export function cachePublicSettings(settings: PublicSettings) {
 }
 
 /** Videos and login switches; the last copy on this device is used while offline or if the server read fails. */
-export function usePublicSettings() {
+export function usePublicSettings(refetchInterval?: number) {
   return useQuery({
+    refetchInterval: refetchInterval ?? false,
     queryKey: PUBLIC_SETTINGS_QUERY,
     queryFn: async () => {
       try {
@@ -35,6 +36,14 @@ export function usePublicSettings() {
     staleTime: 60_000,
     placeholderData: cached,
   });
+}
+
+/**
+ * Admin master switch for bulk contact picking. Rechecked every 30 seconds (and on focus), so switching it off
+ * hides the contact picker on every phone almost immediately. Off while unknown.
+ */
+export function useBulkContactsEnabled() {
+  return usePublicSettings(30_000).data?.bulkContacts === true;
 }
 
 export function useLoginConfig() {

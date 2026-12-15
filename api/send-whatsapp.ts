@@ -28,7 +28,7 @@ const otpMessage = (code: string) =>
 
 type SendResult = { phone: string; ok: boolean; error?: string };
 
-function supabaseAdmin() {
+export function supabaseAdmin() {
   const url = process.env['NEXT_PUBLIC_SUPABASE_URL'] || process.env['SUPABASE_URL'] || process.env['VITE_SUPABASE_URL'];
   const key = process.env['SUPABASE_SERVICE_ROLE_KEY'];
   if (!url || !key) return null;
@@ -60,7 +60,15 @@ async function sendOne(apiKey: string, mobile: string, text: string): Promise<Se
   }
 }
 
-async function sendAll(apiKey: string, mobiles: string[], text: string) {
+/** Numbers that replied NO; admin messages (now or scheduled) skip them. */
+export async function optedOut(db: SupabaseClient, mobiles: string[]) {
+  if (!mobiles.length) return new Set<string>();
+  const { data, error } = await db.from('whatsapp_opt_outs').select('phone').in('phone', mobiles);
+  if (error) throw new Error('OPT_OUT_CHECK_FAILED');
+  return new Set((data ?? []).map(row => String(row.phone)));
+}
+
+export async function sendAll(apiKey: string, mobiles: string[], text: string) {
   const results: SendResult[] = [];
   for (let i = 0; i < mobiles.length; i++) {
     results.push(await sendOne(apiKey, mobiles[i]!, text));
@@ -282,8 +290,10 @@ export default async function handler(req: any, res: any) {
       const mobiles = [...new Set(rawPhones.map(toIndianMobile).filter((m): m is string => Boolean(m)))];
       if (!mobiles.length) return res.status(400).json({ error: 'NO_VALID_PHONES' });
 
-      const results = await sendAll(apiKey, mobiles, message);
-      return res.status(200).json({ success: results.every(r => r.ok), results });
+      const refused = await optedOut(db, mobiles);
+      const results = await sendAll(apiKey, mobiles.filter(m => !refused.has(m)), message);
+      const skipped = [...refused].map(m => ({ phone: `+91${m}`, ok: false, error: 'OPTED_OUT' }));
+      return res.status(200).json({ success: results.every(r => r.ok), results: [...results, ...skipped] });
     }
 
     return res.status(400).json({ error: 'INVALID_TYPE' });

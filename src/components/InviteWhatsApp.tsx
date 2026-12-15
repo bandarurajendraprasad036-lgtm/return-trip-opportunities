@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
-import { Check, Contact, FileUp, MessageCircle, RotateCcw, X } from 'lucide-react';
+import { CalendarClock, Check, Contact, FileUp, MessageCircle, RotateCcw, X } from 'lucide-react';
+import { useBulkContactsEnabled } from '@/lib/use-public-settings';
 import { WHATSAPP_MAX_MESSAGE } from '@/lib/whatsapp-notify';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -24,13 +25,20 @@ function contactsApi(): ContactsManager | null {
  * any number of contacts); each chosen number then opens WhatsApp with the Gayatri One message already typed,
  * one Send tap each. The admin can also paste up to 500 numbers at once.
  */
-export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వారా ఆహ్వానించండి · Invite via WhatsApp', bulk = false, onAutoSend }: {
+export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వారా ఆహ్వానించండి · Invite via WhatsApp', bulk = false, onAutoSend, onSchedule, defaultMessage }: {
   title?: string;
   bulk?: boolean;
   /** Sends the selected numbers automatically (admin); resolves with the phones the provider accepted. */
   onAutoSend?: (phones: string[], message: string) => Promise<string[]>;
+  /** Saves the selected numbers to be sent automatically at `sendAt` (admin); resolves true when saved. */
+  onSchedule?: (phones: string[], message: string, sendAt: Date) => Promise<boolean>;
+  /** Text the auto-send message box starts with. */
+  defaultMessage?: string;
 }) {
   const { data: me } = useMe();
+  const bulkContactsOn = useBulkContactsEnabled();
+  const [customAt, setCustomAt] = useState('');
+  const [scheduling, setScheduling] = useState(false);
   const id = useId();
   const max = 500;
   const [phone, setPhone] = useState('');
@@ -44,8 +52,10 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
   const [customMessage, setCustomMessage] = useState<string | null>(null);
   if (!me) return null;
   const chosen = profession === 'other' ? other.trim() : profession;
-  const autoMessage = customMessage ?? (chosen.length >= 2 ? inviteMessageWithoutCode(chosen) : '');
-  const picker = contactsApi();
+  const autoMessage = customMessage ?? defaultMessage ?? (chosen.length >= 2 ? inviteMessageWithoutCode(chosen) : '');
+  // Picking many contacts at once only while the admin's master switch is on (the admin's own tool always works).
+  const bulkAllowed = me.isAdmin || bulkContactsOn;
+  const picker = bulkAllowed ? contactsApi() : null;
   const pending = queue.filter(row => !row.sent && row.selected);
   const unsent = queue.filter(row => !row.sent);
   const allSelected = unsent.length > 0 && unsent.every(row => row.selected);
@@ -134,6 +144,23 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
     } finally { setAutoSending(false); }
   };
 
+  const schedule = async (sendAt: Date) => {
+    if (!onSchedule || scheduling) return;
+    const message = autoMessage.trim();
+    if (!message) { toast.error('పంపాల్సిన మెసేజ్ రాయండి'); return; }
+    if (message.length > WHATSAPP_MAX_MESSAGE) { toast.error(`మెసేజ్ ${WHATSAPP_MAX_MESSAGE} అక్షరాల లోపు ఉండాలి`); return; }
+    if (!(sendAt.getTime() > Date.now())) { toast.error('రాబోయే తేదీ, సమయం ఎంచుకోండి'); return; }
+    setScheduling(true);
+    try {
+      if (await onSchedule(pending.map(row => row.phone), message, sendAt)) {
+        const scheduled = new Set(pending.map(row => row.phone));
+        setQueue(current => current.filter(row => !scheduled.has(row.phone)));
+        setCustomAt('');
+      }
+    } finally { setScheduling(false); }
+  };
+  const afterDays = (days: number) => new Date(Date.now() + days * 86_400_000);
+
   return <section className="flex flex-col gap-3 rounded-lg border border-gold p-3" aria-labelledby={`${id}-title`}>
     <h2 id={`${id}-title`} className="font-bold text-gold">{title}</h2>
     <form className="flex flex-col gap-1.5" onSubmit={event => { event.preventDefault(); addTyped(); }}>
@@ -144,13 +171,13 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
           onChange={event => setPhone(event.target.value.replace(/[^\d+\s]/g, '').slice(0, 14))} className="h-12 min-w-0 flex-1 text-lg" />
         <Button type="submit" variant="outline" className="h-12 shrink-0">జోడించు</Button>
       </div>
-      {picker
+      {bulkAllowed && (picker
         ? <Button type="button" variant="outline" className="h-12 gap-2" disabled={picking} onClick={() => void pickContacts()}><Contact aria-hidden="true" />{picking ? 'కాంటాక్ట్స్ తెరుస్తున్నాం…' : 'కాంటాక్ట్స్ నుండి ఎంచుకోండి (ఎంతమంది అయినా)'}</Button>
-        : <p className="text-xs leading-relaxed text-muted-foreground">ఈ ఫోన్ / బ్రౌజర్ కాంటాక్ట్ లిస్ట్ తెరవడానికి అనుమతించదు (Android Chrome లో పనిచేస్తుంది). నంబర్ టైప్ చేసి జోడించండి.</p>}
-      <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-md border border-input px-3 text-sm font-medium focus-within:ring-2 focus-within:ring-ring">
+        : <p className="text-xs leading-relaxed text-muted-foreground">ఈ ఫోన్ / బ్రౌజర్ కాంటాక్ట్ లిస్ట్ తెరవడానికి అనుమతించదు (Android Chrome లో పనిచేస్తుంది). నంబర్ టైప్ చేసి జోడించండి.</p>)}
+      {bulkAllowed && <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-md border border-input px-3 text-sm font-medium focus-within:ring-2 focus-within:ring-ring">
         <FileUp aria-hidden="true" className="size-5" />కాంటాక్ట్స్ ఫైల్ (.vcf) అప్‌లోడ్ చేయండి
         <input type="file" accept=".vcf,text/vcard,text/x-vcard" className="sr-only" onChange={event => { void loadVcf(event.target.files?.[0]); event.target.value = ''; }} />
-      </label>
+      </label>}
       {bulk && <>
         <Label htmlFor={`${id}-bulk`} className="mt-2">ఒకేసారి 500 నంబర్ల వరకు పేస్ట్ చేయండి · Bulk paste</Label>
         <Textarea id={`${id}-bulk`} rows={4} value={pasted} onChange={event => setPasted(event.target.value.slice(0, 12000))} placeholder={'9XXXXXXXXX\n8XXXXXXXXX, 7XXXXXXXXX …'} className="text-base" />
@@ -195,8 +222,20 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
         <MessageCircle aria-hidden="true" />{busy ? 'వేచి ఉండండి…' : `తర్వాతి నంబర్‌కు పంపండి: ${pending[0].name || pending[0].phone}`}
       </Button>}
       {onAutoSend && pending.length > 0 && <Button type="button" variant="outline" disabled={autoSending} className="h-12 gap-2 text-base" onClick={() => void autoSend()}>
-        <MessageCircle aria-hidden="true" />{autoSending ? 'ఆటోమేటిక్‌గా పంపుతున్నాం…' : `ఎంచుకున్న ${pending.length} నంబర్లకు ఆటోమేటిక్‌గా పంపండి · Auto-send`}
+        <MessageCircle aria-hidden="true" />{autoSending ? 'ఆటోమేటిక్‌గా పంపుతున్నాం…' : `ఎంచుకున్న ${pending.length} నంబర్లకు ఇప్పుడే పంపండి · Send Now`}
       </Button>}
+      {onSchedule && pending.length > 0 && <fieldset className="flex flex-col gap-2 rounded-md border p-2" disabled={scheduling}>
+        <legend className="px-1 text-sm font-bold">తర్వాత పంపండి · Schedule ({pending.length} నంబర్లు)</legend>
+        <div className="grid grid-cols-2 gap-2">
+          <Button type="button" variant="outline" className="h-auto min-h-11 whitespace-normal" onClick={() => void schedule(afterDays(15))}><CalendarClock aria-hidden="true" />15 రోజుల తర్వాత · After 15 Days</Button>
+          <Button type="button" variant="outline" className="h-auto min-h-11 whitespace-normal" onClick={() => void schedule(afterDays(20))}><CalendarClock aria-hidden="true" />20 రోజుల తర్వాత · After 20 Days</Button>
+        </div>
+        <Label htmlFor={`${id}-at`}>మీకు నచ్చిన తేదీ & సమయం · Custom Date & Time</Label>
+        <div className="flex gap-2">
+          <Input id={`${id}-at`} type="datetime-local" value={customAt} min={new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16)} onChange={event => setCustomAt(event.target.value)} className="h-11 min-w-0 flex-1" />
+          <Button type="button" className="h-11 shrink-0" disabled={!customAt} onClick={() => void schedule(new Date(customAt))}>షెడ్యూల్</Button>
+        </div>
+      </fieldset>}
       <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto overscroll-contain" aria-label="పంపాల్సిన నంబర్లు">
         {queue.map(row => <li key={row.phone} className="flex items-center gap-2 rounded-md border p-2">
           {!row.sent && <input type="checkbox" aria-label={`${row.name || row.phone} ఎంచుకోండి`} className="size-5 shrink-0 accent-primary" checked={row.selected} onChange={event => setQueue(current => current.map(item => item.phone === row.phone ? { ...item, selected: event.target.checked } : item))} />}

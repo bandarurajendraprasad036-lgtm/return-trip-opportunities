@@ -23,6 +23,8 @@ import { AdminCategoriesManager } from "@/components/AdminCategoriesManager";
 import { AdminVillageListings } from "@/components/AdminVillageListings";
 import { AdminPlanGrant } from '@/components/AdminPlanGrant';
 import { InviteWhatsApp } from "@/components/InviteWhatsApp";
+import { AdminWhatsAppCampaigns, CAMPAIGNS_QUERY, scheduleWhatsAppCampaign } from "@/components/AdminWhatsAppCampaigns";
+import { ADMIN_WHATSAPP_DEFAULT_MESSAGE } from "@/lib/bulk-contacts";
 import { sendAdminWhatsApp } from "@/lib/whatsapp-notify";
 import { AdminListsEditor } from "@/components/AdminListsEditor";
 import { AdminPlacesEditor } from "@/components/AdminPlacesEditor";
@@ -222,7 +224,15 @@ function Admin() {
       <AdminAwardCategories />
       <AdminVillageListings />
       <AdminPlanGrant />
-      <InviteWhatsApp bulk onAutoSend={autoSendWhatsApp} title="అడ్మిన్: వాట్సాప్ ద్వారా కొత్తవారిని ఆహ్వానించండి (500 నంబర్ల వరకు)" />
+      <InviteWhatsApp bulk onAutoSend={autoSendWhatsApp} defaultMessage={ADMIN_WHATSAPP_DEFAULT_MESSAGE}
+        onSchedule={async (phones, message, sendAt) => {
+          if (!me) return false;
+          const saved = await scheduleWhatsAppCampaign(me.id, phones, message, sendAt);
+          if (saved) await qc.invalidateQueries({ queryKey: CAMPAIGNS_QUERY });
+          return saved;
+        }}
+        title="అడ్మిన్: వాట్సాప్ ద్వారా కొత్తవారిని ఆహ్వానించండి (500 నంబర్ల వరకు)" />
+      <AdminWhatsAppCampaigns />
 
       {/* 1. అడ్మిన్ నోట్స్ / స్క్రిప్ట్ ఎడిటర్ */}
       <section className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
