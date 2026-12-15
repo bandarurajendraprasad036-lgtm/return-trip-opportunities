@@ -44,10 +44,10 @@ export function onTripDate(post: Post, date: string, today: string) {
 
 // Categories use the same submitted route or named area; never infer distance/booking.
 // `alongRoute` holds vehicles whose road passes through both searched towns in the travel direction.
-export function homeVehicleResults(posts: Post[], selection: { from: string; to: string; area: string; date?: string | undefined; alongRoute?: ReadonlySet<string> | undefined }, today: string, section: HomeVehicleSection | null) {
+export function homeVehicleResults(posts: Post[], selection: { from: string; to: string; area: string; date?: string | undefined; alongRoute?: { has(id: string): boolean } | undefined }, today: string, section: HomeVehicleSection | null) {
   if (section === null) return [];
   const start = normalized(selection.from), end = normalized(selection.to);
-  const along = selection.alongRoute ?? new Set<string>();
+  const along: { has(id: string): boolean } = selection.alongRoute ?? new Set<string>();
   const rows = selection.area.trim() ? homeLocalVehicles(posts, selection.area) : posts.filter(post =>
     jobIsVisible(post) && post.module === 'vehicle' && Boolean(start || end)
     && (along.has(post.id) || ((!start || normalized(post.from_place).includes(start))

@@ -17,7 +17,7 @@ async function alertAdmin(kind: AdminAlertKind, key: string, te: string, en: str
 }
 
 /** Records the verified number on the account; a different verified number may be swapped in only once. */
-async function attachVerifiedPhone(userId: string, phone: string) {
+async function attachVerifiedPhone(userId: string, phone: string, provider: 'firebase' | 'whatsapp' = 'firebase') {
   const db = await admin();
   const other = await db.from('profiles').select('id').neq('id', userId).like('phone', `%${phone}`).limit(5);
   if (other.error) throw new Error('DATABASE_ERROR');
@@ -30,7 +30,7 @@ async function attachVerifiedPhone(userId: string, phone: string) {
   }
   const saved = await db.from('profiles').update({ phone }).eq('id', userId);
   if (saved.error) throw new Error(saved.error.message.includes('MOBILE_ALREADY_REGISTERED') ? 'MOBILE_ALREADY_REGISTERED' : 'DATABASE_ERROR');
-  const verified = await db.from('phone_verifications').upsert({ user_id: userId, phone, provider: 'firebase', verified_at: new Date().toISOString() });
+  const verified = await db.from('phone_verifications').upsert({ user_id: userId, phone, provider, verified_at: new Date().toISOString() });
   if (verified.error) throw new Error(verified.error.code === '23505' ? 'MOBILE_ALREADY_REGISTERED' : 'DATABASE_ERROR');
 }
 
@@ -118,28 +118,46 @@ export const phoneLogin = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const { currentLoginConfig } = await import('./login-config.server');
     if (!(await currentLoginConfig()).enable_otp_login) throw new Error('OTP_LOGIN_DISABLED');
-    const phone = await verifyToken(data.idToken);
-    const db = await admin();
-    const verified = await db.from('phone_verifications').select('user_id').eq('phone', phone).maybeSingle();
-    let userId = verified.data?.user_id ?? null;
-    if (!userId) {
-      const holder = await db.from('profiles').select('id').like('phone', `%${phone}`).limit(1).maybeSingle();
-      if (holder.data) {
-        // The number's own account (opened from a WhatsApp invite): the SMS code now proves it.
-        const owner = await db.auth.admin.getUserById(holder.data.id);
-        if (owner.data.user?.email !== PHONE_EMAIL(phone)) throw new Error('MOBILE_ON_OTHER_ACCOUNT');
-        await attachVerifiedPhone(holder.data.id, phone);
-        return { tokenHash: await sessionTokenFor(holder.data.id) };
-      }
-      const created = await db.auth.admin.createUser({ email: PHONE_EMAIL(phone), email_confirm: true, user_metadata: { phone } });
-      if (created.error || !created.data.user) {
-        await alertAdmin('auth', 'phone-register', 'మొబైల్‌తో కొత్త ఖాతా తెరవడం విఫలమైంది', 'Creating an account from a verified mobile failed', created.error?.message ?? 'no user');
-        throw new Error('REGISTRATION_FAILED');
-      }
-      userId = created.data.user.id;
-      await attachVerifiedPhone(userId, phone);
+    return { tokenHash: await loginProvenPhone(await verifyToken(data.idToken), 'firebase') };
+  });
+
+/** Signs in to the account whose verified number this is, the number's own invite account, or a new account. */
+async function loginProvenPhone(phone: string, provider: 'firebase' | 'whatsapp') {
+  const db = await admin();
+  const verified = await db.from('phone_verifications').select('user_id').eq('phone', phone).maybeSingle();
+  let userId = verified.data?.user_id ?? null;
+  if (!userId) {
+    const holder = await db.from('profiles').select('id').like('phone', `%${phone}`).limit(1).maybeSingle();
+    if (holder.data) {
+      // The number's own account (opened from a WhatsApp invite): the code now proves it.
+      const owner = await db.auth.admin.getUserById(holder.data.id);
+      if (owner.data.user?.email !== PHONE_EMAIL(phone)) throw new Error('MOBILE_ON_OTHER_ACCOUNT');
+      await attachVerifiedPhone(holder.data.id, phone, provider);
+      return sessionTokenFor(holder.data.id);
     }
-    return { tokenHash: await sessionTokenFor(userId) };
+    const created = await db.auth.admin.createUser({ email: PHONE_EMAIL(phone), email_confirm: true, user_metadata: { phone } });
+    if (created.error || !created.data.user) {
+      await alertAdmin('auth', 'phone-register', 'మొబైల్‌తో కొత్త ఖాతా తెరవడం విఫలమైంది', 'Creating an account from a verified mobile failed', created.error?.message ?? 'no user');
+      throw new Error('REGISTRATION_FAILED');
+    }
+    userId = created.data.user.id;
+    await attachVerifiedPhone(userId, phone, provider);
+  }
+  return sessionTokenFor(userId);
+}
+
+const whatsappInput = z.object({ phone: z.string().regex(/^[6-9]\d{9}$/), code: z.string().regex(/^\d{6}$/) }).strict();
+
+/** Login / registration with the 6-digit code sent to the person's own WhatsApp by /api/send-whatsapp. */
+export const whatsappLogin = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => whatsappInput.parse(data))
+  .handler(async ({ data }) => {
+    const { currentLoginConfig } = await import('./login-config.server');
+    if (!(await currentLoginConfig()).enable_whatsapp_login) throw new Error('WHATSAPP_LOGIN_DISABLED');
+    const { checkWhatsappLoginCode } = await import('./whatsapp-otp.server');
+    const result = await checkWhatsappLoginCode(data.phone, data.code);
+    if (result !== 'OK') throw new Error(`CODE_${result}`);
+    return { tokenHash: await loginProvenPhone(data.phone, 'whatsapp') };
   });
 
 /**

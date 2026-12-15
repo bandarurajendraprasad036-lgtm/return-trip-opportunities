@@ -30,6 +30,7 @@ import { blockProfanity } from '@/lib/profanity';
 import { RouteMapView, useRoute } from '@/components/RouteMap';
 import { useAlongRoute } from '@/lib/use-along-route';
 import { AvailableVehicles } from '@/components/AvailableVehicles';
+import { HomeHelpVideoBox } from '@/components/HomeHelpVideoBox';
 
 const SECTION_CATEGORY: Record<HomeVehicleSection, BuiltinCategoryKey> = { local: 'goods', return: 'returns', cars: 'cars' };
 const sections: { key: HomeVehicleSection; te: string; en: string; className: string }[] = [
@@ -181,6 +182,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
         )}
         {!actualArea && areaMessage && <p className="pb-1 text-xs text-muted-foreground">{areaMessage}</p>}
         {activeLandmark && <VillageTopList town={activeLandmark} />}
+        <HomeHelpVideoBox />
 
         <form
           className="home-location-form"
@@ -250,10 +252,8 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
                 min={today || undefined}
                 onChange={event => setTripDate(event.target.value)}
                 className="h-11 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-base text-foreground"
-                aria-describedby="home-date-help"
               />
             </div>
-            <p id="home-date-help" className="text-xs">తేదీ ఖాళీగా వదిలితే అన్ని తేదీల వాహనాలు. ఊరి పేరు లిస్ట్ నుండి ఎంచుకుంటే మధ్య దారిలోని రిటర్న్ వాహనాలు కూడా కనిపిస్తాయి.</p>
           </div>
           <Button type="submit" aria-label="వెతకండి · Search">
             <Search />
@@ -304,7 +304,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
             {searched && roadQuery.data && <RouteMapView route={roadQuery.data} />}
           </div>
         )}
-        {searched && <div className="mt-2"><AvailableVehicles rows={availableVehicles} loading={isLoading} meId={me?.id} /></div>}
+        {searched && <div className="mt-2"><AvailableVehicles rows={availableVehicles} loading={isLoading} meId={me?.id} gaps={alongRoute} searchFrom={route.from} searchTo={route.to} /></div>}
 
         {settings.showVehicles && (
           <div className="grid grid-cols-3 gap-2 mt-2" role="group" aria-label="వాహన ఎంపికలు · Vehicle options">

@@ -137,6 +137,36 @@ export type Database = {
         }
         Relationships: []
       }
+      whatsapp_login_otps: {
+        Row: {
+          attempts: number
+          code_hash: string
+          expires_at: string
+          phone: string
+          sent_at: string
+          window_count: number
+          window_start: string
+        }
+        Insert: {
+          attempts?: number
+          code_hash: string
+          expires_at: string
+          phone: string
+          sent_at?: string
+          window_count?: number
+          window_start?: string
+        }
+        Update: {
+          attempts?: number
+          code_hash?: string
+          expires_at?: string
+          phone?: string
+          sent_at?: string
+          window_count?: number
+          window_start?: string
+        }
+        Relationships: []
+      }
       village_listings: {
         Row: {
           active: boolean
@@ -3991,8 +4021,9 @@ export type Database = {
       }
       search_route_vehicles: {
         Args: { _date?: string; _from_lat: number; _from_lng: number; _to_lat: number; _to_lng: number }
-        Returns: { along: number; post_id: string }[]
+        Returns: { along: number; post_id: string; start_gap_km: number; end_gap_km: number; radius_km: number }[]
       }
+      route_match_radius_km: { Args: { slat: number; slng: number; tlat: number; tlng: number }; Returns: number }
       set_my_referral_code: { Args: { _code: string }; Returns: string }
       account_allowed: { Args: { _uid: string }; Returns: boolean }
       account_id_for_login_phone: { Args: { _phone: string }; Returns: string }

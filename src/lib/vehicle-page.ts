@@ -10,7 +10,7 @@ export function vehicleSearchFrom(from: string, area: string) {
   return from.trim() || area.trim();
 }
 /** `alongRoute`: return vehicles whose road covers the searched towns (see useAlongRoute), shown even when the names differ. */
-export function vehiclePageRows(posts: Post[], kind: VehiclePageKind, from = '', to = '', date = '', alongRoute?: ReadonlySet<string>) {
+export function vehiclePageRows(posts: Post[], kind: VehiclePageKind, from = '', to = '', date = '', alongRoute?: { has(id: string): boolean }) {
   const norm = (v: string | null | undefined) => v?.trim().toLocaleLowerCase() || '';
   return posts.filter(p => p.module === 'vehicle' && jobIsVisible(p)
     && ((kind !== 'goods' && alongRoute?.has(p.id)) || ((!from || norm(p.from_place).includes(norm(from))) && (!to || norm(p.to_place).includes(norm(to)))))

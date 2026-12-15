@@ -15,7 +15,9 @@ import { AdminAwardCategories } from "@/components/AdminAwardCategories";
 import { AdminHomeAnnouncements } from "@/components/AdminHomeAnnouncements";
 import { AdminMemberContacts } from "@/components/AdminMemberContacts";
 import { AdminLoginMethods } from "@/components/AdminLoginMethods";
+import { AdminBellNotifications } from "@/components/AdminBellNotifications";
 import { AdminAboutVideos } from "@/components/AdminAboutVideos";
+import { AdminHelpVideo } from "@/components/AdminHelpVideo";
 import { AdminPlansEditor } from "@/components/AdminPlansEditor";
 import { AdminCategoriesManager } from "@/components/AdminCategoriesManager";
 import { AdminVillageListings } from "@/components/AdminVillageListings";
@@ -199,9 +201,11 @@ function Admin() {
         </div>
       </div>
 
+      <AdminBellNotifications />
       <AdminLoginMethods />
       <AdminMemberContacts />
       <AdminAboutVideos />
+      <AdminHelpVideo />
       <AdminHomeAnnouncements />
       <AdminPlansEditor />
       <AdminCategoriesManager />

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PhoneOtp } from '@/components/PhoneOtp';
+import { WhatsAppOtp } from '@/components/WhatsAppOtp';
 import { GOOGLE_NEW_TAB_NOTICE, startGoogleOAuth } from '@/components/GoogleSignInButton';
 import { supabase } from '@/integrations/supabase/client';
 import { firebaseErrorCode, GOOGLE_POPUP_CANCELLED, googlePopupIdToken, warmGooglePopup } from '@/lib/firebase-google';
@@ -14,7 +15,7 @@ import { googleLogin, reportGoogleFailure } from '@/lib/phone-auth.functions';
 import { rememberMobile } from '@/lib/phone';
 import { useLoginConfig } from '@/lib/use-public-settings';
 
-export type LoginMethod = 'google' | 'phone';
+export type LoginMethod = 'google' | 'phone' | 'whatsapp';
 
 /**
  * Login modal body: "Continue with Google" on top, mobile number + SMS code below. A Google account without a
@@ -70,7 +71,12 @@ export function LoginChoices({ purpose, onDone }: { purpose: OtpPurpose; onDone:
 
   if (step === 'mobile') return <GoogleMobileStep onSaved={() => onDone('google')} />;
 
+  const or = <p className="flex items-center gap-3 text-sm font-bold text-muted-foreground" aria-hidden="true">
+    <span className="h-px flex-1 bg-border" />లేదా · or<span className="h-px flex-1 bg-border" />
+  </p>;
   return <div className="flex flex-col gap-4">
+    {login.enable_whatsapp_login && <WhatsAppOtp onDone={() => onDone('whatsapp')} />}
+    {login.enable_whatsapp_login && (login.enable_google_login || login.enable_otp_login) && or}
     {login.enable_google_login && <>
     <Button type="button" translate="no" onClick={() => void google()} disabled={busy}
       className="h-auto min-h-14 w-full whitespace-normal border-2 border-foreground bg-foreground text-lg font-bold text-background hover:bg-foreground">
@@ -79,9 +85,7 @@ export function LoginChoices({ purpose, onDone }: { purpose: OtpPurpose; onDone:
     {notice && <p role="status" className="text-base leading-relaxed">{notice}</p>}
     {error && <p role="alert" className="rounded-md border border-destructive p-2 text-base leading-relaxed">{error}</p>}
     </>}
-    {login.enable_google_login && login.enable_otp_login && <p className="flex items-center gap-3 text-sm font-bold text-muted-foreground" aria-hidden="true">
-      <span className="h-px flex-1 bg-border" />లేదా · or<span className="h-px flex-1 bg-border" />
-    </p>}
+    {login.enable_google_login && login.enable_otp_login && or}
     {login.enable_otp_login && <PhoneOtp mode="login" purpose={purpose} title="మొబైల్ నంబర్ + SMS కోడ్‌తో లాగిన్" onDone={() => onDone('phone')} />}
   </div>;
 }

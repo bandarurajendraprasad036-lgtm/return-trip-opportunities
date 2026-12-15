@@ -13,6 +13,17 @@ export function AdminBellNotifications() {
   const { data: me } = useMe();
   const id = useId();
   const [open, setOpen] = useState(false);
+  // The closed box only needs the count; the details are fetched after the admin taps it.
+  const count = useQuery({
+    queryKey: ['admin-recent-bells-count'],
+    enabled: !!me?.isAdmin,
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const r = await supabase.rpc('admin_recent_bells', { _limit: 100 });
+      if (r.error) throw r.error;
+      return (r.data ?? []).length;
+    },
+  });
   const { data = [], isPending, isError } = useQuery({
     queryKey: ['admin-recent-bells'],
     enabled: !!me?.isAdmin && open,
@@ -28,7 +39,8 @@ export function AdminBellNotifications() {
   return <section className="rounded-lg border">
     <button type="button" aria-expanded={open} aria-controls={`${id}-list`} onClick={() => setOpen(v => !v)} className="flex min-h-12 w-full items-center gap-2 p-3 text-left">
       <BellRing className="size-5 shrink-0 text-primary" aria-hidden />
-      <span className="flex-1 font-bold">User Bell Notifications · గంట కొట్టిన వారు</span>
+      <span className="flex-1 font-bold">గంట కొట్టిన వారు</span>
+      <span className="rounded-full bg-primary px-2.5 py-0.5 text-sm font-bold text-primary-foreground" aria-label={`${count.data ?? 0} మంది`}>{count.data === 100 ? '100+' : count.data ?? '…'}</span>
       <ChevronDown className={`size-5 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
     </button>
     {open && <div id={`${id}-list`} className="flex flex-col gap-2 border-t p-3">

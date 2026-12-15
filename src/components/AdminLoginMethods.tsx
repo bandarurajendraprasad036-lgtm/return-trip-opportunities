@@ -11,6 +11,7 @@ import { useMe } from '@/lib/session';
 const METHODS: { key: keyof LoginConfig; label: string; hint: string }[] = [
   { key: 'enable_google_login', label: 'Google Login', hint: 'Continue with Google · గూగుల్‌తో లాగిన్' },
   { key: 'enable_otp_login', label: 'Mobile SMS OTP Login', hint: 'మొబైల్ నంబర్ + SMS కోడ్' },
+  { key: 'enable_whatsapp_login', label: 'WasenderAPI WhatsApp Login', hint: 'మొబైల్ నంబర్ + WhatsApp లో 6 అంకెల కోడ్' },
 ];
 
 /** Admin on/off switches for each login method; at least one always stays on. */
@@ -33,7 +34,7 @@ export function AdminLoginMethods() {
   const toggle = async (key: keyof LoginConfig, on: boolean) => {
     if (!config.data) return;
     const next = { ...config.data, [key]: on };
-    if (!next.enable_google_login && !next.enable_otp_login) { toast.error('కనీసం ఒక లాగిన్ పద్ధతి ఆన్‌లో ఉండాలి'); return; }
+    if (!Object.values(next).some(Boolean)) { toast.error('కనీసం ఒక లాగిన్ పద్ధతి ఆన్‌లో ఉండాలి'); return; }
     setBusy(true);
     const { error } = await supabase.from('app_settings').upsert({ key: LOGIN_CONFIG_KEY, value: JSON.stringify(next) }, { onConflict: 'key' });
     setBusy(false);
