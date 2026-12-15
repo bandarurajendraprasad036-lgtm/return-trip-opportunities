@@ -5,7 +5,7 @@ import { CallButtons } from '@/components/CallManager';
 import { PostCard, type Post } from '@/components/PostCard';
 import { SignedImg } from '@/components/SignedImg';
 import { vehicleTypeLabel } from '@/lib/vehicle-types';
-import type { RouteGap } from '@/lib/use-along-route';
+import { gapKmText, type RouteGap } from '@/lib/use-along-route';
 
 type OwnerCard = { post_id: string; owner_id: string; full_name: string; phone: string; photo: string };
 
@@ -58,14 +58,14 @@ export function AvailableVehicles({ rows, loading, meId, gaps, searchFrom = '', 
   </section>;
 }
 
-/** How far the searched towns are from this vehicle's road, e.g. "మంచిర్యాల నుండి బెల్లంపల్లి 20 కి.మీ." (aerial). */
+/** Road km between the vehicle's towns and the searched towns, e.g. "మంచిర్యాల నుండి బెల్లంపల్లి 30.2 కి.మీ. (రోడ్డు దూరం)". */
 function RouteGapNote({ gap, post, searchFrom, searchTo }: { gap: RouteGap; post: Post; searchFrom: string; searchTo: string }) {
   const lines = [
-    gap.startGapKm >= 1 && searchFrom ? `${post.from_place || 'వాహనం దారి'} నుండి ${searchFrom} ${gap.startGapKm} కి.మీ.` : '',
-    gap.endGapKm >= 1 && searchTo ? `${post.to_place || 'వాహనం దారి'} నుండి ${searchTo} ${gap.endGapKm} కి.మీ.` : '',
+    gap.startGapKm >= 1 && searchFrom ? `${post.from_place || 'వాహనం దారి'} నుండి ${searchFrom} ${gapKmText(gap.startRoadKm, gap.startGapKm)}` : '',
+    gap.endGapKm >= 1 && searchTo ? `${post.to_place || 'వాహనం దారి'} నుండి ${searchTo} ${gapKmText(gap.endRoadKm, gap.endGapKm)}` : '',
   ].filter(Boolean);
   return <p translate="no" className="rounded-md bg-muted px-2 py-1 text-sm leading-relaxed">
     {lines.length ? lines.join(' · ') : 'మీ రూట్ ఈ వాహనం దారిలోనే ఉంది'}
-    <span className="block text-xs text-muted-foreground">{gap.radiusKm} కి.మీ. (మీ ప్రయాణ దూరంలో 25%) పరిధిలో సరిపోయింది · ఆకాశ మార్గ దూరం</span>
+    <span className="block text-xs text-muted-foreground">{gap.radiusKm} కి.మీ. (మీ ప్రయాణ దూరంలో 25%) పరిధిలో సరిపోయింది</span>
   </p>;
 }

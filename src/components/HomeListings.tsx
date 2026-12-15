@@ -28,7 +28,7 @@ import { builtinMain, useAppCategories, type BuiltinCategoryKey } from '@/lib/ap
 import { CustomCategoryGrid } from '@/components/CustomCategoryGrid';
 import { blockProfanity } from '@/lib/profanity';
 import { RouteMapView, useRoute } from '@/components/RouteMap';
-import { useAlongRoute } from '@/lib/use-along-route';
+import { gapKmText, useAlongRoute } from '@/lib/use-along-route';
 import { AvailableVehicles } from '@/components/AvailableVehicles';
 import { HomeHelpVideoBox } from '@/components/HomeHelpVideoBox';
 
@@ -131,8 +131,8 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
     const gap = alongRoute?.get(post.id);
     if (!gap) return [];
     return [
-      gap.startGapKm >= 1 && post.from_place ? `${post.from_place} నుండి ${route.from} ${gap.startGapKm} కి.మీ.` : '',
-      gap.endGapKm >= 1 && post.to_place ? `${post.to_place} నుండి ${route.to} ${gap.endGapKm} కి.మీ.` : '',
+      gap.startGapKm >= 1 && post.from_place ? `${post.from_place} నుండి ${route.from} ${gapKmText(gap.startRoadKm, gap.startGapKm)}` : '',
+      gap.endGapKm >= 1 && post.to_place ? `${post.to_place} నుండి ${route.to} ${gapKmText(gap.endRoadKm, gap.endGapKm)}` : '',
     ].filter(Boolean);
   }))].slice(0, 3);
 
