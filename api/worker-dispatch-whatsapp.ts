@@ -2,6 +2,7 @@
 import { supabaseAdmin } from './send-whatsapp.js';
 import { cronAuthorized, runCampaignBatches } from './cron-send-whatsapp.js';
 import { runDailyWork } from './cron-daily-work.js';
+import { runOnboarding, runPushFallbacks } from './_onboarding.js';
 
 /**
  * One call for an outside worker server (e.g. every minute): sends due scheduled campaigns and, between
@@ -22,5 +23,9 @@ export default async function handler(req: any, res: any) {
   catch (error) { failed = true; result['campaigns'] = { error: 'CAMPAIGN_SEND_FAILED' }; console.error('[worker-dispatch] campaigns', error instanceof Error ? error.message : error); }
   try { result['dailyWork'] = await runDailyWork(db); }
   catch (error) { failed = true; result['dailyWork'] = { error: 'DAILY_WORK_SEND_FAILED' }; console.error('[worker-dispatch] daily work', error instanceof Error ? error.message : error); }
+  try { result['onboarding'] = await runOnboarding(db); }
+  catch (error) { failed = true; result['onboarding'] = { error: 'ONBOARDING_SEND_FAILED' }; console.error('[worker-dispatch] onboarding', error instanceof Error ? error.message : error); }
+  try { result['fallbacks'] = await runPushFallbacks(db); }
+  catch (error) { failed = true; result['fallbacks'] = { error: 'FALLBACK_SEND_FAILED' }; console.error('[worker-dispatch] fallbacks', error instanceof Error ? error.message : error); }
   return res.status(failed ? 500 : 200).json({ success: !failed, ...result });
 }

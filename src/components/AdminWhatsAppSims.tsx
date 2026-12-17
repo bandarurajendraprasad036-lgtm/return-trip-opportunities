@@ -49,21 +49,21 @@ export function AdminWhatsAppSims() {
 
   const remove = async (index: number) => {
     const next = (saved.data ?? []).map((key, i) => i === index ? '' : key);
-    if (await store(next)) toast.success(`Bulk SIM ${index + 1} తీసేశాం`);
+    if (await store(next)) toast.success(`SIM ${index + 2} తీసేశాం`);
   };
 
   const count = saved.data?.filter(Boolean).length ?? 0;
   return <section className="flex flex-col gap-3 rounded-xl border bg-card p-4" aria-labelledby={`${id}-title`}>
-    <h3 id={`${id}-title`} className="text-xl font-bold">బల్క్ వాట్సాప్ SIM లు · Bulk SIMs (1-9)</h3>
+    <h3 id={`${id}-title`} className="text-xl font-bold">బల్క్ వాట్సాప్ SIM లు · SIM 2-10</h3>
     <p className="text-sm leading-relaxed text-muted-foreground">
-      బల్క్ మెసేజ్‌లు, ఉదయం 8 గంటల పని అలర్ట్స్ ఈ SIM ల మధ్య సమానంగా తిరుగుతూ వెళ్తాయి. మెయిన్ SIM (7032436036) నుండి కేవలం OTP, వెల్‌కమ్ & ఆటో-రిప్లైలు మాత్రమే.
+      బల్క్ మెసేజ్‌లు, ఉదయం 8 గంటల పని అలర్ట్స్ ఈ SIM ల మధ్య సమానంగా తిరుగుతూ వెళ్తాయి. మెయిన్ SIM 1 (7032436036) నుండి కేవలం OTP, వెల్‌కమ్ & ఆటో-రిప్లైలు; అది బ్లాక్ అయినా, ఫెయిల్ అయినా ఆ మెసేజ్ తర్వాతి SIM నుండి ఆటోమేటిక్‌గా వెళ్తుంది.
       {count === 0 && ' ఇంకా బల్క్ SIM ఏదీ లేదు కాబట్టి ఇప్పుడు మెయిన్ SIM నుండే వెళ్తాయి.'}
     </p>
     {saved.isPending && <p role="status">చూస్తున్నాం…</p>}
     {saved.isError && <p role="alert">సెట్టింగ్ రాలేదు</p>}
     {saved.data && <form className="flex flex-col gap-2" onSubmit={event => { event.preventDefault(); void save(); }}>
       {saved.data.map((key, i) => <div key={i} className="flex flex-col gap-1">
-        <Label htmlFor={`${id}-sim-${i}`}>Bulk SIM {i + 1} {key ? `· ${maskKey(key)}` : '· ఖాళీ'}</Label>
+        <Label htmlFor={`${id}-sim-${i}`}>SIM {i + 2} {key ? `· ${maskKey(key)}` : '· ఖాళీ'}</Label>
         <div className="flex gap-2">
           <Input id={`${id}-sim-${i}`} type="password" autoComplete="off" spellCheck={false} value={drafts[i]} placeholder={key ? 'కొత్త key తో మార్చాలంటే ఇక్కడ పెట్టండి' : 'WaSender API key'}
             onChange={event => setDrafts(current => current.map((value, j) => j === i ? event.target.value : value))} className="h-11 min-w-0 flex-1" />

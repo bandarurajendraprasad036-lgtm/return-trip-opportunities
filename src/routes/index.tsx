@@ -23,6 +23,7 @@ import { ReelsFeed } from '@/components/ReelsFeed';
 import { AwardsBox } from '@/components/AwardsBox';
 import { SafeSection } from '@/components/SafeSection';
 import { HomeAnnouncements } from '@/components/HomeAnnouncements';
+import { SetupGuide } from '@/components/SetupGuide';
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -68,6 +69,7 @@ function Index() {
           </div>
         </div>
         <p className="mt-2 text-center font-serif text-4xl font-extrabold text-gold">GAYATRI ONE</p>
+        <div className="pt-3 empty:hidden"><SafeSection name="setup-guide"><SetupGuide /></SafeSection></div>
         <div className="relative">
           <div className="absolute left-0 top-2 z-10 flex max-w-[34%] flex-col items-start gap-2">
             {me?.isAdmin === true && (

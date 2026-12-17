@@ -1,7 +1,7 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 // The `.js` extension is required: Vercel runs these functions as plain ES modules.
-import { bulkKeys, sendAllRotating } from './_whatsapp-config.js';
+import { bulkKeys, mainThenBulkKeys, sendAllRotating, sendWithFailover } from './_whatsapp-config.js';
 
 const WASENDER_ENDPOINT = 'https://www.wasenderapi.com' + '/api/send-message';
 // Each request sends a small chunk so it finishes well inside the function timeout; clients loop for more.
@@ -121,7 +121,7 @@ async function replaceOtp(db: SupabaseClient, mobile: string, previous: string |
  * The account that already has this WhatsApp number (verified owner first, then the one profile that saved it,
  * e.g. a Gmail account), so the code signs into that same account. Only with no such account is a new one created.
  */
-async function accountForMobile(db: SupabaseClient, mobile: string): Promise<string> {
+export async function accountForMobile(db: SupabaseClient, mobile: string): Promise<string> {
   const verified = await db.from('phone_verifications').select('user_id').eq('phone', mobile).maybeSingle();
   if (verified.error) throw new Error('LOGIN_FAILED');
   if (verified.data?.user_id) return verified.data.user_id;
@@ -152,7 +152,7 @@ async function sessionTokenFor(db: SupabaseClient, userId: string) {
   return tokenHash;
 }
 
-async function sendLoginOtp(db: SupabaseClient, apiKey: string, body: Record<string, unknown>, res: any) {
+async function sendLoginOtp(db: SupabaseClient, body: Record<string, unknown>, res: any) {
   const mobile = toIndianMobile(body['phone']);
   if (!mobile) return res.status(400).json({ error: 'VALID_MOBILE_REQUIRED' });
   const { data: row } = await db.from('app_settings').select('value').eq('key', otpKey(mobile)).maybeSingle();
@@ -169,7 +169,8 @@ async function sendLoginOtp(db: SupabaseClient, apiKey: string, body: Record<str
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
   const next: OtpRecord = { hash: otpHash(mobile, code), expiresAt: now + OTP_TTL_MS, attempts: 0, sentAt: now, windowStart: sameWindow ? record.windowStart : now, sends };
   if (!(await replaceOtp(db, mobile, previous, next))) return res.status(409).json({ error: 'OTP_BUSY' });
-  const [result] = await sendAll(apiKey, [mobile], otpMessage(code));
+  // Main SIM first; if it is blocked or fails, SIM 2-10 in turn.
+  const result = await sendWithFailover(await mainThenBulkKeys(db), mobile, otpMessage(code));
   if (!result?.ok) return res.status(502).json({ error: 'WHATSAPP_SEND_FAILED' });
   return res.status(200).json({ success: true, expiresIn: OTP_TTL_MS / 1000 });
 }
@@ -217,7 +218,7 @@ export default async function handler(req: any, res: any) {
       if (!(await whatsappLoginEnabled(db))) return res.status(403).json({ error: 'WHATSAPP_LOGIN_DISABLED' });
       try {
         return requestBody['type'] === 'login_otp_send'
-          ? await sendLoginOtp(db, apiKey, requestBody, res)
+          ? await sendLoginOtp(db, requestBody, res)
           : await verifyLoginOtp(db, requestBody, res);
       } catch (error) {
         const code = error instanceof Error ? error.message : '';
@@ -244,7 +245,7 @@ export default async function handler(req: any, res: any) {
       }
       const mobile = toIndianMobile(profile?.phone) ?? toIndianMobile(user.phone);
       if (!mobile) return res.status(200).json({ success: true, skipped: 'NO_MOBILE', results: [] });
-      const results = await sendAll(apiKey, [mobile], WELCOME_MESSAGE);
+      const results = [await sendWithFailover(await mainThenBulkKeys(db), mobile, WELCOME_MESSAGE)];
       return res.status(200).json({ success: results.every(r => r.ok), results });
     }
 

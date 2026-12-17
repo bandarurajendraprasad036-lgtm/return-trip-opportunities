@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabaseAdmin } from './send-whatsapp.js';
 import { bulkKeys, sendAllRotating } from './_whatsapp-config.js';
 import { cronAuthorized } from './cron-send-whatsapp.js';
+import { notifyInApp, runOnboarding, runPushFallbacks } from './_onboarding.js';
 
 const PER_RUN = 10;
 
@@ -20,10 +21,19 @@ export const SUBSCRIBED_MESSAGE =
 export async function runDailyWork(db: SupabaseClient) {
   const { data, error } = await db.rpc('claim_daily_work_alerts', { _size: PER_RUN });
   if (error) throw error;
-  const due = (data ?? []) as { phone: string; subscribed: boolean }[];
-  const keys = await bulkKeys(db);
+  const claimed = (data ?? []) as { phone: string; subscribed: boolean; user_id: string | null; push: boolean }[];
   const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
   let sent = 0;
+  // Bell allowed in the app: app notification first; WhatsApp follows only if Firebase does not accept it.
+  const due: typeof claimed = [];
+  for (const row of claimed) {
+    const whatsappText = row.subscribed ? SUBSCRIBED_MESSAGE : NOT_SUBSCRIBED_MESSAGE;
+    const notificationId = row.push && row.user_id ? await notifyInApp(db, row.user_id, whatsappText.split('\n\n(')[0]!) : null;
+    if (!notificationId) { due.push(row); continue; }
+    sent++;
+    await db.from('daily_work_alert_log').update({ channel: 'app', notification_id: notificationId, message: whatsappText, fallback_checked: false, sent: true }).eq('day', today).eq('phone', row.phone);
+  }
+  const keys = due.length ? await bulkKeys(db) : [];
   for (const subscribed of [true, false]) {
     const phones = due.filter(row => row.subscribed === subscribed).map(row => row.phone);
     if (!phones.length) continue;
@@ -31,13 +41,13 @@ export async function runDailyWork(db: SupabaseClient) {
     for (const [i, phone] of phones.entries()) {
       const ok = Boolean(results[i]?.ok);
       if (ok) sent++;
-      await db.from('daily_work_alert_log').update({ sent: ok }).eq('day', today).eq('phone', phone);
+      await db.from('daily_work_alert_log').update({ sent: ok, channel: 'whatsapp' }).eq('day', today).eq('phone', phone);
     }
   }
-  return { due: due.length, sent };
+  return { due: claimed.length, sent };
 }
 
-/** Called every minute (07:30-09:29 IST) by the database scheduler with `Bearer $CRON_SECRET`. */
+/** Called every minute (07:30-09:29 IST) by the database scheduler with `Bearer $CRON_SECRET`: work alerts, 5-day onboarding, push fallbacks. */
 export default async function handler(req: any, res: any) {
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   if (!process.env['CRON_SECRET']) return res.status(500).json({ error: 'CRON_NOT_CONFIGURED' });
@@ -47,7 +57,11 @@ export default async function handler(req: any, res: any) {
   if (!process.env['WASENDER_API_KEY'] || !db) return res.status(503).json({ error: 'WHATSAPP_NOT_CONFIGURED' });
 
   try {
-    return res.status(200).json({ success: true, ...(await runDailyWork(db)) });
+    // Work alerts first (a real new job wins the morning), then the 5-day / Sunday messages, then push fallbacks.
+    const work = await runDailyWork(db);
+    const onboarding = await runOnboarding(db);
+    const fallbacks = await runPushFallbacks(db);
+    return res.status(200).json({ success: true, ...work, onboarding, fallbacks });
   } catch (error) {
     console.error('[cron-daily-work] failed', error instanceof Error ? error.message : error);
     return res.status(500).json({ error: 'DAILY_WORK_SEND_FAILED' });

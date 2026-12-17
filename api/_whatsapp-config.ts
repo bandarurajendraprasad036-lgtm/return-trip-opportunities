@@ -54,28 +54,66 @@ export function menuReplyText(templates: Templates, choice: MenuChoice) {
   return `🙏 ${MENU_TITLES[choice]}\n\nపూర్తి వివరాలు ఈ వీడియోలో చూడండి:\n🎥 ${video}\n\n🔗 ${SITE}`;
 }
 
+/** The saved bulk SIM keys (Admin Settings, SIM 2-10), without any fallback. */
+async function savedBulkKeys(db: SupabaseClient): Promise<string[]> {
+  const value = await readSetting(db, BULK_SIMS_KEY) as { keys?: unknown } | null;
+  return Array.isArray(value?.keys)
+    ? [...new Set(value!.keys.filter((key): key is string => typeof key === 'string').map(key => key.trim()).filter(key => key.length >= 10))].slice(0, MAX_BULK_SIMS)
+    : [];
+}
+
 /**
- * API keys of the 9 bulk SIMs (Admin Settings). Bulk campaigns and the 8 AM alerts use only these, so the
+ * API keys of the bulk SIMs (SIM 2-10). Bulk campaigns and the 8 AM messages use only these, so the
  * Main Promotion SIM (WASENDER_API_KEY) stays free for OTPs, welcome messages and replies. With no bulk SIM
  * saved yet it falls back to the main key so nothing stops.
  */
 export async function bulkKeys(db: SupabaseClient): Promise<string[]> {
-  const value = await readSetting(db, BULK_SIMS_KEY) as { keys?: unknown } | null;
-  const keys = Array.isArray(value?.keys)
-    ? [...new Set(value!.keys.filter((key): key is string => typeof key === 'string').map(key => key.trim()).filter(key => key.length >= 10))].slice(0, MAX_BULK_SIMS)
-    : [];
+  const keys = await savedBulkKeys(db);
   if (keys.length) return keys;
   const main = process.env['WASENDER_API_KEY'];
   return main ? [main] : [];
 }
 
-/** Sends one by one, rotating evenly across the given keys (random start so every SIM takes turns first). */
+/** Main SIM first, then SIM 2-10 in order: used for replies, OTPs and welcome messages. */
+export async function mainThenBulkKeys(db: SupabaseClient): Promise<string[]> {
+  const main = process.env['WASENDER_API_KEY'];
+  return [...new Set([...(main ? [main] : []), ...(await savedBulkKeys(db))])];
+}
+
+// A wrong number fails on every SIM, so only sender-side problems (blocked / logged-out SIM, rate limit,
+// provider or network outage) move the message to the next SIM.
+const SENDER_PROBLEM = /^(NETWORK_ERROR|HTTP_(400|401|402|403|404|408|409|423|425|429|5\d\d))$/;
+const senderProblem = (error?: string) => !error || SENDER_PROBLEM.test(error);
+
+/**
+ * Tries the keys in order until one SIM delivers (Multi-SIM failover). `dead` collects SIMs that are
+ * blocked or logged out, so the rest of the same run skips them.
+ */
+export async function sendWithFailover(keys: string[], mobile: string, text: string, dead = new Set<string>()) {
+  let last: { phone: string; ok: boolean; error?: string } = { phone: `+91${mobile}`, ok: false, error: 'NO_SENDER' };
+  for (const key of keys) {
+    if (dead.has(key)) continue;
+    last = await sendOne(key, mobile, text);
+    if (last.ok) return last;
+    if (/^HTTP_(401|403|423)$/.test(last.error ?? '')) dead.add(key);
+    if (!senderProblem(last.error)) return last;
+  }
+  return last;
+}
+
+/**
+ * Sends one by one, rotating evenly across the given keys (random start so every SIM takes turns first).
+ * When a SIM fails (blocked, logged out, rate limited) the same message moves on to the next SIM.
+ */
 export async function sendAllRotating(keys: string[], mobiles: string[], text: string) {
   const results: { phone: string; ok: boolean; error?: string }[] = [];
   if (!keys.length) return mobiles.map(mobile => ({ phone: `+91${mobile}`, ok: false, error: 'NO_SENDER' }));
   const start = Math.floor(Math.random() * keys.length);
+  const dead = new Set<string>();
   for (let i = 0; i < mobiles.length; i++) {
-    results.push(await sendOne(keys[(start + i) % keys.length]!, mobiles[i]!, text));
+    const first = (start + i) % keys.length;
+    const order = [...keys.slice(first), ...keys.slice(0, first)];
+    results.push(await sendWithFailover(order, mobiles[i]!, text, dead));
     // Each SIM waits for its own turn; with many SIMs the overall pace is faster but each SIM stays slow.
     if (i < mobiles.length - 1) await new Promise(resolve => setTimeout(resolve, Math.max(500, Math.round(SEND_GAP_MS / keys.length))));
   }

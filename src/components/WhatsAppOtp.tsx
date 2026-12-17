@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { supabase } from '@/integrations/supabase/client';
 import { rememberMobile } from '@/lib/phone';
+import { savedSetupPhone } from '@/lib/setup-link';
 import { sendWhatsAppLoginCode, verifyWhatsAppLoginCode, whatsAppOtpMessage } from '@/lib/whatsapp-login';
 
 /** Mobile number → 6-digit code sent on WhatsApp (WasenderAPI) → signed in. */
@@ -13,6 +14,8 @@ export function WhatsAppOtp({ onDone }: { onDone: (phone: string) => void }) {
   const qc = useQueryClient();
   const id = `wa${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const [phone, setPhone] = useState('');
+  // Opened from a WhatsApp setup link: the number is filled in (after hydration); the code still proves it.
+  useEffect(() => { setPhone(current => current || savedSetupPhone()); }, []);
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
