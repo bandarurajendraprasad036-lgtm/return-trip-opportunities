@@ -20,6 +20,7 @@ import { bellErrorMessage, isProfileRequired, retryBell } from '@/lib/bell-reque
 import { BellLiveBadge } from '@/components/BellLiveBadge';
 import { playTapBell } from '@/lib/bell';
 import { safeLocal } from '@/lib/safe-storage';
+import { useCompetitionEnabled } from '@/lib/use-public-settings';
 
 type Stage = 'login' | 'verify' | 'vote';
 const LOGIN_PROMPT = 'గంట కొట్టడానికి మరియు ఓటు వేయడానికి Google తో లేదా మొబైల్ నంబర్ + SMS OTP తో లాగిన్ అవ్వండి.';
@@ -43,6 +44,8 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
   const [touched, setTouched] = useState(false);
   const activating = useRef(false);
   const homeRung = useHomeBellRung();
+  // Competition OFF (admin): no "vote now / later" popup and no voting text anywhere.
+  const competitionOn = useCompetitionEnabled();
 
   useEffect(() => {
     setInstalled(safeLocal.getItem('gayatri-installed-confirmed') === '1' || matchMedia('(display-mode: standalone)').matches);
@@ -94,7 +97,7 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
     void activate();
     try { await retryBell(() => supabase.rpc('ring_my_main_bell')); }
     catch (error) { if (!isProfileRequired(error)) toast.error(bellErrorMessage(error)); }
-    if (firstVote) {
+    if (firstVote && competitionOn) {
       toast.success('మీ గంట నమోదైంది!');
       setStage('vote');
     } else {
@@ -118,7 +121,7 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
     if (method === 'google') {
       const userId = (await supabase.auth.getSession()).data.session?.user.id;
       const hasVote = userId ? ((await supabase.from('award_votes').select('category').eq('voter_id', userId).limit(1)).data ?? []).length > 0 : true;
-      setStage(hasVote ? null : 'vote');
+      setStage(hasVote || !competitionOn ? null : 'vote');
       return;
     }
     const userId = (await supabase.auth.getSession()).data.session?.user.id;
@@ -133,7 +136,7 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
     </Button>
     <p className="flex justify-center"><BellLiveBadge /></p>
     <p className="text-center text-2xl font-extrabold text-gold">ఏది కావాలన్నా గంట కొట్టు</p>
-    <p className="text-pretty px-2 text-center text-base font-bold leading-relaxed">మీరు ఓటు వేయాలన్నా ముందు గంట కొట్టండి — ఆ తర్వాత మీ మొబైల్ నంబర్ & OTP తో ఎంటర్ అయి ఓటు వేయండి.</p>
+    {competitionOn && <p className="text-pretty px-2 text-center text-base font-bold leading-relaxed">మీరు ఓటు వేయాలన్నా ముందు గంట కొట్టండి — ఆ తర్వాత మీ మొబైల్ నంబర్ & OTP తో ఎంటర్ అయి ఓటు వేయండి.</p>}
     <div className="home-action-row" aria-label="గంట కింద ఎంపికలు">
       <Button variant="outline" className={`home-action ${touched || homeRung ? '' : 'homeRow-reminder'}`} onClick={() => void click()}><Bell className="size-5" /><span>గంట కొట్టండి</span></Button>
       <InstallButton homeRow remind />
@@ -150,7 +153,7 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
             <Button variant="outline" className="min-h-14 text-lg" onClick={() => { setStage(null); toast.info('సరే! హోమ్ పేజీలో ఎప్పుడైనా ఓటు వేయవచ్చు'); }}>తర్వాత ఓటు వేస్తాను · Vote Later</Button>
           </div>
         </> : <>
-          <DialogTitle className="text-pretty leading-snug text-gold">{LOGIN_PROMPT}</DialogTitle>
+          <DialogTitle className="text-pretty leading-snug text-gold">{competitionOn ? LOGIN_PROMPT : LOGIN_PROMPT.replace(' మరియు ఓటు వేయడానికి', '')}</DialogTitle>
           <DialogDescription>{stage === 'login' ? 'Gmail తో ఒక్క టచ్‌లో, లేదా 10 అంకెల మొబైల్ నంబర్ + 6 అంకెల SMS కోడ్‌తో.' : '10 అంకెల మొబైల్ నంబర్ ఇవ్వండి, మీ ఫోన్‌కు వచ్చే 6 అంకెల SMS కోడ్ టైప్ చేయండి.'}</DialogDescription>
           <FoundingOfferBanner />
           {stage === 'login'

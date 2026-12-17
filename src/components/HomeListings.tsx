@@ -52,7 +52,6 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
     to: '',
     km: null,
   });
-  const [tripDate, setTripDate] = useState('');
   const [vehicleSection, setVehicleSection] = useState<HomeVehicleSection | null>(null);
   const [workArea, setWorkArea] = useMasterArea();
   const { data: me } = useMe();
@@ -204,7 +203,8 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
               from: cleanFrom,
               to: cleanTo,
               km: null,
-              date: tripDate,
+              // The date is chosen on the results, not in the home search box.
+              date: '',
               fromPoint: fromCoords,
               toPoint: toCoords,
             });
@@ -250,19 +250,6 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
                 placeholder="ఊరి పేరు / ల్యాండ్‌మార్క్"
               />
             </div>
-            <div className="home-route-row">
-              <label htmlFor="home-date">
-                తేదీ<span>DATE</span>
-              </label>
-              <input
-                id="home-date"
-                type="date"
-                value={tripDate}
-                min={today || undefined}
-                onChange={event => setTripDate(event.target.value)}
-                className="h-11 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-base text-foreground"
-              />
-            </div>
           </div>
           <Button type="submit" aria-label="వెతకండి · Search">
             <Search />
@@ -302,6 +289,24 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
                 >
                   <X />
                 </Button>
+              </div>
+            )}
+            {searched && (
+              <div className="flex items-center gap-2 text-sm">
+                <label htmlFor="results-date" className="shrink-0 font-semibold">తేదీ · Date</label>
+                <input
+                  id="results-date"
+                  type="date"
+                  value={route.date ?? ''}
+                  min={today || undefined}
+                  onChange={event => setRoute({ ...route, date: event.target.value })}
+                  className="h-11 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-base text-foreground"
+                />
+                {route.date && (
+                  <Button type="button" variant="outline" className="h-11 shrink-0" onClick={() => setRoute({ ...route, date: '' })}>
+                    అన్ని తేదీలు · All
+                  </Button>
+                )}
               </div>
             )}
             {!searched && displayKm !== null && (

@@ -8,6 +8,7 @@ import { getAwardLeaders, getAwardOverallLeader } from '@/lib/awards.functions';
 import { categoryLabel, useAwardCategories } from '@/lib/use-award-categories';
 import { AwardCategoryDialog } from '@/components/AwardCategoryDialog';
 import { AwardEntryDialog } from '@/components/AwardEntryDialog';
+import { useCompetitionEnabled } from '@/lib/use-public-settings';
 
 const daysLeft = (now: number) => Math.max(0, Math.ceil((AWARD_DEADLINE - now) / 86_400_000));
 export const OPEN_AWARDS_HASH = '#awards';
@@ -24,8 +25,11 @@ export function AwardsBox() {
     window.addEventListener('hashchange', check);
     return () => window.removeEventListener('hashchange', check);
   }, []);
+  const competitionOn = useCompetitionEnabled();
   const top = leader.data;
   const scored = (leaders.data ?? []).filter(l => l.score > 0).sort((a, b) => b.score - a.score).slice(0, 2);
+  // Admin switched the competition OFF: no winners, voting or banners on the home page.
+  if (!competitionOn) return null;
 
   return <section id="awards" aria-labelledby="victory-title">
     <button type="button" onClick={() => setOpen(true)}
