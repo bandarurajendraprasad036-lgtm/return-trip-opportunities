@@ -4,6 +4,7 @@ import { supabaseAdmin } from './send-whatsapp.js';
 import { bulkKeys, sendAllRotating } from './_whatsapp-config.js';
 import { cronAuthorized } from './cron-send-whatsapp.js';
 import { notifyInApp, runOnboarding, runPushFallbacks } from './_onboarding.js';
+import { runVehicleReminders } from './_vehicle-referrals.js';
 
 const PER_RUN = 10;
 
@@ -61,7 +62,8 @@ export default async function handler(req: any, res: any) {
     const work = await runDailyWork(db);
     const onboarding = await runOnboarding(db);
     const fallbacks = await runPushFallbacks(db);
-    return res.status(200).json({ success: true, ...work, onboarding, fallbacks });
+    const vehicles = await runVehicleReminders(db);
+    return res.status(200).json({ success: true, ...work, onboarding, fallbacks, vehicles });
   } catch (error) {
     console.error('[cron-daily-work] failed', error instanceof Error ? error.message : error);
     return res.status(500).json({ error: 'DAILY_WORK_SEND_FAILED' });

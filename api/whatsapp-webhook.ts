@@ -2,14 +2,24 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 // The `.js` extension is required: Vercel runs these functions as plain ES modules.
 import { accountForMobile, supabaseAdmin, toIndianMobile } from './send-whatsapp.js';
-import { hiReplyText, mainThenBulkKeys, menuReplyText, readTemplates, sendWithFailover, type MenuChoice } from './_whatsapp-config.js';
+import { MENU_TITLES, REFERRAL_ASK, hiReplyText, isMenuChoice, mainThenBulkKeys, menuReplyText, paymentLinkText, readTemplates, referralThanks, sendWithFailover, vehicleGuideText, type MenuChoice } from './_whatsapp-config.js';
 import { registeredMessage } from './_onboarding.js';
 
 const GREETINGS = new Set(['hi', 'hii', 'hiii', 'hello', 'helo', 'hey', 'namaste', 'namaskaram', 'హాయ్', 'హలో', 'నమస్కారం', 'నమస్తే']);
 const OPT_OUT = new Set(['no', 'stop', 'వద్దు']);
 const MAX_BODY = 1000;
 
-type Reply = 'hi' | 'menu_1' | 'menu_2' | 'menu_3' | 'ok' | 'opt_out' | 'none';
+const PAY_WORDS = new Set(['pay', 'payment', 'subscribe', '749', 'చందా', 'పేమెంట్', 'పే']);
+const DONT_KNOW = new Set(['తెలియదు', 'తెలీదు', 'teliyadu', 'teliyadhu', 'telidu', 'how']);
+
+type Reply = 'hi' | `menu_${MenuChoice}` | 'pay' | 'dont_know' | 'referrals' | 'ok' | 'opt_out' | 'none';
+
+/** 10-digit Indian mobiles in a message ("98765 43210", "+91-9876543210" …), at most 10, each once. */
+export function extractPhones(text: string) {
+  // Single spaces/dashes inside one number are fine; separate numbers on separate lines never merge.
+  const found = [...text.matchAll(/(?<!\d)(?:\+?91[ -]?|0)?([6-9](?:[ -]?\d){9})(?!\d)/g)].map(match => match[1]!.replace(/\D/g, ''));
+  return [...new Set(found)].slice(0, 10);
+}
 
 function verified(header: unknown) {
   const secret = process.env['WASENDER_WEBHOOK_SECRET'];
@@ -25,10 +35,15 @@ export function replyWord(text: string) {
 }
 
 export function classify(text: string, firstMessage: boolean): Reply {
-  const word = replyWord(text);
+  // "1️⃣" (keycap emoji) counts as "1".
+  const word = replyWord(text.replace(/[\uFE0F\u20E3]/g, ''));
+  const first = word.split(' ')[0] ?? '';
   if (OPT_OUT.has(word)) return 'opt_out';
   if (word === 'ok' || word === 'okay' || word === 'ఓకే' || word.startsWith('ok ')) return 'ok';
-  if (word === '1' || word === '2' || word === '3') return `menu_${word}` as Reply;
+  if (isMenuChoice(word)) return `menu_${word}`;
+  if (PAY_WORDS.has(word) || PAY_WORDS.has(first) || word.includes('పేమెంట్ చేస్తా')) return 'pay';
+  if (DONT_KNOW.has(word) || DONT_KNOW.has(first) || word.includes('ఎలా పెట్టాలి')) return 'dont_know';
+  if (extractPhones(text).length) return 'referrals';
   if (GREETINGS.has(word) || GREETINGS.has(word.split(' ')[0] ?? '') || firstMessage) return 'hi';
   return 'none';
 }
@@ -62,31 +77,47 @@ const hasDevice = async (db: SupabaseClient, userId: string | null) =>
  * app setup link instead (only while the bell is not yet allowed on their phone).
  */
 async function startOnboarding(db: SupabaseClient, mobile: string, stage: Stage | undefined, reply: Send) {
+  // Half-way through registering: ask the pending question again. New numbers just pick from the menu.
   if (stage === 'ask_town' || stage === 'ask_work') { await reply(stage === 'ask_town' ? ASK_TOWN : ASK_WORK); return; }
-  const userId = stage === 'registered'
-    ? (await db.from('whatsapp_onboarding').select('user_id').eq('phone', mobile).maybeSingle()).data?.user_id as string | null ?? null
-    : await existingAccount(db, mobile);
-  if (stage === 'registered' || userId) {
-    if (!stage) {
-      const location = userId ? (await db.from('profiles').select('location').eq('id', userId).maybeSingle()).data?.location as string | null : null;
-      await db.from('whatsapp_onboarding').insert({ phone: mobile, user_id: userId, stage: 'registered', registered_at: new Date().toISOString(), town: cleanAnswer(location ?? '') });
-    }
+  const userId = stage === 'registered' ? await onboardedUser(db, mobile) : await existingAccount(db, mobile);
+  if (stage !== 'registered' && !userId) return;
+  if (!stage) await adoptAccount(db, mobile, userId!, null);
+  if (!(await hasDevice(db, userId))) await reply(registeredMessage(mobile));
+}
+
+const onboardedUser = async (db: SupabaseClient, mobile: string) =>
+  (await db.from('whatsapp_onboarding').select('user_id').eq('phone', mobile).maybeSingle()).data?.user_id as string | null ?? null;
+
+/** Someone who signed up on the site writes on WhatsApp: record them as registered (no questions). */
+async function adoptAccount(db: SupabaseClient, mobile: string, userId: string, choice: MenuChoice | null) {
+  const location = (await db.from('profiles').select('location').eq('id', userId).maybeSingle()).data?.location as string | null;
+  await db.from('whatsapp_onboarding').insert({ phone: mobile, user_id: userId, stage: 'registered', registered_at: new Date().toISOString(), town: cleanAnswer(location ?? ''), menu_choice: choice, work: choice ? MENU_TITLES[choice] : null });
+}
+
+/**
+ * Reply 1-8 (after the video): registered people just switch category; site accounts are recorded; new
+ * numbers are asked their town, and that answer registers them in this category.
+ */
+async function menuOnboarding(db: SupabaseClient, mobile: string, stage: Stage | undefined, choice: MenuChoice, reply: Send) {
+  const now = new Date().toISOString();
+  if (stage === 'registered') { await db.from('whatsapp_onboarding').update({ menu_choice: choice, updated_at: now }).eq('phone', mobile); return; }
+  if (stage === 'ask_work') {
+    await db.from('whatsapp_onboarding').update({ menu_choice: choice, updated_at: now }).eq('phone', mobile);
+    await register(db, mobile, MENU_TITLES[choice], reply);
+    return;
+  }
+  const userId = stage ? null : await existingAccount(db, mobile);
+  if (userId) {
+    await adoptAccount(db, mobile, userId, choice);
     if (!(await hasDevice(db, userId))) await reply(registeredMessage(mobile));
     return;
   }
-  await db.from('whatsapp_onboarding').upsert({ phone: mobile, stage: 'ask_town', updated_at: new Date().toISOString() }, { onConflict: 'phone' });
+  await db.from('whatsapp_onboarding').upsert({ phone: mobile, stage: 'ask_town', menu_choice: choice, updated_at: now }, { onConflict: 'phone' });
   await reply(ASK_TOWN);
 }
 
-/** Town → work → account created (same account type as WhatsApp login) → setup link. */
-async function continueOnboarding(db: SupabaseClient, mobile: string, stage: 'ask_town' | 'ask_work', text: string, reply: Send) {
-  const answer = cleanAnswer(text);
-  if (!answer) { await reply(stage === 'ask_town' ? ASK_TOWN : ASK_WORK); return; }
-  if (stage === 'ask_town') {
-    await db.from('whatsapp_onboarding').update({ town: answer, stage: 'ask_work', updated_at: new Date().toISOString() }).eq('phone', mobile);
-    await reply(ASK_WORK);
-    return;
-  }
+/** Account created (same account type as WhatsApp login) → setup link → ask for 5 fellow workers' numbers. */
+async function register(db: SupabaseClient, mobile: string, work: string, reply: Send) {
   let userId: string | null = null;
   try {
     // The message came from this WhatsApp number, which proves it just like the login code does.
@@ -97,8 +128,30 @@ async function continueOnboarding(db: SupabaseClient, mobile: string, stage: 'as
     // Still registered for WhatsApp alerts; the account is made when they log in on the site.
     console.error('[whatsapp-webhook] account not created', error instanceof Error ? error.message : error);
   }
-  await db.from('whatsapp_onboarding').update({ work: answer, user_id: userId, stage: 'registered', registered_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('phone', mobile);
+  const now = new Date().toISOString();
+  await db.from('whatsapp_onboarding').update({ work, user_id: userId, stage: 'registered', registered_at: now, referral_asked_at: now, updated_at: now }).eq('phone', mobile);
   await reply(registeredMessage(mobile));
+  await reply(REFERRAL_ASK);
+}
+
+/** Town answer → registered in the chosen menu category (older chats without a choice are asked their work). */
+async function continueOnboarding(db: SupabaseClient, mobile: string, stage: 'ask_town' | 'ask_work', text: string, reply: Send) {
+  const answer = cleanAnswer(text);
+  if (!answer) { await reply(stage === 'ask_town' ? ASK_TOWN : ASK_WORK); return; }
+  if (stage === 'ask_work') { await register(db, mobile, answer, reply); return; }
+  const row = await db.from('whatsapp_onboarding').update({ town: answer, updated_at: new Date().toISOString() }).eq('phone', mobile).select('menu_choice').maybeSingle();
+  const choice = row.data?.menu_choice as string | null | undefined;
+  if (choice && isMenuChoice(choice)) { await register(db, mobile, MENU_TITLES[choice], reply); return; }
+  await db.from('whatsapp_onboarding').update({ stage: 'ask_work' }).eq('phone', mobile);
+  await reply(ASK_WORK);
+}
+
+/** Numbers sent by a registered person: new ones saved (one invitation each, later), known ones counted. */
+async function saveReferrals(db: SupabaseClient, mobile: string, text: string, reply: Send) {
+  const { data, error } = await db.rpc('save_whatsapp_referrals', { _referrer: mobile, _phones: extractPhones(text) });
+  if (error) throw error;
+  const counts = data as { new: number; duplicate: number; limited: number };
+  if (counts.new + counts.duplicate + counts.limited > 0) await reply(referralThanks(counts));
 }
 
 type IncomingMessage = { id: string; mobile: string; text: string };
@@ -120,9 +173,10 @@ function incomingMessages(body: any): IncomingMessage[] {
 
 /**
  * WaSender webhook for the Main Promotion SIM (7032436036). Replies go back from that same SIM
- * (WASENDER_API_KEY), and only if it is blocked or fails from SIM 2-10: "Hi" or a first message → welcome video,
- * then town → work → automatic registration → app setup link; "1"/"2"/"3" → that
- * category's video, "OK" → recorded, "NO"/"STOP" → opted out at once. Each message is handled once.
+ * (WASENDER_API_KEY), and only if it is blocked or fails from SIM 2-10: "Hi" or a first message → 8-option menu;
+ * "1"-"8" → that option's video, then town → automatic registration → app setup link → request for 5 numbers;
+ * numbers sent → new/known counts; "పేమెంట్ చేస్తాను"/"Pay"/"749" → payment link; "తెలియదు" → vehicle post
+ * guide video; "OK" → recorded; "NO"/"STOP" → opted out at once. Each message is handled once.
  */
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -159,11 +213,19 @@ export default async function handler(req: any, res: any) {
         await db.from('whatsapp_confirmations').insert({ phone: message.mobile, message_id: message.id });
         const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
         await db.from('daily_work_alert_log').update({ confirmed_at: new Date().toISOString() }).eq('day', today).eq('phone', message.mobile).is('confirmed_at', null);
-      } else if (kind === 'hi') {
+      } else if (kind === 'pay') {
+        await reply(paymentLinkText(message.mobile));
+      } else if (kind === 'dont_know') {
+        await reply(vehicleGuideText(await readTemplates(db)));
+      } else if (kind === 'referrals' && (stage === 'registered' || (!stage && await existingAccount(db, message.mobile)))) {
+        await saveReferrals(db, message.mobile, message.text, reply);
+      } else if (kind === 'hi' || kind === 'referrals') {
         await reply(hiReplyText(await readTemplates(db)));
         await startOnboarding(db, message.mobile, stage, reply);
-      } else if (kind !== 'none') {
-        await reply(menuReplyText(await readTemplates(db), kind.slice(5) as MenuChoice));
+      } else if (kind.startsWith('menu_')) {
+        const choice = kind.slice(5) as MenuChoice;
+        await reply(menuReplyText(await readTemplates(db), choice));
+        await menuOnboarding(db, message.mobile, stage, choice, reply);
       } else if (stage === 'ask_town' || stage === 'ask_work') {
         await continueOnboarding(db, message.mobile, stage, message.text, reply);
       }

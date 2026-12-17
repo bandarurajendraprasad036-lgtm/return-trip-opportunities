@@ -12,6 +12,7 @@ import { homeVehicleResults, homeJobs, type HomeVehicleSection } from '@/lib/hom
 import { SearchExample } from '@/components/SearchExample';
 import { areaExamples } from '@/lib/search-examples';
 import { IndiaPlaceInput } from '@/components/IndiaPlaceInput';
+import { VoiceInputButton } from '@/components/VoiceInputButton';
 import type { Coordinates } from '@/lib/india-places';
 import { useCurrentArea } from '@/lib/use-current-area';
 import type { HomeSettings } from '@/lib/home-settings';
@@ -216,39 +217,57 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
               <label htmlFor="home-from">
                 నుండి<span>FROM</span>
               </label>
-              <IndiaPlaceInput
-                id="home-from"
-                value={from}
-                onChange={value => {
+              <div className="home-route-input">
+                <IndiaPlaceInput
+                  id="home-from"
+                  value={from}
+                  onChange={value => {
+                    setFromEdited(true);
+                    setFrom(value);
+                    setFromCoords(null);
+                  }}
+                  onSelect={pt => {
+                    setFromCoords({ latitude: pt.latitude, longitude: pt.longitude });
+                  }}
+                  maxLength={80}
+                  placeholder="ఊరి పేరు / ల్యాండ్‌మార్క్"
+                />
+                <VoiceInputButton label="నుండి · From" onText={text => {
                   setFromEdited(true);
-                  setFrom(value);
+                  setFrom(text);
                   setFromCoords(null);
-                }}
-                onSelect={pt => {
-                  setFromCoords({ latitude: pt.latitude, longitude: pt.longitude });
-                }}
-                maxLength={80}
-                placeholder="ఊరి పేరు / ల్యాండ్‌మార్క్"
-              />
+                  // Focus opens the place suggestions for the spoken name.
+                  document.getElementById('home-from')?.focus();
+                }} />
+              </div>
             </div>
             <div className="home-route-row">
               <label htmlFor="home-to">
                 వరకు<span>TO</span>
               </label>
-              <IndiaPlaceInput
-                id="home-to"
-                value={to}
-                onChange={value => {
+              <div className="home-route-input">
+                <IndiaPlaceInput
+                  id="home-to"
+                  value={to}
+                  onChange={value => {
+                    setToEdited(true);
+                    setTo(value);
+                    setToCoords(null);
+                  }}
+                  onSelect={pt => {
+                    setToCoords({ latitude: pt.latitude, longitude: pt.longitude });
+                  }}
+                  maxLength={80}
+                  placeholder="ఊరి పేరు / ల్యాండ్‌మార్క్"
+                />
+                <VoiceInputButton label="వరకు · To" onText={text => {
                   setToEdited(true);
-                  setTo(value);
+                  setTo(text);
                   setToCoords(null);
-                }}
-                onSelect={pt => {
-                  setToCoords({ latitude: pt.latitude, longitude: pt.longitude });
-                }}
-                maxLength={80}
-                placeholder="ఊరి పేరు / ల్యాండ్‌మార్క్"
-              />
+                  // Focus opens the place suggestions for the spoken name.
+                  document.getElementById('home-to')?.focus();
+                }} />
+              </div>
             </div>
           </div>
           <Button type="submit" aria-label="వెతకండి · Search">

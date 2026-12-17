@@ -10,26 +10,28 @@ const SITE = 'https://www.gayatrione.com';
 const DEFAULT_VIDEO = 'https://youtube.com/shorts/2CyZUshmrrU?si=9qq3llD4CcI_Jr9r';
 const SEND_GAP_MS = 3000;
 
+/** The admin's number: payment help alerts go here (sent from a bulk SIM, since a SIM cannot message itself). */
+export const ADMIN_ALERT_PHONE = '7032436036';
+
+export const MENU_TITLES = {
+  '1': 'లోకల్ గూడ్స్ వెహికల్ కావాలా?',
+  '2': 'రిటర్న్ గూడ్స్ వెహికల్ బుక్ చేసుకోవాలా?',
+  '3': 'రిటర్న్ గూడ్స్ వెహికల్ పోస్ట్ చేయాలా? (మీరు వాహన యజమాని అయితే)',
+  '4': 'లోకల్ కార్లు (Local Cars) కావాలా?',
+  '5': 'మీకు జాబ్ (పని) కావాలా?',
+  '6': 'మీరు జాబ్ (పని) ఇస్తారా?',
+  '7': 'మీరు సర్వీస్ ప్రొవైడర్ (ప్లంబర్, ఎలక్ట్రీషియన్, మేస్త్రీ మొదలైనవి) నా?',
+  '8': 'మీకు సర్వీస్ ప్రొవైడర్ కావాలా?',
+} as const;
+export type MenuChoice = keyof typeof MENU_TITLES;
+export const isMenuChoice = (value: string): value is MenuChoice => /^[1-8]$/.test(value);
+const KEYCAPS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣'];
+
 export const DEFAULT_HI_REPLY = `నమస్కారం! 🙏 గాయత్రి వన్ (Gayatri One) కి స్వాగతం!
-
-మీకు ఏది కావాలన్నా ఒక్కసారి గంట కొట్టండి — పూర్తి వివరాలు ఈ 1 నిమిషం వీడియోలో చూడండి:
-🎥 ${DEFAULT_VIDEO}
-
-🔗 మా వెబ్‌సైట్ & యాప్ లింక్:
-${SITE}
-
 మీకు ఏ సేవ కావాలో ఆ నంబర్ రిప్లై ఇవ్వండి:
-1 👉 వెహికల్ డ్రైవర్లు / లారీలు / కార్లు & గూడ్స్ ఆటోలు
-2 👉 ఎలక్ట్రీషియన్ / ప్లంబర్ & ఇతర సర్వీసులు
-3 👉 పని కావాలి / పని ఇవ్వాలి (Jobs)`;
+${(Object.keys(MENU_TITLES) as MenuChoice[]).map((key, i) => `${KEYCAPS[i]} ${MENU_TITLES[key]}`).join('\n')}`;
 
-const MENU_TITLES: Record<MenuChoice, string> = {
-  '1': 'వెహికల్ డ్రైవర్లు / లారీలు / కార్లు & గూడ్స్ ఆటోలు',
-  '2': 'ఎలక్ట్రీషియన్ / ప్లంబర్ & ఇతర సర్వీసులు',
-  '3': 'పని కావాలి / పని ఇవ్వాలి (Jobs)',
-};
-export type MenuChoice = '1' | '2' | '3';
-type Templates = { hiReply?: string; menu?: Partial<Record<MenuChoice, string>>; categories?: Record<string, { template?: string; video?: string }> };
+type Templates = { hiReply?: string; menu?: Partial<Record<MenuChoice, string>>; vehicleGuideVideo?: string; categories?: Record<string, { template?: string; video?: string }> };
 
 async function readSetting(db: SupabaseClient, key: string): Promise<unknown> {
   const { data, error } = await db.from('app_settings').select('value').eq('key', key).maybeSingle();
@@ -49,10 +51,45 @@ export function hiReplyText(templates: Templates) {
   return text || DEFAULT_HI_REPLY;
 }
 
+/** Reply to 1-8: the admin's Video N for that option (or the general video). */
 export function menuReplyText(templates: Templates, choice: MenuChoice) {
   const video = httpsUrl(templates.menu?.[choice]) || DEFAULT_VIDEO;
   return `🙏 ${MENU_TITLES[choice]}\n\nపూర్తి వివరాలు ఈ వీడియోలో చూడండి:\n🎥 ${video}\n\n🔗 ${SITE}`;
 }
+
+export const VEHICLE_REMINDER = "నమస్కారం అన్నయ్యా! మీరు ఈరోజు కిరాయి ఎక్కడికి వెళ్తున్నారు? మీ ట్రిప్ వివరాలు పోస్ట్ పెట్టండి—దీనివల్ల మీకు రిటర్న్ కిరాయి కూడా దొరుకుతుంది. పోస్ట్ ఎలా పెట్టాలో తెలియకపోతే 'తెలియదు' అని రిప్లై ఇవ్వండి.";
+
+/** Answer to "తెలియదు": the admin's Vehicle Post Guide video. */
+export function vehicleGuideText(templates: Templates) {
+  const video = httpsUrl(templates.vehicleGuideVideo) || DEFAULT_VIDEO;
+  return `🙏 ట్రిప్ పోస్ట్ ఎలా పెట్టాలో ఈ వీడియోలో చూడండి:\n🎥 ${video}\n\nపోస్ట్ పెట్టడానికి: ${SITE}/vehicles`;
+}
+
+/** App push version of the 8 AM reminder: no WhatsApp reply possible there, so the guide video is included. */
+export function vehicleReminderPush(templates: Templates) {
+  const video = httpsUrl(templates.vehicleGuideVideo) || DEFAULT_VIDEO;
+  return `నమస్కారం అన్నయ్యా! మీరు ఈరోజు కిరాయి ఎక్కడికి వెళ్తున్నారు? మీ ట్రిప్ వివరాలు పోస్ట్ పెట్టండి—దీనివల్ల మీకు రిటర్న్ కిరాయి కూడా దొరుకుతుంది. ఎలా పెట్టాలో వీడియో: ${video}`;
+}
+
+export const paymentLinkText = (phone: string) =>
+  `🙏 ధన్యవాదాలు అన్నయ్యా! 3 నెలల చందా (749/-) ఈ లింక్ ద్వారా నేరుగా చెల్లించవచ్చు:\n${SITE}/subscribe?phone=${phone}\n\nపేమెంట్ అర్థం కాకపోతే ఆ పేజీలో "Need Payment Help" నొక్కండి.`;
+
+export const REFERRAL_ASK = 'అన్నయ్యా, మీ ఏరియాలో మీకు తెలిసిన తోటి వర్కర్లు లేదా సర్వీస్ ప్రొవైడర్ల (ప్లంబర్, ఎలక్ట్రీషియన్, డ్రైవర్) 5 నంబర్లు పంపగలరా? వాళ్లకు కూడా ఉచితంగా పనుల వివరాలు పంపుతాము.';
+
+export function referralThanks(counts: { new: number; duplicate: number; limited: number }) {
+  if (counts.duplicate > 0) {
+    return `ధన్యవాదాలు అన్నయ్యా! ${counts.new} కొత్త నంబర్లు నమోదయ్యాయి. ${counts.duplicate} నంబర్లు ఇప్పటికే మా దగ్గర ఉన్నాయి. దయచేసి మరో ${counts.duplicate} కొత్త నంబర్లు పంపగలరా?`;
+  }
+  if (counts.limited > 0 && counts.new === 0) return 'ధన్యవాదాలు అన్నయ్యా! 🙏 ఈరోజుకి నంబర్లు సరిపోయాయి, రేపు మరిన్ని పంపవచ్చు.';
+  return `ధన్యవాదాలు అన్నయ్యా! 🙏 ${counts.new} కొత్త నంబర్లు నమోదయ్యాయి. వాళ్లకు కూడా ఉచితంగా పనుల వివరాలు పంపుతాము.`;
+}
+
+/** The one invitation a referred number ever gets. The referrer's number is not revealed. */
+export const REFERRAL_INVITE = `నమస్కారం! 🙏 మీకు తెలిసిన ఒకరు మీ నంబర్‌ను గాయత్రి వన్ (Gayatri One) కి సూచించారు.
+మీ ఊరిలో పనులు, వాహనాలు, కస్టమర్ల వివరాలు ఉచితంగా: ${SITE}
+మెనూ కోసం "Hi" అని రిప్లై ఇవ్వండి.
+
+(ఇవి వద్దంటే NO అని రిప్లై ఇవ్వండి — మళ్ళీ మెసేజ్ రాదు.)`;
 
 /** The saved bulk SIM keys (Admin Settings, SIM 2-10), without any fallback. */
 async function savedBulkKeys(db: SupabaseClient): Promise<string[]> {
