@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { optedOut, supabaseAdmin } from './send-whatsapp.js';
 import { bulkKeys, sendAllRotating } from './_whatsapp-config.js';
 import { runReferralInvites } from './_vehicle-referrals.js';
+import { runHelpAlerts, runHelpConsentInvites } from './_community-help.js';
 
 const BATCH_SIZE = 5;
 const BATCHES_PER_RUN = 2;
@@ -52,7 +53,9 @@ export default async function handler(req: any, res: any) {
     const campaigns = await runCampaignBatches(db);
     // Every minute: referral invitations too (their own failures never block campaigns).
     const referrals = await runReferralInvites(db).catch(error => { console.error('[cron-send-whatsapp] referral invites', error instanceof Error ? error.message : error); return { error: 'REFERRAL_INVITES_FAILED' }; });
-    return res.status(200).json({ success: true, ...campaigns, referrals });
+    const helpAlerts = await runHelpAlerts(db).catch(error => { console.error('[cron-send-whatsapp] help alerts', error instanceof Error ? error.message : error); return { error: 'HELP_ALERTS_FAILED' }; });
+    const helpInvites = await runHelpConsentInvites(db).catch(error => { console.error('[cron-send-whatsapp] help consent', error instanceof Error ? error.message : error); return { error: 'HELP_CONSENT_FAILED' }; });
+    return res.status(200).json({ success: true, ...campaigns, referrals, helpAlerts, helpInvites });
   } catch (error) {
     console.error('[cron-send-whatsapp] failed', error instanceof Error ? error.message : error);
     return res.status(500).json({ error: 'CAMPAIGN_SEND_FAILED' });
