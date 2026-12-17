@@ -46,6 +46,11 @@ export function useBulkContactsEnabled() {
   return usePublicSettings(30_000).data?.bulkContacts === true;
 }
 
+/** Admin's competition ON/OFF (awards, voting, vote popup). ON unless the admin switched it OFF. */
+export function useCompetitionEnabled() {
+  return usePublicSettings(60_000).data?.competition !== false;
+}
+
 export function useLoginConfig() {
   return usePublicSettings().data?.login ?? DEFAULT_LOGIN_CONFIG;
 }

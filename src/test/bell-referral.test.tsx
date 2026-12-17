@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({ me: null as null | { id: string; profile: { referral_code: string } }, verified: true, voted: true }));
+vi.mock('@/lib/use-public-settings', () => ({ useCompetitionEnabled: () => true, useLoginConfig: () => ({ enable_google_login: true, enable_otp_login: true, enable_whatsapp_otp_login: true }), useBulkContactsEnabled: () => false, usePublicSettings: () => ({ data: undefined }), PUBLIC_SETTINGS_QUERY: ['public-settings'] }));
 vi.mock('@/components/ReferralCodePicker', () => ({ ReferralCodePicker: () => null }));
 vi.mock('@/components/LoginChoices', () => ({ LoginChoices: () => <div data-testid="phone-otp" /> }));
 vi.mock('@/components/MyPhoneVerification', () => ({ MyPhoneVerification: () => <div data-testid="verify-phone" />, useMyMobileVerified: () => ({ data: state.verified }) }));
