@@ -12,6 +12,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
 import { INVITE_PROFESSIONS, contactsFromVcf, inviteErrorMessage, inviteMessage, inviteMessageWithoutCode, mobilesFromText, whatsappUrl } from '@/lib/invites';
 import { duplicateSummary, lockBulkContacts } from '@/lib/phone-dedupe';
+import { CONTACT_CATEGORIES, saveCategoryContacts, type ContactCategory, type ContactSource } from '@/lib/whatsapp-settings';
 
 type ContactsManager = { select: (props: string[], options: { multiple: boolean }) => Promise<{ name?: string[]; tel?: string[] }[]> };
 type Invitee = { phone: string; name: string; sent: boolean; selected: boolean };
@@ -53,6 +54,7 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
   const [picking, setPicking] = useState(false);
   const [autoSending, setAutoSending] = useState(false);
   const [customMessage, setCustomMessage] = useState<string | null>(null);
+  const [category, setCategory] = useState<ContactCategory>('service_providers');
   if (!me) return null;
   const chosen = profession === 'other' ? other.trim() : profession;
   const autoMessage = customMessage ?? defaultMessage ?? (chosen.length >= 2 ? inviteMessageWithoutCode(chosen) : '');
@@ -65,14 +67,19 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
   const allSelected = unsent.length > 0 && unsent.every(row => row.selected);
   const selectAll = (value: boolean) => setQueue(current => current.map(row => row.sent ? row : { ...row, selected: value }));
 
-  const addNumbers = (rows: { phone: string; name: string }[]) => {
+  const addNumbers = (rows: { phone: string; name: string }[], source: ContactSource) => {
     setQueue(current => {
       const known = new Set(current.map(row => row.phone));
       const fresh = rows.filter(row => !known.has(row.phone) && known.add(row.phone));
       const next = [...current, ...fresh.map(row => ({ ...row, sent: false, selected: true }))].slice(0, max);
       if (current.length + fresh.length > max) toast.error(`ఒకేసారి గరిష్టంగా ${max} నంబర్లు`);
-      if (rows.length) (fresh.length ? toast.success : toast.info)(duplicateSummary(fresh.length, rows.length - fresh.length));
       return next;
+    });
+    if (!rows.length) return;
+    // Saved under the chosen category; numbers saved before (by anyone) are skipped and counted as duplicates.
+    void saveCategoryContacts(rows.map(row => row.phone), category, source).then(totals => {
+      if (!totals) { toast.error('నంబర్లు సేవ్ కాలేదు. మళ్ళీ ప్రయత్నించండి'); return; }
+      (totals.saved ? toast.success : toast.info)(duplicateSummary(totals.saved, totals.duplicates));
     });
   };
 
@@ -83,7 +90,7 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
       const picked = await picker.select(['name', 'tel'], { multiple: true });
       const rows = picked.flatMap(contact => mobilesFromText((contact.tel ?? []).join(' ')).slice(0, 1).map(mobile => ({ phone: mobile, name: contact.name?.[0]?.trim() ?? '' })));
       if (!rows.length && picked.length) toast.error('ఎంచుకున్న కాంటాక్ట్స్‌లో సరైన 10 అంకెల మొబైల్ నంబర్ లేదు');
-      addNumbers(rows);
+      addNumbers(rows, 'picker');
       if (picked.length) await afterImport();
     } catch { /* Picker closed without choosing. */ }
     finally { setPicking(false); }
@@ -95,7 +102,7 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
     if (file.size > 5_000_000) { toast.error('ఫైల్ చాలా పెద్దది (5 MB లోపు ఉండాలి)'); return; }
     const rows = contactsFromVcf(await file.text());
     if (!rows.length) { toast.error('ఈ ఫైల్‌లో సరైన 10 అంకెల మొబైల్ నంబర్లు లేవు'); return; }
-    addNumbers(rows);
+    addNumbers(rows, 'vcf');
     await afterImport();
   };
 
@@ -113,7 +120,7 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
       toast.error(digits && digits !== 10 ? `${inviteErrorMessage('VALID_MOBILE_REQUIRED')} (మీరు ${digits} అంకెలు ఇచ్చారు)` : inviteErrorMessage('VALID_MOBILE_REQUIRED'));
       return;
     }
-    addNumbers(rows); setPhone(''); setPasted('');
+    addNumbers(rows, rows.length > 1 ? 'paste' : 'single'); setPhone(''); setPasted('');
     const only = rows.length === 1 ? rows[0] : undefined;
     if (only && !queue.some(row => row.phone === only.phone && row.sent)) void send({ ...only, sent: false, selected: true });
   };
@@ -175,6 +182,11 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
   return <section className="flex flex-col gap-3 rounded-lg border border-gold p-3" aria-labelledby={`${id}-title`}>
     <h2 id={`${id}-title`} className="font-bold text-gold">{title}</h2>
     <form className="flex flex-col gap-1.5" onSubmit={event => { event.preventDefault(); addTyped(); }}>
+      <Label htmlFor={`${id}-category`}>ఈ నంబర్లు ఏ విభాగం? · Category</Label>
+      <select id={`${id}-category`} value={category} onChange={event => setCategory(event.target.value as ContactCategory)}
+        className="mb-2 h-12 rounded-md border border-input bg-background px-3 text-base text-foreground">
+        {CONTACT_CATEGORIES.map(option => <option key={option.key} value={option.key}>{option.label}</option>)}
+      </select>
       <Label htmlFor={`${id}-phone`}>కొత్తవారి మొబైల్ నంబర్ {picker ? '(టచ్ చేస్తే కాంటాక్ట్స్ తెరుచుకుంటాయి)' : ''}</Label>
       <div className="flex gap-2">
         <Input id={`${id}-phone`} type="tel" inputMode="numeric" value={phone} maxLength={14} placeholder="9XXXXXXXXX"

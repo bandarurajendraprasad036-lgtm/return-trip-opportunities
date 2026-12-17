@@ -12,6 +12,7 @@ import { PROFILE_ACCESS_MESSAGE } from '@/lib/profile-access';
 import { Prime99Payment } from '@/components/Prime99Payment';
 import { AdminChatButton } from '@/components/AdminChatButton';
 import { HomeHelpVideoBox } from '@/components/HomeHelpVideoBox';
+import { OPEN_PROFILE_DETAILS, focusFirstEmptyField } from '@/lib/focus-empty-field';
 
 export function useProfileAccess() {
   const { data: me } = useMe();
@@ -22,6 +23,12 @@ export function TopProfileBox({ compact = false }: { compact?: boolean }) {
   const { me, ready, loading } = useProfileAccess();
   const [selected, setSelected] = useState<'payment' | 'profile' | null>(null);
   // The admin bell links here with #admin-notices: open the details box so the notices show.
+  // "మీ వివరాలు నింపండి": open the details and jump straight to the first empty required field.
+  const openProfileDetails = () => { setSelected('profile'); focusFirstEmptyField('home-profile-details'); };
+  useEffect(() => {
+    window.addEventListener(OPEN_PROFILE_DETAILS, openProfileDetails);
+    return () => window.removeEventListener(OPEN_PROFILE_DETAILS, openProfileDetails);
+  });
   useEffect(() => { if (window.location.hash === '#admin-notices') { setSelected('profile'); window.setTimeout(() => document.getElementById('admin-notices')?.scrollIntoView({ block: 'start' }), 300); } }, []);
 
   if (!compact) return <section id="top-profile-box" className="space-y-3 border-y bg-background px-4 py-4 text-foreground" aria-label="పైన ప్రొఫైల్ బాక్స్">
@@ -36,7 +43,7 @@ export function TopProfileBox({ compact = false }: { compact?: boolean }) {
   return <section id="top-profile-box" className="space-y-3 border-y bg-background px-3 py-3 text-foreground" aria-label="చెల్లింపు మరియు ప్రొఫైల్">
     <div className="grid grid-cols-3 gap-2">
       <Button type="button" variant={open === 'payment' ? 'default' : 'outline'} className="h-auto min-h-24 flex-col gap-1 whitespace-normal px-1 py-3 text-base" aria-expanded={open === 'payment'} aria-controls="home-payment-details" onClick={() => setSelected(open === 'payment' ? null : 'payment')}><ScanLine className="size-6" /><span>స్కానర్</span></Button>
-      <Button type="button" variant={open === 'profile' ? 'default' : 'outline'} className="h-auto min-h-24 flex-col gap-1 whitespace-normal px-1 py-3 text-base" aria-expanded={open === 'profile'} aria-controls="home-profile-details" onClick={() => setSelected(open === 'profile' ? null : 'profile')}><UserRound className="size-6" /><span>మీ వివరాలు నింపండి</span></Button>
+      <Button type="button" variant={open === 'profile' ? 'default' : 'outline'} className="h-auto min-h-24 flex-col gap-1 whitespace-normal px-1 py-3 text-base" aria-expanded={open === 'profile'} aria-controls="home-profile-details" onClick={() => { if (open === 'profile') { setSelected(null); return; } openProfileDetails(); }}><UserRound className="size-6" /><span>మీ వివరాలు నింపండి</span></Button>
       <Button asChild variant="outline" className="h-auto min-h-24 flex-col gap-1 whitespace-normal px-1 py-3 text-base"><Link to="/dashboard"><LayoutDashboard className="size-6" /><span>నా పేజీ తెరవండి</span></Link></Button>
     </div>
     {open !== 'payment' && <Button type="button" variant="ghost" className="h-auto min-h-11 w-full justify-center gap-2 whitespace-normal px-2 py-2 text-sm" aria-controls="home-payment-details" onClick={() => setSelected('payment')}><Plus className="size-4 shrink-0" />మీ పేమెంట్ స్కానర్ అటాచ్ చేయండి</Button>}

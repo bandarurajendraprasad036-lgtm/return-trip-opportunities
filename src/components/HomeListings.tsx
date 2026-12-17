@@ -171,8 +171,8 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
                     మా సర్వీసు ఇతర ప్రాంతాల్లో కూడా వాడుకునే అవకాశం ఉంటుంది. కాబట్టి ఇతర ప్రాంతాల్లో వాడుకోవాలంటే ఏ ఏరియా అనేది ఇక్కడ కింద బాక్స్ లో టైపు చేయండి
                   </span>
                 </Button>
-                <p translate="no" className="w-full break-words px-1 text-center text-xs">
-                  {activeLandmark || (locating ? 'చూస్తున్నాం…' : 'ఊరి పేరు ఎంచుకోండి')}
+                <p className="w-full break-words px-1 text-center text-xs">
+                  {activeLandmark ? <span translate="no">{activeLandmark}</span> : <span>{locating ? 'చూస్తున్నాం…' : 'ఊరి పేరు ఎంచుకోండి'}</span>}
                 </p>
                 <IndiaPlaceInput
                   id="work-area"

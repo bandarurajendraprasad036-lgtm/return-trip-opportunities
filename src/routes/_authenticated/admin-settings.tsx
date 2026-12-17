@@ -10,6 +10,9 @@ import { Label } from '@/components/ui/label';
 import { AdminLoginMethods } from '@/components/AdminLoginMethods';
 import { AdminBulkContactsSwitch } from '@/components/AdminBulkContactsSwitch';
 import { AdminCompetitionSwitch } from '@/components/AdminCompetitionSwitch';
+import { AdminRazorpaySwitch } from '@/components/AdminRazorpaySwitch';
+import { AdminWhatsAppSims } from '@/components/AdminWhatsAppSims';
+import { AdminWhatsAppTemplates } from '@/components/AdminWhatsAppTemplates';
 
 export const Route = createFileRoute('/_authenticated/admin-settings')({
   beforeLoad: async () => {
@@ -63,6 +66,9 @@ function AdminSettings() {
     <AdminLoginMethods />
     <AdminBulkContactsSwitch />
     <AdminCompetitionSwitch />
+    <AdminRazorpaySwitch />
+    <AdminWhatsAppSims />
+    <AdminWhatsAppTemplates />
     {isPending && <p role="status">సెట్టింగులు వస్తున్నాయి · Loading</p>}
     {isError && <p role="alert">సెట్టింగులు రాలేదు · Could not load settings</p>}
     {form && <form className="space-y-4" onSubmit={save}>

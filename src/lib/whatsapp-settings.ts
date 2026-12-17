@@ -1,0 +1,54 @@
+import { supabase } from '@/integrations/supabase/client';
+
+/** Must stay in step with api/_whatsapp-config.ts and public.saved_contacts. */
+export const BULK_SIMS_KEY = 'whatsapp_bulk_sims';
+export const TEMPLATES_KEY = 'whatsapp_templates';
+export const MAX_BULK_SIMS = 9;
+
+export const CONTACT_CATEGORIES = [
+  { key: 'vehicle_drivers', label: 'వెహికల్ డ్రైవర్లు · Vehicle Drivers' },
+  { key: 'lorry_owners', label: 'లారీ ఓనర్లు · Lorry Owners' },
+  { key: 'car_auto_owners', label: 'కార్ & గూడ్స్ ఆటో ఓనర్లు · Car & Goods Auto Owners' },
+  { key: 'want_work', label: 'పని కావాలి · Want Work' },
+  { key: 'give_work', label: 'పని ఇస్తాను · Give Work' },
+  { key: 'service_providers', label: 'సర్వీస్ ప్రొవైడర్లు · Service Providers' },
+  { key: 'businesses', label: 'బిజినెస్‌లు · Businesses' },
+] as const;
+export type ContactCategory = typeof CONTACT_CATEGORIES[number]['key'];
+export type ContactSource = 'single' | 'paste' | 'picker' | 'vcf' | 'provider';
+export const MENU_CHOICES = [
+  { key: '1', label: '1 · వెహికల్ డ్రైవర్లు / లారీలు / కార్లు & గూడ్స్ ఆటోలు' },
+  { key: '2', label: '2 · ఎలక్ట్రీషియన్ / ప్లంబర్ & ఇతర సర్వీసులు' },
+  { key: '3', label: '3 · పని కావాలి / పని ఇవ్వాలి (Jobs)' },
+] as const;
+
+export type WhatsAppTemplates = {
+  hiReply?: string;
+  menu?: Partial<Record<'1' | '2' | '3', string>>;
+  categories?: Partial<Record<ContactCategory, { template?: string; video?: string }>>;
+};
+
+export function parseJson<T>(value: unknown, fallback: T): T {
+  if (value === null || value === undefined) return fallback;
+  try { const parsed = typeof value === 'string' ? JSON.parse(value) : value; return parsed && typeof parsed === 'object' ? parsed as T : fallback; }
+  catch { return fallback; }
+}
+
+export const isHttpsUrl = (value: string) => !value.trim() || /^https:\/\/\S+$/.test(value.trim());
+
+/** Last 4 characters only, so a saved key is recognisable but never shown in full. */
+export const maskKey = (key: string) => key ? `•••• ${key.slice(-4)}` : '';
+
+const CHUNK = 500;
+
+/** Saves numbers under one category (10-digit, numbers already saved are skipped); returns totals or null. */
+export async function saveCategoryContacts(phones: string[], category: ContactCategory, source: ContactSource) {
+  const totals = { saved: 0, duplicates: 0, invalid: 0 };
+  for (let i = 0; i < phones.length; i += CHUNK) {
+    const { data, error } = await supabase.rpc('save_contacts', { _phones: phones.slice(i, i + CHUNK), _category: category, _source: source });
+    if (error) return null;
+    const result = data as { saved?: number; duplicates?: number; invalid?: number } | null;
+    totals.saved += result?.saved ?? 0; totals.duplicates += result?.duplicates ?? 0; totals.invalid += result?.invalid ?? 0;
+  }
+  return totals;
+}

@@ -45,7 +45,7 @@ function WorkPage() {
   return <section className="space-y-4 py-3">
     <h1 className="text-2xl font-bold">{TITLE[kind]}</h1>
     <WorkAreaInput id="work-page-area" value={area} onChange={setArea} />
-    <div className="flex flex-wrap gap-2"><Button variant={selected ? 'outline' : 'default'} onClick={() => setSelected('')}>అన్ని పనులు</Button>{categoryNames([], categories).map(name => <Button key={name} variant={selected === name ? 'default' : 'outline'} className="h-auto min-h-12 whitespace-normal" onClick={() => setSelected(name)}><span translate="no">{name}</span></Button>)}</div>
+    <div className="flex flex-wrap gap-2"><Button variant={selected ? 'outline' : 'default'} onClick={() => setSelected('')}>అన్ని పనులు</Button>{categoryNames([], categories).map(name => <Button key={name} variant={selected === name ? 'default' : 'outline'} className="h-auto min-h-12 whitespace-normal" onClick={() => setSelected(name)}><span>{name}</span></Button>)}</div>
     <AddCategoryBox label="కేటగిరి చేర్చండి" section={section} />
 
     <div className="home-display-list work-display-column">{isLoading ? <p role="status">వస్తున్నాయి</p> : isError ? <p role="alert">వివరాలు రాలేదు</p> : rows.length === 0 ? <p className="home-empty">ఈ ప్రాంతంలో ఇంకా ప్రకటనలు లేవు</p> : rows.map(post => <PostCard key={post.id} post={post} meId={me?.id} compact anonymousWork />)}</div>

@@ -36,6 +36,7 @@ export function useLanguage() {
   return useSyncExternalStore(listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => selected, () => DEFAULT_LANGUAGE);
 }
 const messages = catalog as Record<string, Partial<Record<Language, string>>>;
+const TELUGU = /[\u0C00-\u0C7F]/;
 /** Every built-in interface text with its English meaning, for the admin text editor search. */
 export function interfaceTexts(): { source: string; en: string }[] {
   return Object.entries(messages).map(([source, entry]) => ({ source, en: entry.en ?? '' }));
@@ -47,6 +48,8 @@ export function translateText(value: string, language: Language): string {
     const parts = normalized.split(' · ');
     const preferred = language === 'te' ? parts[0] : parts[parts.length - 1];
     if (preferred) result = messages[preferred]?.[language];
+    // "తేదీ · Date" in English mode: the English half is already written, so show it rather than the Telugu.
+    if (!result && language === 'en' && preferred && /[A-Za-z]/.test(preferred) && !TELUGU.test(preferred)) result = preferred;
   }
   if (!result) return simplifyWords(value, language);
   result = simplifyWords(result, language);
