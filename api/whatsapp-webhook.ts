@@ -4,6 +4,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { accountForMobile, supabaseAdmin, toIndianMobile } from './send-whatsapp.js';
 import { MENU_TITLES, REFERRAL_ASK, hiReplyText, isMenuChoice, mainThenBulkKeys, menuReplyText, paymentLinkText, readTemplates, referralThanks, sendWithFailover, vehicleGuideText, type MenuChoice } from './_whatsapp-config.js';
 import { registeredMessage } from './_onboarding.js';
+import { ASK_NEED, NEED_LIMIT, helpFoundText, helpListedText, helpThanks, needQueuedText } from './_community-help.js';
+
+const YES_WORDS = new Set(['yes', 'yess', 'yes sir', 'ఎస్', 'అవును', 'అవునండి']);
+const NEED_ANSWER_HOURS = 24;
 
 const GREETINGS = new Set(['hi', 'hii', 'hiii', 'hello', 'helo', 'hey', 'namaste', 'namaskaram', 'హాయ్', 'హలో', 'నమస్కారం', 'నమస్తే']);
 const OPT_OUT = new Set(['no', 'stop', 'వద్దు']);
@@ -12,7 +16,7 @@ const MAX_BODY = 1000;
 const PAY_WORDS = new Set(['pay', 'payment', 'subscribe', '749', 'చందా', 'పేమెంట్', 'పే']);
 const DONT_KNOW = new Set(['తెలియదు', 'తెలీదు', 'teliyadu', 'teliyadhu', 'telidu', 'how']);
 
-type Reply = 'hi' | `menu_${MenuChoice}` | 'pay' | 'dont_know' | 'referrals' | 'ok' | 'opt_out' | 'none';
+type Reply = 'hi' | `menu_${MenuChoice}` | 'pay' | 'dont_know' | 'referrals' | 'ok' | 'yes' | 'opt_out' | 'none';
 
 /** 10-digit Indian mobiles in a message ("98765 43210", "+91-9876543210" …), at most 10, each once. */
 export function extractPhones(text: string) {
@@ -40,6 +44,7 @@ export function classify(text: string, firstMessage: boolean): Reply {
   const first = word.split(' ')[0] ?? '';
   if (OPT_OUT.has(word)) return 'opt_out';
   if (word === 'ok' || word === 'okay' || word === 'ఓకే' || word.startsWith('ok ')) return 'ok';
+  if (YES_WORDS.has(word)) return 'yes';
   if (isMenuChoice(word)) return `menu_${word}`;
   if (PAY_WORDS.has(word) || PAY_WORDS.has(first) || word.includes('పేమెంట్ చేస్తా')) return 'pay';
   if (DONT_KNOW.has(word) || DONT_KNOW.has(first) || word.includes('ఎలా పెట్టాలి')) return 'dont_know';
@@ -100,7 +105,11 @@ async function adoptAccount(db: SupabaseClient, mobile: string, userId: string, 
  */
 async function menuOnboarding(db: SupabaseClient, mobile: string, stage: Stage | undefined, choice: MenuChoice, reply: Send) {
   const now = new Date().toISOString();
-  if (stage === 'registered') { await db.from('whatsapp_onboarding').update({ menu_choice: choice, updated_at: now }).eq('phone', mobile); return; }
+  if (stage === 'registered') {
+    await db.from('whatsapp_onboarding').update({ menu_choice: choice, updated_at: now, ...(choice === '8' ? { need_asked_at: now } : {}) }).eq('phone', mobile);
+    if (choice === '8') await reply(ASK_NEED);
+    return;
+  }
   if (stage === 'ask_work') {
     await db.from('whatsapp_onboarding').update({ menu_choice: choice, updated_at: now }).eq('phone', mobile);
     await register(db, mobile, MENU_TITLES[choice], reply);
@@ -110,6 +119,10 @@ async function menuOnboarding(db: SupabaseClient, mobile: string, stage: Stage |
   if (userId) {
     await adoptAccount(db, mobile, userId, choice);
     if (!(await hasDevice(db, userId))) await reply(registeredMessage(mobile));
+    if (choice === '8') {
+      await db.from('whatsapp_onboarding').update({ need_asked_at: now }).eq('phone', mobile);
+      await reply(ASK_NEED);
+    }
     return;
   }
   await db.from('whatsapp_onboarding').upsert({ phone: mobile, stage: 'ask_town', menu_choice: choice, updated_at: now }, { onConflict: 'phone' });
@@ -129,9 +142,48 @@ async function register(db: SupabaseClient, mobile: string, work: string, reply:
     console.error('[whatsapp-webhook] account not created', error instanceof Error ? error.message : error);
   }
   const now = new Date().toISOString();
-  await db.from('whatsapp_onboarding').update({ work, user_id: userId, stage: 'registered', registered_at: now, referral_asked_at: now, updated_at: now }).eq('phone', mobile);
+  // Menu 8 (needs a service provider): ask which service, instead of asking for fellow workers' numbers.
+  const needsService = work === MENU_TITLES['8'];
+  await db.from('whatsapp_onboarding').update({ work, user_id: userId, stage: 'registered', registered_at: now, updated_at: now,
+    ...(needsService ? { need_asked_at: now } : { referral_asked_at: now }) }).eq('phone', mobile);
   await reply(registeredMessage(mobile));
-  await reply(REFERRAL_ASK);
+  await reply(needsService ? ASK_NEED : REFERRAL_ASK);
+}
+
+/** Answer to "which service do you need?": village members are asked for numbers (community help alert). */
+async function answerNeed(db: SupabaseClient, mobile: string, town: string | null, text: string, reply: Send) {
+  const category = cleanAnswer(text)?.slice(0, 40);
+  if (!category) { await reply(ASK_NEED); return; }
+  await db.from('whatsapp_onboarding').update({ need_asked_at: null, updated_at: new Date().toISOString() }).eq('phone', mobile);
+  if (!town) return;
+  const userId = (await db.from('whatsapp_onboarding').select('user_id').eq('phone', mobile).maybeSingle()).data?.user_id as string | null ?? null;
+  const { data, error } = await db.rpc('queue_help_alert', { _town: town, _category: category, _user: userId, _phone: mobile, _source: 'whatsapp' });
+  if (error) throw error;
+  await reply(data ? needQueuedText(town, category) : NEED_LIMIT);
+}
+
+/** Numbers from a member who got a help alert in the last 72 hours; false when there was none. */
+async function saveHelpNumbers(db: SupabaseClient, mobile: string, text: string, reply: Send) {
+  const { data, error } = await db.rpc('save_help_suggestions', { _member: mobile, _phones: extractPhones(text) });
+  if (error) throw error;
+  if (!data) return false;
+  const counts = data as { new: number; duplicate: number; limited: number; category: string };
+  if (counts.new + counts.duplicate + counts.limited > 0) await reply(helpThanks(counts));
+  return true;
+}
+
+/** YES from a suggested number: listed in village search, and the person who needed it is told. */
+async function acceptHelp(db: SupabaseClient, mobile: string, reply: Send) {
+  const { data, error } = await db.rpc('accept_help_suggestion', { _phone: mobile });
+  if (error) throw error;
+  if (!data) return false;
+  const listed = data as { town: string; category: string; requester_phone: string | null };
+  await reply(helpListedText(listed.town, listed.category));
+  if (listed.requester_phone) {
+    const sent = await sendWithFailover(await mainThenBulkKeys(db), listed.requester_phone, helpFoundText(listed.town, listed.category, mobile));
+    if (!sent.ok) console.error('[whatsapp-webhook] requester not told', sent.error);
+  }
+  return true;
 }
 
 /** Town answer → registered in the chosen menu category (older chats without a choice are asked their work). */
@@ -203,12 +255,21 @@ export default async function handler(req: any, res: any) {
         const sent = await sendWithFailover(await mainThenBulkKeys(db), message.mobile, text);
         if (!sent.ok) console.error('[whatsapp-webhook] reply failed', sent.error);
       };
-      const onboarding = await db.from('whatsapp_onboarding').select('stage').eq('phone', message.mobile).maybeSingle();
+      const onboarding = await db.from('whatsapp_onboarding').select('stage, town, need_asked_at').eq('phone', message.mobile).maybeSingle();
       const stage = onboarding.data?.stage as Stage | undefined;
+      const needAskedAt = onboarding.data?.need_asked_at as string | null | undefined;
+      const awaitingNeed = stage === 'registered' && !!needAskedAt && Date.now() - Date.parse(needAskedAt) < NEED_ANSWER_HOURS * 3_600_000;
 
       if (kind === 'opt_out') {
         const saved = await db.from('whatsapp_opt_outs').upsert({ phone: message.mobile }, { onConflict: 'phone', ignoreDuplicates: true });
         if (saved.error) throw saved.error;
+        await db.from('help_suggestions').update({ status: 'declined', answered_at: new Date().toISOString() }).eq('phone', message.mobile).eq('status', 'pending');
+      } else if (kind === 'yes' && await acceptHelp(db, message.mobile, reply)) {
+        // Listed in village search.
+      } else if (kind === 'referrals' && await saveHelpNumbers(db, message.mobile, message.text, reply)) {
+        // Numbers for a community help alert.
+      } else if (awaitingNeed && (kind === 'none' || kind === 'yes')) {
+        await answerNeed(db, message.mobile, onboarding.data?.town as string | null, message.text, reply);
       } else if (kind === 'ok') {
         await db.from('whatsapp_confirmations').insert({ phone: message.mobile, message_id: message.id });
         const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
@@ -219,7 +280,7 @@ export default async function handler(req: any, res: any) {
         await reply(vehicleGuideText(await readTemplates(db)));
       } else if (kind === 'referrals' && (stage === 'registered' || (!stage && await existingAccount(db, message.mobile)))) {
         await saveReferrals(db, message.mobile, message.text, reply);
-      } else if (kind === 'hi' || kind === 'referrals') {
+      } else if (kind === 'hi' || kind === 'referrals' || (kind === 'yes' && !stage)) {
         await reply(hiReplyText(await readTemplates(db)));
         await startOnboarding(db, message.mobile, stage, reply);
       } else if (kind.startsWith('menu_')) {
