@@ -13,6 +13,7 @@ import { useAwardCategories } from '@/lib/use-award-categories';
 import { ProfilePhotoBox } from '@/components/ProfilePhotoBox';
 import { ReferralCodePicker } from '@/components/ReferralCodePicker';
 import { GoogleSignIn } from '@/components/GoogleSignIn';
+import { OPEN_PROFILE_DETAILS, focusFirstEmptyField } from '@/lib/focus-empty-field';
 
 export function AwardEntryDialog({ open, onOpenChange, initialCategory }: { open: boolean; onOpenChange: (open: boolean) => void; initialCategory?: string }) {
   const { data: me } = useMe();
@@ -65,7 +66,7 @@ export function AwardEntryDialog({ open, onOpenChange, initialCategory }: { open
       <DialogDescription>మీ కేటగిరీ, రాష్ట్రం ఎంచుకోండి. మీ రిఫరల్ కోడ్ ద్వారా జాయిన్ అయినవారు మీ పాయింట్లు పెంచుతారు.</DialogDescription>
       {!me ? <><p>ముందుగా పైన గంట కొట్టి Gmail తో లాగిన్ అవ్వండి.</p><GoogleSignIn returnTo="/#awards" /></>
         : !hasMobile ? <><p>ముందుగా &quot;మీ వివరాలు నింపండి&quot; లో మీ 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి.</p>
-          <Button type="button" onClick={() => { onOpenChange(false); document.getElementById('top-profile-box')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>మీ వివరాలు నింపండి</Button></>
+          <Button type="button" onClick={() => { onOpenChange(false); window.dispatchEvent(new Event(OPEN_PROFILE_DETAILS)); focusFirstEmptyField('top-profile-box'); }}>మీ వివరాలు నింపండి</Button></>
         : <form className="flex flex-col gap-4" onSubmit={event => { event.preventDefault(); save.mutate(); }}>
           {verified.data === false && <p role="note" className="rounded-lg border border-gold p-3 text-sm leading-relaxed">మీ మొబైల్ నంబర్ ఇంకా ధృవీకరించలేదు. ధృవీకరణ అయ్యే వరకు మీకు వచ్చే ఓట్లు, మీరు వేసే ఓట్లు లెక్కలోకి రావు.</p>}
           <fieldset className="flex flex-col gap-2">

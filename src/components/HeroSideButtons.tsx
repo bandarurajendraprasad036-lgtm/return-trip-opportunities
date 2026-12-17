@@ -3,10 +3,14 @@ import { Headset, MessageCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ADMIN_WHATSAPP } from '@/components/AboutDialog';
 import { AssistantDialog } from '@/components/AssistantDialog';
+import { translateText, useLanguage } from '@/lib/language';
 
 const PILL = 'h-auto min-h-12 gap-1.5 rounded-full bg-royal px-2.5 py-1.5 text-left text-xs font-bold leading-tight';
 
+/** Telugu splits the label over two short lines; other languages show the translated full label. */
 function TwoLines({ first, second }: { first: string; second: string }) {
+  const language = useLanguage();
+  if (language !== 'te') return <span className="max-w-24">{translateText(`${first} ${second}`, language)}</span>;
   return <span className="flex flex-col" translate="no"><span>{first}</span><span>{second}</span></span>;
 }
 

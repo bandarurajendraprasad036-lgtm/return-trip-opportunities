@@ -185,6 +185,12 @@ export type Database = {
         }
         Relationships: []
       }
+      saved_contacts: {
+        Row: { added_by: string; category: string; created_at: string; phone: string; source: string }
+        Insert: { added_by: string; category: string; created_at?: string; phone: string; source: string }
+        Update: { added_by?: string; category?: string; created_at?: string; phone?: string; source?: string }
+        Relationships: []
+      }
       whatsapp_opt_outs: {
         Row: { added_by: string | null; created_at: string; phone: string }
         Insert: { added_by?: string | null; created_at?: string; phone: string }
@@ -4059,6 +4065,8 @@ export type Database = {
       claim_invite: { Args: { _code: string }; Returns: Json }
       cancel_whatsapp_campaign: { Args: { _id: string }; Returns: boolean }
       lock_bulk_contacts: { Args: never; Returns: boolean }
+      save_contacts: { Args: { _phones: string[]; _category: string; _source: string }; Returns: Json }
+      admin_saved_contact_counts: { Args: never; Returns: { category: string; total: number }[] }
       claim_whatsapp_campaign_batch: {
         Args: { _size: number }
         Returns: { campaign_id: string; message: string; phones: string[]; first_index: number; total: number }[]

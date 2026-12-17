@@ -1,5 +1,7 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+// The `.js` extension is required: Vercel runs these functions as plain ES modules.
+import { bulkKeys, sendAllRotating } from './_whatsapp-config.js';
 
 const WASENDER_ENDPOINT = 'https://www.wasenderapi.com' + '/api/send-message';
 // Each request sends a small chunk so it finishes well inside the function timeout; clients loop for more.
@@ -35,13 +37,13 @@ export function supabaseAdmin() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-function toIndianMobile(value: unknown): string | null {
+export function toIndianMobile(value: unknown): string | null {
   const digits = String(value ?? '').replace(/\D/g, '');
   const local = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
   return MOBILE.test(local) ? local : null;
 }
 
-async function sendOne(apiKey: string, mobile: string, text: string): Promise<SendResult> {
+export async function sendOne(apiKey: string, mobile: string, text: string): Promise<SendResult> {
   const phone = `+91${mobile}`;
   try {
     const response = await fetch(WASENDER_ENDPOINT, {
@@ -274,7 +276,8 @@ export default async function handler(req: any, res: any) {
         .map(c => toIndianMobile(c.mobile))
         .filter((m): m is string => Boolean(m));
       const refused = await optedOut(db, mobiles);
-      const results = await sendAll(apiKey, mobiles.filter(m => !refused.has(m)), CONTACT_MESSAGE);
+      // Bulk: only the 9 bulk SIMs, keeping the Main Promotion SIM free.
+      const results = await sendAllRotating(await bulkKeys(db), mobiles.filter(m => !refused.has(m)), CONTACT_MESSAGE);
       const nextOffset = (contacts?.length ?? 0) === CHUNK_SIZE ? offset + CHUNK_SIZE : null;
       return res.status(200).json({ success: results.every(r => r.ok), results, nextOffset });
     }
@@ -291,7 +294,7 @@ export default async function handler(req: any, res: any) {
       if (!mobiles.length) return res.status(400).json({ error: 'NO_VALID_PHONES' });
 
       const refused = await optedOut(db, mobiles);
-      const results = await sendAll(apiKey, mobiles.filter(m => !refused.has(m)), message);
+      const results = await sendAllRotating(await bulkKeys(db), mobiles.filter(m => !refused.has(m)), message);
       const skipped = [...refused].map(m => ({ phone: `+91${m}`, ok: false, error: 'OPTED_OUT' }));
       return res.status(200).json({ success: results.every(r => r.ok), results: [...results, ...skipped] });
     }

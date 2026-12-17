@@ -51,6 +51,11 @@ export function useCompetitionEnabled() {
   return usePublicSettings(60_000).data?.competition !== false;
 }
 
+/** Admin's Razorpay ON/OFF. ON unless the admin switched it OFF. */
+export function useRazorpayEnabled() {
+  return usePublicSettings(60_000).data?.razorpay !== false;
+}
+
 export function useLoginConfig() {
   return usePublicSettings().data?.login ?? DEFAULT_LOGIN_CONFIG;
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { focusFirstEmptyField } from '@/lib/focus-empty-field';
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -69,6 +70,12 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
   const loadedAsSeeker = useRef(false);
   const dirty = useRef(false);
   const saveSeq = useRef(0);
+
+  // Arriving from "ప్రొఫైల్ (మీ వివరాలు) నింపండి" (/dashboard#account-profile): go to the first empty field.
+  const ready = !!me && !isLoading;
+  useEffect(() => {
+    if (ready && window.location.hash === '#account-profile') focusFirstEmptyField('account-profile');
+  }, [ready]);
 
   useEffect(() => {
     if (!me || isLoading || hydratedFor.current === me.id) return;

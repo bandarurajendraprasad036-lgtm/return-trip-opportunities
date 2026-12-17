@@ -10,10 +10,10 @@ export const ADMIN_WHATSAPP = 'https://wa.me/917032436036';
 export function AboutDialog() {
   return <Dialog>
     <DialogTrigger asChild>
-      <Button variant="outline" className="h-auto min-h-11 gap-1 px-2" translate="no"><Info className="size-5" />మా గురించి</Button>
+      <Button variant="outline" className="h-auto min-h-11 gap-1 px-2"><Info className="size-5" />మా గురించి</Button>
     </DialogTrigger>
     <DialogContent className="flex max-h-[90svh] flex-col gap-4 overflow-y-auto overscroll-contain">
-      <DialogTitle className="text-2xl text-gold" translate="no">మా గురించి · About Gayatri One</DialogTitle>
+      <DialogTitle className="text-2xl text-gold">మా గురించి · About Gayatri One</DialogTitle>
       <DialogDescription asChild>
         <div className="flex flex-col gap-2 text-base leading-relaxed text-foreground">
           <p>గాయత్రి వన్ — రిటర్న్ ట్రిప్ వాహనాలు, లోకల్ కార్లు, ఉద్యోగాలు మరియు సేవలను ఒకే చోట కలిపే తెలుగు యాప్. గంట కొట్టండి, పోస్ట్ చేయండి, మీకు దగ్గరలో ఉన్నవాళ్ళతో నేరుగా మాట్లాడండి.</p>

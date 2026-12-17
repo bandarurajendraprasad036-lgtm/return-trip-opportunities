@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { sendProviderContactsWhatsApp } from '@/lib/whatsapp-notify';
 import { dedupeByMobile, duplicateSummary, savedInBatch } from '@/lib/phone-dedupe';
+import { saveCategoryContacts } from '@/lib/whatsapp-settings';
 
 const empty = (): ProviderContactInput => ({ town: '', service: '', mobile: '', consent: false });
 
@@ -142,6 +143,7 @@ export function ProviderContacts({ admin = false }: { admin?: boolean }) {
                   const result = await supabase.rpc('submit_provider_contacts', { _rows: unique });
                   if (result.error) throw result.error;
                   if (result.data) sendProviderContactsWhatsApp(result.data);
+                  void saveCategoryContacts(unique.map(row => row.mobile), 'service_providers', 'provider');
                   const saved = result.data ? await savedInBatch(result.data) : null;
                   if (saved !== null) toast.info(duplicateSummary(saved, duplicates + (unique.length - saved)));
                   setRows([empty()]);
