@@ -9,6 +9,21 @@ function oauthRedirect() {
   return devRedirect || `${window.location.origin}/auth/callback`;
 }
 
+/** WhatsApp, Instagram, Facebook… open links in their own browser, where Google blocks sign-in (disallowed_useragent). */
+export function inAppBrowser(userAgent = typeof navigator === "undefined" ? "" : navigator.userAgent) {
+  return /WhatsApp|FBAN|FBAV|FB_IAB|Instagram|Line\/|Telegram|Snapchat|; wv\)/i.test(userAgent);
+}
+
+const isAndroid = () => typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+
+/** Android: reopens this page in Chrome (falls back to the normal page when Chrome is missing). */
+export function chromeIntentUrl(href: string) {
+  const url = new URL(href);
+  return `intent://${url.host}${url.pathname}${url.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(href)};end`;
+}
+
+export const IN_APP_NOTICE = "WhatsApp/Instagram లోపల Google లాగిన్ పనిచేయదు. Chrome లేదా Safari లో తెరిచి లాగిన్ అవ్వండి.";
+
 export const GOOGLE_NEW_TAB_NOTICE = "Google లాగిన్ కొత్త ట్యాబ్‌లో తెరుచుకుంది. అక్కడ మీ Gmail ఎంచుకుని, ఆ ట్యాబ్‌లోనే యాప్ వాడండి.";
 
 /**
@@ -16,6 +31,7 @@ export const GOOGLE_NEW_TAB_NOTICE = "Google లాగిన్ కొత్త 
  * Resolves to "redirecting", "new-tab" (framed pages), or a Telugu error message.
  */
 export async function startGoogleOAuth(destination?: "/feed" | "/admin-login"): Promise<"redirecting" | "new-tab" | { error: string }> {
+  if (inAppBrowser()) return { error: IN_APP_NOTICE };
   if (destination === "/admin-login") safeSession.setItem("gayatri-auth-destination", destination);
   // Google refuses to render inside frames (e.g. the v0 preview), so framed pages sign in in a new tab.
   // The tab is opened synchronously so the browser does not treat it as an unwanted popup.
@@ -39,6 +55,17 @@ export async function startGoogleOAuth(destination?: "/feed" | "/admin-login"): 
     };
   }
   return "redirecting";
+}
+
+/** Shown with IN_APP_NOTICE: Android reopens the page in Chrome; iPhone users are told how to open Safari. */
+export function OpenInBrowserHelp() {
+  return isAndroid()
+    ? <Button asChild variant="outline" className="h-auto min-h-12 w-full text-base font-bold">
+        <a href={chromeIntentUrl(window.location.href)}>Chrome లో తెరవండి · Open in Chrome</a>
+      </Button>
+    : <p className="text-base leading-relaxed text-muted-foreground">
+        పైన కుడివైపు ఉన్న మెనూ (⋯ లేదా ⋮) నొక్కి &quot;Open in Safari / Browser&quot; ఎంచుకోండి.
+      </p>;
 }
 
 export function GoogleSignInButton({ destination }: { destination?: "/feed" | "/admin-login" }) {
@@ -80,6 +107,7 @@ export function GoogleSignInButton({ destination }: { destination?: "/feed" | "/
           {error}
         </p>
       )}
+      {error === IN_APP_NOTICE && <OpenInBrowserHelp />}
     </section>
   );
 }

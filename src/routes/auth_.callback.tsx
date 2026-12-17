@@ -29,9 +29,10 @@ function Callback() {
       if (done) return;
       done = true;
       safeSession.removeItem('gayatri-auth-destination');
-      // Browse-first: return to where the person was. Details are asked only when they ring the bell or vote,
-      // so a missing phone/town no longer bounces every login to the details page.
-      void navigate({ href: takeAuthReturn(to), replace: true });
+      // Google login lands straight on the home page (admins on the admin login); the mobile number popup
+      // there can be postponed with "Later".
+      takeAuthReturn(to);
+      void navigate({ href: to, replace: true });
     };
 
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {

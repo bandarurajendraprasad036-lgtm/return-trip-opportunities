@@ -91,7 +91,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      // The page shrinks above the phone keyboard, so popups and their buttons stay visible.
+      { name: "viewport", content: "width=device-width, initial-scale=1, interactive-widget=resizes-content" },
       { name: "theme-color", content: "#000000" },
       { title: "గాయత్రి వన్ · Gayatri One" },
       { name: "description", content: "గాయత్రి వన్ · Gayatri One — Jobs and return vehicle trips near you — Telugu + English." },
