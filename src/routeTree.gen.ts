@@ -21,6 +21,7 @@ import { Route as ReelsRouteImport } from './routes/reels'
 import { Route as ReelsBattleRouteImport } from './routes/reels-battle'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ServicesRouteImport } from './routes/services'
+import { Route as SubscribeRouteImport } from './routes/subscribe'
 import { Route as VehiclesRouteImport } from './routes/vehicles'
 import { Route as WorkRouteImport } from './routes/work'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
@@ -100,6 +101,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const ServicesRoute = ServicesRouteImport.update({
   id: '/services',
   path: '/services',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SubscribeRoute = SubscribeRouteImport.update({
+  id: '/subscribe',
+  path: '/subscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VehiclesRoute = VehiclesRouteImport.update({
@@ -224,6 +230,7 @@ export interface FileRoutesByFullPath {
   '/reels-battle': typeof ReelsBattleRoute
   '/reset-password': typeof ResetPasswordRoute
   '/services': typeof ServicesRoute
+  '/subscribe': typeof SubscribeRoute
   '/vehicles': typeof VehiclesRoute
   '/work': typeof WorkRoute
   '/admin': typeof AuthenticatedAdminRoute
@@ -258,6 +265,7 @@ export interface FileRoutesByTo {
   '/reels-battle': typeof ReelsBattleRoute
   '/reset-password': typeof ResetPasswordRoute
   '/services': typeof ServicesRoute
+  '/subscribe': typeof SubscribeRoute
   '/vehicles': typeof VehiclesRoute
   '/work': typeof WorkRoute
   '/admin': typeof AuthenticatedAdminRoute
@@ -294,6 +302,7 @@ export interface FileRoutesById {
   '/reels-battle': typeof ReelsBattleRoute
   '/reset-password': typeof ResetPasswordRoute
   '/services': typeof ServicesRoute
+  '/subscribe': typeof SubscribeRoute
   '/vehicles': typeof VehiclesRoute
   '/work': typeof WorkRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
@@ -330,6 +339,7 @@ export interface FileRouteTypes {
     | '/reels-battle'
     | '/reset-password'
     | '/services'
+    | '/subscribe'
     | '/vehicles'
     | '/work'
     | '/admin'
@@ -364,6 +374,7 @@ export interface FileRouteTypes {
     | '/reels-battle'
     | '/reset-password'
     | '/services'
+    | '/subscribe'
     | '/vehicles'
     | '/work'
     | '/admin'
@@ -399,6 +410,7 @@ export interface FileRouteTypes {
     | '/reels-battle'
     | '/reset-password'
     | '/services'
+    | '/subscribe'
     | '/vehicles'
     | '/work'
     | '/_authenticated/admin'
@@ -435,6 +447,7 @@ export interface RootRouteChildren {
   ReelsBattleRoute: typeof ReelsBattleRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ServicesRoute: typeof ServicesRoute
+  SubscribeRoute: typeof SubscribeRoute
   VehiclesRoute: typeof VehiclesRoute
   WorkRoute: typeof WorkRoute
   ApiSendWhatsappRoute: typeof ApiSendWhatsappRoute
@@ -530,6 +543,13 @@ declare module '@tanstack/react-router' {
       path: '/services'
       fullPath: '/services'
       preLoaderRoute: typeof ServicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/subscribe': {
+      id: '/subscribe'
+      path: '/subscribe'
+      fullPath: '/subscribe'
+      preLoaderRoute: typeof SubscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/vehicles': {
@@ -728,6 +748,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReelsBattleRoute: ReelsBattleRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ServicesRoute: ServicesRoute,
+  SubscribeRoute: SubscribeRoute,
   VehiclesRoute: VehiclesRoute,
   WorkRoute: WorkRoute,
   ApiSendWhatsappRoute: ApiSendWhatsappRoute,

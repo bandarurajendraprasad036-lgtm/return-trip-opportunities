@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { classify } from '../../api/whatsapp-webhook';
-import { sendAllRotating } from '../../api/_whatsapp-config';
+import { classify, cleanAnswer } from '../../api/whatsapp-webhook';
+import { sendAllRotating, sendWithFailover } from '../../api/_whatsapp-config';
+import { onboardingMessage } from '../../api/_onboarding';
 
 describe('WhatsApp auto-reply rules', () => {
   it('answers greetings and first messages with the welcome menu', () => {
@@ -15,6 +16,54 @@ describe('WhatsApp auto-reply rules', () => {
     expect(classify('Ok 👍', false)).toBe('ok');
     expect(classify('STOP', true)).toBe('opt_out');
     expect(classify('no.', false)).toBe('opt_out');
+  });
+});
+
+describe('WhatsApp registration answers and morning messages', () => {
+  it('accepts real town / work names only', () => {
+    expect(cleanAnswer('  కాకినాడ  ')).toBe('కాకినాడ');
+    expect(cleanAnswer('Ram Nagar')).toBe('Ram Nagar');
+    for (const bad of ['a', '12345', 'https://spam.example', 'x'.repeat(61)]) expect(cleanAnswer(bad)).toBeNull();
+  });
+
+  it('builds the day-5 request with the subscribe link and the business offer', () => {
+    const whatsapp = onboardingMessage('day5', '9123456789', true, true);
+    expect(whatsapp).toContain('https://www.gayatrione.com/subscribe?phone=9123456789');
+    expect(whatsapp).toContain('రిటర్న్ ట్రిప్స్');
+    expect(whatsapp).toContain('NO అని రిప్లై');
+    const app = onboardingMessage('day5', '9123456789', false, false);
+    expect(app).not.toContain('రిటర్న్ ట్రిప్స్');
+    expect(app).not.toContain('NO అని రిప్లై');
+    expect(onboardingMessage('day1', '9123456789', false, true)).toContain('https://www.gayatrione.com/?setup=9123456789');
+  });
+});
+
+describe('multi-SIM failover', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const stubProvider = (status: Record<string, number>) => {
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
+      const key = String((init.headers as Record<string, string>)['Authorization']).replace('Bearer ', '');
+      calls.push(key);
+      return new Response('{}', { status: status[key] ?? 200 });
+    }));
+    return calls;
+  };
+
+  it('moves to the next SIM when the main SIM is blocked, and skips it for the rest of the run', async () => {
+    const calls = stubProvider({ 'main-sim-key-1': 403 });
+    const dead = new Set<string>();
+    const keys = ['main-sim-key-1', 'bulk-sim-key-2', 'bulk-sim-key-3'];
+    expect((await sendWithFailover(keys, '9123456701', 'hi', dead)).ok).toBe(true);
+    expect((await sendWithFailover(keys, '9123456702', 'hi', dead)).ok).toBe(true);
+    expect(calls).toEqual(['main-sim-key-1', 'bulk-sim-key-2', 'bulk-sim-key-2']);
+  });
+
+  it('does not try every SIM for a number WhatsApp rejects', async () => {
+    const calls = stubProvider({ 'main-sim-key-1': 422 });
+    expect((await sendWithFailover(['main-sim-key-1', 'bulk-sim-key-2'], '9123456701', 'hi')).ok).toBe(false);
+    expect(calls).toEqual(['main-sim-key-1']);
   });
 });
 
