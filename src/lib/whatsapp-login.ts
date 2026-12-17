@@ -39,6 +39,7 @@ export function whatsAppOtpMessage(failure: unknown): string {
     case 'MOBILE_ON_MANY_ACCOUNTS': return 'ఈ నంబర్ ఒకటి కంటే ఎక్కువ ఖాతాల్లో ఉంది. సహాయం కోసం నిర్వాహకుడిని సంప్రదించండి';
     case 'ACCOUNT_BLOCKED': return 'ఈ ఖాతాను నిర్వాహకుడు నిలిపివేశారు';
     case 'WHATSAPP_LOGIN_DISABLED': return 'WhatsApp లాగిన్ ప్రస్తుతం ఆఫ్‌లో ఉంది';
+    case 'WHATSAPP_SENDER_DOWN': return 'WhatsApp కోడ్ సర్వీస్ ప్రస్తుతం పనిచేయడం లేదు. దయచేసి కింద ఉన్న "Continue with Google" బటన్‌తో లాగిన్ అవ్వండి';
     case 'WHATSAPP_NOT_CONFIGURED':
     case 'WHATSAPP_SEND_FAILED': return 'WhatsApp కోడ్ పంపలేకపోయాం. కొద్దిసేపటి తర్వాత ప్రయత్నించండి';
     default: return 'లాగిన్ కాలేదు. మళ్ళీ ప్రయత్నించండి';

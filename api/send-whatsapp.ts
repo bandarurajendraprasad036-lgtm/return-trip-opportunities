@@ -172,7 +172,12 @@ async function sendLoginOtp(db: SupabaseClient, body: Record<string, unknown>, r
   if (!(await replaceOtp(db, mobile, previous, next))) return res.status(409).json({ error: 'OTP_BUSY' });
   // Main SIM first; if it is blocked or fails, SIM 2-10 in turn.
   const result = await sendWithFailover(await mainThenBulkKeys(db), mobile, otpMessage(code));
-  if (!result?.ok) return res.status(502).json({ error: 'WHATSAPP_SEND_FAILED' });
+  if (!result?.ok) {
+    // 401/402/403/423 from WaSender: every SIM is expired (trial/plan), logged out or blocked, not the number.
+    const senderDown = /^(NO_SENDER|HTTP_(401|402|403|423))$/.test(result?.error ?? '');
+    console.error('[send-whatsapp] login code not sent', result?.error);
+    return res.status(502).json({ error: senderDown ? 'WHATSAPP_SENDER_DOWN' : 'WHATSAPP_SEND_FAILED' });
+  }
   return res.status(200).json({ success: true, expiresIn: OTP_TTL_MS / 1000 });
 }
 

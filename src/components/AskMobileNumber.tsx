@@ -35,7 +35,8 @@ export function AskMobileNumber() {
   };
   return <form onSubmit={save} className="space-y-2 rounded-lg border-2 border-primary p-3">
     <Label htmlFor="ask-mobile" className="text-lg font-bold">మీ మొబైల్ నంబర్ ఇవ్వండి</Label>
-    <Input id="ask-mobile" type="tel" inputMode="numeric" maxLength={10} value={phone} onChange={e => { setPhone(e.target.value.replace(/\D/g, '').slice(0, 10)); setMsg(''); }} placeholder="10 అంకెల నంబర్" className="h-12 text-lg" />
+    <Input id="ask-mobile" type="tel" inputMode="numeric" maxLength={10} value={phone} onChange={e => { setPhone(e.target.value.replace(/\D/g, '').slice(0, 10)); setMsg(''); }}
+      onFocus={e => { const form = e.currentTarget.form; setTimeout(() => form?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 300); }} placeholder="10 అంకెల నంబర్" className="h-12 text-lg" />
     <Button type="submit" className="min-h-12 w-full text-lg" disabled={busy}>{busy ? 'వేచి ఉండండి…' : 'సేవ్ చేయండి'}</Button>
     {msg && <p role="status" className="text-base">{msg}</p>}
   </form>;
