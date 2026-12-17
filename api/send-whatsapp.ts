@@ -1,13 +1,14 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 // The `.js` extension is required: Vercel runs these functions as plain ES modules.
-import { bulkKeys, mainThenBulkKeys, sendAllRotating, sendWithFailover } from './_whatsapp-config.js';
+import { ADMIN_ALERT_PHONE, bulkKeys, mainThenBulkKeys, sendAllRotating, sendWithFailover } from './_whatsapp-config.js';
 
 const WASENDER_ENDPOINT = 'https://www.wasenderapi.com' + '/api/send-message';
 // Each request sends a small chunk so it finishes well inside the function timeout; clients loop for more.
 const CHUNK_SIZE = 5;
 const SEND_GAP_MS = 3000;
 const WELCOME_WINDOW_MS = 30 * 60 * 1000;
+const PAYMENT_HELP_WINDOW_MS = 30 * 60_000;
 const CONTACTS_WINDOW_MS = 30 * 60 * 1000;
 const MAX_ADMIN_MESSAGE = 1000;
 const MOBILE = /^[6-9]\d{9}$/;
@@ -247,6 +248,21 @@ export default async function handler(req: any, res: any) {
       if (!mobile) return res.status(200).json({ success: true, skipped: 'NO_MOBILE', results: [] });
       const results = [await sendWithFailover(await mainThenBulkKeys(db), mobile, WELCOME_MESSAGE)];
       return res.status(200).json({ success: results.every(r => r.ok), results });
+    }
+
+    // "Need Payment Help" on the payment screen: alert the admin on WhatsApp, at most once per 30 minutes per user.
+    if (type === 'payment_help') {
+      const since = new Date(Date.now() - PAYMENT_HELP_WINDOW_MS).toISOString();
+      const recent = await db.from('payment_help_requests').select('id', { count: 'exact', head: true }).eq('user_id', user.id).gte('created_at', since);
+      if ((recent.count ?? 0) > 0) return res.status(200).json({ success: true, skipped: 'RECENT' });
+      const { data: profile } = await db.from('profiles').select('phone, full_name').eq('id', user.id).maybeSingle();
+      const mobile = toIndianMobile(profile?.phone) ?? toIndianMobile(user.phone);
+      const name = String(profile?.full_name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+      const who = mobile ? `+91${mobile}${name ? ` (${name})` : ''}` : name || user.id.slice(0, 8);
+      // A SIM cannot message itself, so the bulk SIMs go first and the main SIM last.
+      const result = await sendWithFailover([...(await mainThenBulkKeys(db))].reverse(), ADMIN_ALERT_PHONE, `💰 Payment Help Alert: యూజర్ ${who} పేమెంట్ కోసం సహాయం కోరుతున్నారు`);
+      await db.from('payment_help_requests').insert({ user_id: user.id, phone: mobile, source: 'button', alerted: result.ok });
+      return res.status(200).json({ success: result.ok });
     }
 
     if (type === 'provider_contacts') {

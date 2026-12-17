@@ -16,15 +16,23 @@ export const CONTACT_CATEGORIES = [
 ] as const;
 export type ContactCategory = typeof CONTACT_CATEGORIES[number]['key'];
 export type ContactSource = 'single' | 'paste' | 'picker' | 'vcf' | 'provider';
+/** Must stay in step with MENU_TITLES in api/_whatsapp-config.ts. */
 export const MENU_CHOICES = [
-  { key: '1', label: '1 · వెహికల్ డ్రైవర్లు / లారీలు / కార్లు & గూడ్స్ ఆటోలు' },
-  { key: '2', label: '2 · ఎలక్ట్రీషియన్ / ప్లంబర్ & ఇతర సర్వీసులు' },
-  { key: '3', label: '3 · పని కావాలి / పని ఇవ్వాలి (Jobs)' },
+  { key: '1', label: 'Video 1 · లోకల్ గూడ్స్ వెహికల్ కావాలా?' },
+  { key: '2', label: 'Video 2 · రిటర్న్ గూడ్స్ వెహికల్ బుక్ చేసుకోవాలా?' },
+  { key: '3', label: 'Video 3 · రిటర్న్ గూడ్స్ వెహికల్ పోస్ట్ చేయాలా?' },
+  { key: '4', label: 'Video 4 · లోకల్ కార్లు (Local Cars) కావాలా?' },
+  { key: '5', label: 'Video 5 · మీకు జాబ్ (పని) కావాలా?' },
+  { key: '6', label: 'Video 6 · మీరు జాబ్ (పని) ఇస్తారా?' },
+  { key: '7', label: 'Video 7 · మీరు సర్వీస్ ప్రొవైడర్ నా?' },
+  { key: '8', label: 'Video 8 · మీకు సర్వీస్ ప్రొవైడర్ కావాలా?' },
 ] as const;
+export type MenuKey = typeof MENU_CHOICES[number]['key'];
 
 export type WhatsAppTemplates = {
   hiReply?: string;
-  menu?: Partial<Record<'1' | '2' | '3', string>>;
+  menu?: Partial<Record<MenuKey, string>>;
+  vehicleGuideVideo?: string;
   categories?: Partial<Record<ContactCategory, { template?: string; video?: string }>>;
 };
 

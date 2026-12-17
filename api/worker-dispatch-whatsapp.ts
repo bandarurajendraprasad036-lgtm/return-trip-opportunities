@@ -3,6 +3,7 @@ import { supabaseAdmin } from './send-whatsapp.js';
 import { cronAuthorized, runCampaignBatches } from './cron-send-whatsapp.js';
 import { runDailyWork } from './cron-daily-work.js';
 import { runOnboarding, runPushFallbacks } from './_onboarding.js';
+import { runVehicleReminders } from './_vehicle-referrals.js';
 
 /**
  * One call for an outside worker server (e.g. every minute): sends due scheduled campaigns and, between
@@ -27,5 +28,7 @@ export default async function handler(req: any, res: any) {
   catch (error) { failed = true; result['onboarding'] = { error: 'ONBOARDING_SEND_FAILED' }; console.error('[worker-dispatch] onboarding', error instanceof Error ? error.message : error); }
   try { result['fallbacks'] = await runPushFallbacks(db); }
   catch (error) { failed = true; result['fallbacks'] = { error: 'FALLBACK_SEND_FAILED' }; console.error('[worker-dispatch] fallbacks', error instanceof Error ? error.message : error); }
+  try { result['vehicles'] = await runVehicleReminders(db); }
+  catch (error) { failed = true; result['vehicles'] = { error: 'VEHICLE_REMINDER_FAILED' }; console.error('[worker-dispatch] vehicles', error instanceof Error ? error.message : error); }
   return res.status(failed ? 500 : 200).json({ success: !failed, ...result });
 }

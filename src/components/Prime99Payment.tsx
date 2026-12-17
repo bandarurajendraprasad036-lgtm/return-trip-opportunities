@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
+import { PaymentHelpButton } from '@/components/PaymentHelpButton';
 import { PaymentScanner } from '@/components/PaymentScanner';
 import { MembershipEvidenceForm } from '@/components/MembershipEvidenceForm';
 import { Button } from '@/components/ui/button';
@@ -30,6 +31,7 @@ export function Prime99Payment({ compact = false, bellPayment = false }: { compa
   return (
     <section className={compact ? 'flex flex-col gap-3 profile-copy' : 'flex flex-col gap-4 border-y py-4 profile-copy'} aria-label="మెంబర్‌షిప్ ప్లాన్స్">
       {price > 0 && <PaymentScanner amount={price} compact={compact} />}
+      {price > 0 && <PaymentHelpButton />}
 
       <div role="tablist" aria-label="ప్లాన్ ఎంచుకోండి" className="grid grid-cols-3 gap-2">
         {PLAN_IDS.map(id => {

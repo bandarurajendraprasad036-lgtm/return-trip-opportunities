@@ -9,7 +9,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
 import { WHATSAPP_MAX_MESSAGE } from '@/lib/whatsapp-notify';
 import { scheduleWhatsAppCampaign } from '@/components/AdminWhatsAppCampaigns';
-import { CONTACT_CATEGORIES, MENU_CHOICES, TEMPLATES_KEY, isHttpsUrl, parseJson, type ContactCategory, type WhatsAppTemplates } from '@/lib/whatsapp-settings';
+import { CONTACT_CATEGORIES, MENU_CHOICES, TEMPLATES_KEY, isHttpsUrl, parseJson, type ContactCategory, type MenuKey, type WhatsAppTemplates } from '@/lib/whatsapp-settings';
 
 const QUERY = ['admin-whatsapp-templates'];
 const COUNTS_QUERY = ['admin-saved-contact-counts'];
@@ -25,7 +25,7 @@ async function categoryPhones(category: ContactCategory) {
   }
 }
 
-/** Auto-reply texts (Hi, 1 / 2 / 3) and each contact category's WhatsApp template + YouTube link. */
+/** Auto-reply texts (Hi menu, Video 1-8, vehicle post guide) and each contact category's WhatsApp template + YouTube link. */
 export function AdminWhatsAppTemplates() {
   const { data: me } = useMe();
   const qc = useQueryClient();
@@ -55,12 +55,12 @@ export function AdminWhatsAppTemplates() {
 
   if (!form) return <section className="rounded-xl border bg-card p-4"><p role="status">{saved.isError ? 'సెట్టింగ్ రాలేదు' : 'చూస్తున్నాం…'}</p></section>;
 
-  const setMenu = (key: '1' | '2' | '3', value: string) => setForm({ ...form, menu: { ...form.menu, [key]: value } });
+  const setMenu = (key: MenuKey, value: string) => setForm({ ...form, menu: { ...form.menu, [key]: value } });
   const setCategory = (key: ContactCategory, field: 'template' | 'video', value: string) =>
     setForm({ ...form, categories: { ...form.categories, [key]: { ...form.categories?.[key], [field]: value } } });
 
   const save = async () => {
-    const links = [...Object.values(form.menu ?? {}), ...Object.values(form.categories ?? {}).map(entry => entry?.video ?? '')];
+    const links = [...Object.values(form.menu ?? {}), form.vehicleGuideVideo ?? '', ...Object.values(form.categories ?? {}).map(entry => entry?.video ?? '')];
     if (links.some(link => link && !isHttpsUrl(link))) { toast.error('వీడియో లింక్ https:// తో మొదలవ్వాలి'); return; }
     const texts = [form.hiReply ?? '', ...Object.values(form.categories ?? {}).map(entry => entry?.template ?? '')];
     if (texts.some(text => text.length > WHATSAPP_MAX_MESSAGE)) { toast.error(`మెసేజ్ ${WHATSAPP_MAX_MESSAGE} అక్షరాల లోపు ఉండాలి`); return; }
@@ -95,13 +95,19 @@ export function AdminWhatsAppTemplates() {
     <form className="flex flex-col gap-4" onSubmit={event => { event.preventDefault(); void save(); }}>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 font-bold">మెయిన్ SIM ఆటో-రిప్లై (&quot;Hi&quot; / మొదటి మెసేజ్)</legend>
-        <Label htmlFor={`${id}-hi`} className="text-sm font-normal text-muted-foreground">ఖాళీగా ఉంచితే డిఫాల్ట్ స్వాగత మెసేజ్ (1 / 2 / 3 మెనూతో) వెళ్తుంది</Label>
+        <Label htmlFor={`${id}-hi`} className="text-sm font-normal text-muted-foreground">ఖాళీగా ఉంచితే డిఫాల్ట్ స్వాగత మెసేజ్ (1 నుండి 8 ఆప్షన్ల మెనూతో) వెళ్తుంది. యూజర్ ఏ నంబర్ రిప్లై ఇస్తే ఆ Video లింక్ వెళ్ళి, ఊరు అడిగి రిజిస్టర్ చేస్తుంది.</Label>
         <Textarea id={`${id}-hi`} rows={6} value={form.hiReply ?? ''} onChange={event => setForm({ ...form, hiReply: event.target.value.slice(0, WHATSAPP_MAX_MESSAGE) })} className="text-base" />
         {MENU_CHOICES.map(choice => <div key={choice.key} className="flex flex-col gap-1">
           <Label htmlFor={`${id}-menu-${choice.key}`}>{choice.label} · YouTube లింక్</Label>
           <Input id={`${id}-menu-${choice.key}`} type="url" inputMode="url" placeholder="https://youtube.com/shorts/…" value={form.menu?.[choice.key] ?? ''}
             onChange={event => setMenu(choice.key, event.target.value)} className="h-11" />
         </div>)}
+        <div className="flex flex-col gap-1 rounded-lg border p-3">
+          <Label htmlFor={`${id}-vehicle-guide`}>Vehicle Post Guide Video Link</Label>
+          <p className="text-sm text-muted-foreground">వెహికల్ ఓనర్లు 'తెలియదు' అని రిప్లై ఇస్తే ఈ వీడియో వెళ్తుంది (ఉదయం 8 గంటల రిమైండర్ తర్వాత)</p>
+          <Input id={`${id}-vehicle-guide`} type="url" inputMode="url" placeholder="https://youtube.com/shorts/…" value={form.vehicleGuideVideo ?? ''}
+            onChange={event => setForm({ ...form, vehicleGuideVideo: event.target.value })} className="h-11" />
+        </div>
       </fieldset>
 
       <fieldset className="flex flex-col gap-3">

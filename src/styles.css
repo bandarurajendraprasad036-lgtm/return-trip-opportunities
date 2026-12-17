@@ -262,6 +262,8 @@ body { color-scheme: dark; letter-spacing: 0; }
 .home-route-row { display:grid; grid-template-columns:minmax(4.5rem,25%) minmax(0,75%); align-items:center; gap:.5rem; }
 .home-route-row label { display:flex; min-width:0; flex-direction:column; align-items:center; justify-content:center; margin:0; color:var(--profile-ink); font-size:1rem; }
 .home-route-row label span { color:var(--profile-accent); font-size:.75rem; }
+.home-route-input { display:flex; min-width:0; align-items:center; gap:.375rem; }
+.home-route-input > div { flex:1 1 auto; }
 .home-route-row input { height:3.25rem; border-width:2px; border-radius:1rem; text-align:left; font-size:1rem; }
 .vehicle-choice-local { border-color:var(--choice-local); color:var(--choice-local); }
 .vehicle-choice-return { border-color:var(--choice-return); color:var(--choice-return); }

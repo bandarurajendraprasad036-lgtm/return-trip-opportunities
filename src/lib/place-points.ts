@@ -17,12 +17,51 @@ export function loadShard(name: string) {
   return hit;
 }
 
-export async function searchPlaces(query: string) {
-  for (const name of placeShards(query)) {
+/** Rows of the place file for `shardQuery`, matched against `query` (any listed name, incl. Telugu names). */
+async function searchShards(shardQuery: string, query = shardQuery) {
+  for (const name of placeShards(shardQuery)) {
     const rows = await loadShard(name);
     if (rows) return findPlaces(rows, query);
   }
   return [];
+}
+
+/**
+ * Place suggestions. Place files are grouped by English spelling, so a Telugu name (typed or spoken,
+ * e.g. "కరీంనగర్") opens the file of its first English letters ("kar") and is matched by its Telugu name.
+ */
+export async function searchPlaces(query: string) {
+  const found = await searchShards(query);
+  if (found.length || !hasTelugu(query)) return found;
+  const latin = normalizePlace(teluguToLatin(query)).replace(/[^a-z]/g, '');
+  const swapVW = (value: string) => value.replace(/^v/, 'w');
+  const prefixes = [latin.slice(0, 3), swapVW(latin.slice(0, 3)), latin.replace(/^(.)ai/, '$1y').slice(0, 3), latin.slice(0, 2), swapVW(latin.slice(0, 2))]
+    .filter(prefix => prefix.length >= 2);
+  const wanted = spellingSkeleton(latin);
+  const bySound = new Map<string, PlaceRow>();
+  for (const prefix of [...new Set(prefixes)]) {
+    const rows = await shardRows(prefix);
+    if (!rows) continue;
+    const byTelugu = findPlaces(rows, query);
+    if (byTelugu.length) return byTelugu;
+    // The Telugu→English spelling is rough ("vijayavad"), so compare consonant skeletons ("vjyvd").
+    if (wanted.length >= 2) for (const row of rows) if (spellingSkeleton(normalizePlace(row[1])).startsWith(wanted)) bySound.set(row[0], row);
+  }
+  // Biggest towns first: "హైదరాబాద్" → Hyderabad (Telangana) before a small Haidarabad elsewhere.
+  return [...bySound.values()].sort((a, b) => (Number(b[7]) || 0) - (Number(a[7]) || 0)).slice(0, 50);
+}
+
+async function shardRows(shardQuery: string) {
+  for (const name of placeShards(shardQuery)) {
+    const rows = await loadShard(name);
+    if (rows) return rows;
+  }
+  return null;
+}
+
+/** "Vijayawada" and "vijayavad" → "vjyvd": vowels, h and y dropped, w read as v, doubled letters merged. */
+function spellingSkeleton(value: string) {
+  return value.replace(/[^a-z]/g, '').replace(/w/g, 'v').replace(/[aeiouhy]/g, '').replace(/(.)\1+/g, '$1');
 }
 
 const pointCache = new Map<string, Promise<Coordinates | null>>();
