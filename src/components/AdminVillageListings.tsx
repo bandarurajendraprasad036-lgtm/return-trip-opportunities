@@ -14,7 +14,9 @@ import { CONTACT_CATEGORIES, saveDirectoryContacts, type ContactCategory } from 
 
 type Row = { name: string; phone: string; profession: string };
 type Listing = { id: string; town: string; district: string | null; kind: string; category: string; name: string; phone: string; claimed_by: string | null };
-const MAX_ROWS = 500;
+const MAX_ROWS = 5000;
+/** Editable rows drawn at once; every row in the list is still saved. Thousands of inputs would freeze a phone. */
+const SHOWN_ROWS = 100;
 const blank = (): Row => ({ name: '', phone: '', profession: '' });
 /** "ప్లంబర్ · Plumber" → "Plumber". */
 const professionName = (value: string) => value.split(' · ')[1]?.trim() || value.trim();
@@ -145,7 +147,7 @@ export function AdminVillageListings() {
 
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={`${id}-paste`}>బల్క్ పేస్ట్ · Bulk paste (పేరు + నంబర్, ఒక్కో లైన్‌లో)</Label>
-      <Textarea id={`${id}-paste`} rows={4} value={pasted} onChange={e => setPasted(e.target.value.slice(0, 40000))} placeholder={'Ravi 9848012345\n+91 91234 56780 Sita\n8XXXXXXXXX'} className="text-base" />
+      <Textarea id={`${id}-paste`} rows={4} value={pasted} onChange={e => setPasted(e.target.value.slice(0, 250000))} placeholder={'Ravi 9848012345\n+91 91234 56780 Sita\n8XXXXXXXXX'} className="text-base" />
       <Button type="button" variant="outline" className="h-11" disabled={!pasted.trim()} onClick={addPasted}>పేస్ట్ చేసినవి లిస్ట్‌లో జోడించు</Button>
     </div>
     {fileImportOn && <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-md border border-input px-3 text-sm font-medium focus-within:ring-2 focus-within:ring-ring">
@@ -156,7 +158,7 @@ export function AdminVillageListings() {
     <div className="flex flex-col gap-2">
       <p className="text-sm font-bold">{filled.length} నంబర్లు లిస్ట్‌లో · వృత్తి ఖాళీగా ఉంటే "{defaultProfession || '—'}"</p>
       <ul className="flex max-h-96 flex-col gap-1.5 overflow-y-auto overscroll-contain" aria-label="సేవ్ చేయాల్సిన నంబర్లు">
-        {rows.map((row, index) => <li key={index}>
+        {rows.slice(0, SHOWN_ROWS).map((row, index) => <li key={index}>
           <fieldset className="grid grid-cols-[1fr_1fr_1fr_auto] items-center gap-1.5">
             <legend className="sr-only">వరుస {index + 1}</legend>
             <Input aria-label={`పేరు ${index + 1}`} placeholder="పేరు" value={row.name} maxLength={60} onChange={e => update(index, { name: e.target.value })} />
@@ -166,7 +168,13 @@ export function AdminVillageListings() {
           </fieldset>
         </li>)}
       </ul>
-      <Button type="button" size="sm" variant="outline" className="self-start" disabled={rows.length >= MAX_ROWS} onClick={() => setRows(list => [...list, blank()])}><Plus aria-hidden="true" />మరో వరుస</Button>
+      {rows.length > SHOWN_ROWS && <p className="text-sm leading-relaxed text-muted-foreground">
+        మొదటి {SHOWN_ROWS} మాత్రమే చూపిస్తున్నాం. మిగతా {rows.length - SHOWN_ROWS} నంబర్లు కూడా లిస్ట్‌లో ఉన్నాయి — Save నొక్కితే మొత్తం {filled.length} సేవ్ అవుతాయి.
+      </p>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" variant="outline" disabled={rows.length >= MAX_ROWS} onClick={() => setRows(list => [blank(), ...list])}><Plus aria-hidden="true" />మరో వరుస</Button>
+        {filled.length > 0 && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { if (window.confirm('లిస్ట్ మొత్తం ఖాళీ చేయాలా?')) setRows([blank()]); }}>లిస్ట్ ఖాళీ చేయి</Button>}
+      </div>
     </div>
 
     <label className="flex items-start gap-2 text-sm leading-relaxed">

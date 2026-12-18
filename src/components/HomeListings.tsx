@@ -310,24 +310,6 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
                 </Button>
               </div>
             )}
-            {searched && (
-              <div className="flex items-center gap-2 text-sm">
-                <label htmlFor="results-date" className="shrink-0 font-semibold">తేదీ · Date</label>
-                <input
-                  id="results-date"
-                  type="date"
-                  value={route.date ?? ''}
-                  min={today || undefined}
-                  onChange={event => setRoute({ ...route, date: event.target.value })}
-                  className="h-11 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-base text-foreground"
-                />
-                {route.date && (
-                  <Button type="button" variant="outline" className="h-11 shrink-0" onClick={() => setRoute({ ...route, date: '' })}>
-                    అన్ని తేదీలు · All
-                  </Button>
-                )}
-              </div>
-            )}
             {!searched && displayKm !== null && (
               <p className="flex items-center gap-1 font-medium">
                 <Route className="h-3.5 w-3.5 shrink-0" />
