@@ -12,6 +12,14 @@ export const subscribeLink = (phone: string) => `${SITE}/subscribe?phone=${phone
 export const registeredMessage = (phone: string) =>
   `అన్నయ్యా, మీ రిజిస్ట్రేషన్ పూర్తయింది! 🎉 కింది లింక్ నొక్కి 'Install App' (డౌన్‌లోడ్) నొక్కి, ఆ తర్వాత గంట (Bell) నొక్కి 'Allow' పై టచ్ చేయండి: ${setupLink(phone)}`;
 
+/** Reply to "రిజిస్ట్రేషన్ / ఎలా / జాయిన్ / లింక్ / డౌన్లోడ్ / Register": setup link with this number + bell steps. */
+export const registerHelpText = (phone: string) =>
+  `నమస్కారం అన్నయ్యా 🙏 గాయత్రి వన్ లో రిజిస్ట్రేషన్ చాలా సులభం:\n\n` +
+  `1️⃣ ఈ లింక్ నొక్కండి 👉 ${setupLink(phone)}\n` +
+  `2️⃣ 'Install App' (డౌన్‌లోడ్) నొక్కండి\n` +
+  `3️⃣ పైన కనిపించే పసుపు (Yellow) గంట 🔔 నోటిఫికేషన్ బటన్ నొక్కి 'Allow' చేయండి — మీ ఊరి పనులు నేరుగా మీ ఫోన్‌కే వస్తాయి.\n\n` +
+  `గైడ్ వీడియో కింద పంపుతున్నాం 👇`;
+
 export type OnboardingKind = 'day1' | 'day2' | 'day3' | 'day4' | 'day5' | 'sunday_setup' | 'sunday_subscribe';
 
 /** The morning message for each step. App pushes get the same words without the WhatsApp "reply NO" line. */
