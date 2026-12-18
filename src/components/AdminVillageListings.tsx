@@ -11,6 +11,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { INVITE_PROFESSIONS, contactsFromFile, contactsFromPaste, inviteErrorMessage } from '@/lib/invites';
 import { useBulkContactsEnabled } from '@/lib/use-public-settings';
 import { CONTACT_CATEGORIES, saveDirectoryContacts, type ContactCategory } from '@/lib/whatsapp-settings';
+import { sendWelcomeGuideWhatsApp } from '@/lib/whatsapp-notify';
 
 type Row = { name: string; phone: string; profession: string };
 type Listing = { id: string; town: string; district: string | null; kind: string; category: string; name: string; phone: string; claimed_by: string | null };
@@ -105,6 +106,10 @@ export function AdminVillageListings() {
     setBusy(false);
     const where = place.district ? `${place.town} (${place.district})` : place.town;
     (saved ? toast.success : toast.info)(`${where} డైరెక్టరీలో ${saved} మంది సేవ్ అయ్యారు` + (duplicates ? ` · ${duplicates} ఇప్పటికే ఉన్నారు` : ''));
+    if (saved) {
+      sendWelcomeGuideWhatsApp(filled.map(r => r.phone));
+      toast.info('కొత్త నంబర్లకు వాట్సాప్‌లో A-to-Z గైడ్ వెళ్తోంది');
+    }
     setRows(Array.from({ length: 3 }, blank)); setConsent(false);
     await Promise.all([qc.invalidateQueries({ queryKey: ['admin-village-listings'] }), qc.invalidateQueries({ queryKey: ['village-top'] })]);
   };

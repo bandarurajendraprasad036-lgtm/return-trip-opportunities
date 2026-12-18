@@ -238,7 +238,7 @@ function Admin() {
       <AdminFold title="అవార్డ్ కేటగిరీలు · Award categories" keywords="award అవార్డు competition"><AdminAwardCategories /></AdminFold>
       <AdminFold title="ఊరి నంబర్లు · Village listings" keywords="village ఊరు listings numbers నంబర్లు"><AdminVillageListings /></AdminFold>
       <AdminFold title="ప్లాన్ / అడ్మిన్ పవర్ ఇవ్వండి · Plan grant" keywords="prime ప్రైమ్ permanent 749 admin అడ్మిన్ grant"><AdminPlanGrant /></AdminFold>
-      <AdminFold title="వాట్సాప్ ఆహ్వానాలు · WhatsApp invite" keywords="whatsapp invite ఆహ్వానం bulk">
+      <AdminFold title="వాట్సాప్ మెసేజ్ (WaSender) · డైరెక్టరీ సెర్చ్" keywords="whatsapp invite ఆహ్వానం bulk directory డైరెక్టరీ telephone search wasender">
       <InviteWhatsApp bulk onAutoSend={autoSendWhatsApp} defaultMessage={ADMIN_WHATSAPP_DEFAULT_MESSAGE}
         onSchedule={async (phones, message, sendAt) => {
           if (!me) return false;

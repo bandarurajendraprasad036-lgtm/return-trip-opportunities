@@ -1999,6 +1999,7 @@ export type Database = {
           chat_message_id: string | null
           community_ask: string | null
           community_ready: string | null
+          return_broadcast: string | null
           created_at: string
           id: string
           is_read: boolean
@@ -2019,6 +2020,7 @@ export type Database = {
           chat_message_id?: string | null
           community_ask?: string | null
           community_ready?: string | null
+          return_broadcast?: string | null
           created_at?: string
           id?: string
           is_read?: boolean
@@ -2038,6 +2040,7 @@ export type Database = {
           chat_message_id?: string | null
           community_ask?: string | null
           community_ready?: string | null
+          return_broadcast?: string | null
           created_at?: string
           id?: string
           is_read?: boolean
@@ -4103,6 +4106,7 @@ export type Database = {
       resolve_admin_alert: { Args: { _id: string }; Returns: undefined }
       village_top: { Args: { _town: string }; Returns: Json }
       reveal_village_contacts: { Args: { _town: string; _kind: string; _category?: string | null; _section?: string | null; _next?: boolean }; Returns: Json }
+      admin_directory_numbers: { Args: { _town: string; _category?: string | null }; Returns: { name: string; phone: string; category: string | null; source: string }[] }
       record_contact_share: { Args: { _town: string; _kind: string; _category?: string | null; _section?: string | null }; Returns: boolean }
       submit_village_contact: { Args: { _town: string; _kind: string; _category: string; _name: string; _phone: string; _ask?: string | null }; Returns: Json }
       my_community_ask_numbers: { Args: { _ask: string }; Returns: Json }
