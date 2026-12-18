@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contactsFromCsv, contactsFromFile } from '@/lib/invites';
+import { contactsFromCsv, contactsFromFile, contactsFromPaste } from '@/lib/invites';
 import { competitionVisibility, parseCompetition, parseCompetitionSetting } from '@/lib/competition';
 
 describe('contact file import (.vcf / .csv)', () => {
@@ -14,6 +14,14 @@ describe('contact file import (.vcf / .csv)', () => {
   it('reads a CSV without a header: the first text cell is the name', () => {
     expect(contactsFromCsv('Kumar;+91-7032436036\n8885556661')).toEqual([
       { phone: '7032436036', name: 'Kumar' },
+      { phone: '8885556661', name: '' },
+    ]);
+  });
+
+  it('reads names next to pasted numbers, one per line', () => {
+    expect(contactsFromPaste('Ravi 98480 12345\n+91 91234 56780 Sita\n8885556661\nRavi again 9848012345')).toEqual([
+      { phone: '9848012345', name: 'Ravi' },
+      { phone: '9123456780', name: 'Sita' },
       { phone: '8885556661', name: '' },
     ]);
   });

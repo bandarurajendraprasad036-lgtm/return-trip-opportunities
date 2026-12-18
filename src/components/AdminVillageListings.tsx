@@ -1,85 +1,187 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
+import { FileUp, Plus, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { IndiaPlaceInput } from '@/components/IndiaPlaceInput';
 import { supabase } from '@/integrations/supabase/client';
-import { dedupeByMobile, duplicateSummary } from '@/lib/phone-dedupe';
+import { INVITE_PROFESSIONS, contactsFromFile, contactsFromPaste, inviteErrorMessage } from '@/lib/invites';
+import { lockBulkContacts } from '@/lib/phone-dedupe';
+import { PUBLIC_SETTINGS_QUERY, useBulkContactsEnabled } from '@/lib/use-public-settings';
+import { CONTACT_CATEGORIES, saveDirectoryContacts, type ContactCategory } from '@/lib/whatsapp-settings';
 
-type Row = { name: string; phone: string; category: string };
-const blank = (): Row => ({ name: '', phone: '', category: '' });
-type Listing = { id: string; town: string; kind: string; category: string; name: string; phone: string };
+type Row = { name: string; phone: string; profession: string };
+type Listing = { id: string; town: string; district: string | null; kind: string; category: string; name: string; phone: string; claimed_by: string | null };
+const MAX_ROWS = 500;
+const blank = (): Row => ({ name: '', phone: '', profession: '' });
+/** "ప్లంబర్ · Plumber" → "Plumber". */
+const professionName = (value: string) => value.split(' · ')[1]?.trim() || value.trim();
 
-/** Quickly onboard the first 10 auto / goods drivers and service providers of a village. */
+/**
+ * Admin bulk add into the village directory: village (+ district) from the place list, category and profession,
+ * then numbers typed, pasted or read from a .vcf / .csv file. One Save puts them in that village's directory,
+ * which users see as soon as they search the village. Numbers already listed there are skipped.
+ */
 export function AdminVillageListings() {
   const qc = useQueryClient();
+  const id = useId();
+  const fileImportOn = useBulkContactsEnabled();
   const [town, setTown] = useState('');
-  const [kind, setKind] = useState<'vehicle' | 'service'>('vehicle');
-  const [rows, setRows] = useState<Row[]>(() => Array.from({ length: 5 }, blank));
+  const [district, setDistrict] = useState('');
+  const [category, setCategory] = useState<ContactCategory>('service_providers');
+  const [profession, setProfession] = useState<string>(INVITE_PROFESSIONS[3]);
+  const [otherProfession, setOtherProfession] = useState('');
+  const [rows, setRows] = useState<Row[]>(() => Array.from({ length: 3 }, blank));
+  const [pasted, setPasted] = useState('');
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const { data: listings = [] } = useQuery({
     queryKey: ['admin-village-listings'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('village_listings').select('id,town,kind,category,name,phone').eq('active', true).order('created_at', { ascending: false }).limit(200);
+      const { data, error } = await supabase.from('village_listings').select('id,town,district,kind,category,name,phone,claimed_by').eq('active', true).order('created_at', { ascending: false }).limit(200);
       if (error) throw error;
       return data as Listing[];
     },
   });
+  const defaultProfession = professionName(profession === 'other' ? otherProfession : profession);
   const filled = rows.filter(r => r.name.trim() || r.phone.trim());
 
+  /** Adds names + numbers to the list (empty rows first); a number already in the list is not added twice. */
+  const fillRows = (found: { phone: string; name: string }[]) => {
+    setRows(current => {
+      const known = new Set(current.map(r => r.phone).filter(Boolean));
+      const fresh = found.filter(r => !known.has(r.phone) && known.add(r.phone)).map(r => ({ name: r.name, phone: r.phone, profession: '' }));
+      const kept = current.filter(r => r.name.trim() || r.phone.trim());
+      const next = [...kept, ...fresh].slice(0, MAX_ROWS);
+      if (kept.length + fresh.length > MAX_ROWS) toast.error(`ఒకేసారి గరిష్టంగా ${MAX_ROWS} నంబర్లు`);
+      return next.length ? next : [blank()];
+    });
+  };
+
+  const addPasted = () => {
+    const found = contactsFromPaste(pasted);
+    if (!found.length) { toast.error('పేస్ట్ చేసిన దాంట్లో సరైన 10 అంకెల మొబైల్ నంబర్లు లేవు'); return; }
+    fillRows(found);
+    setPasted('');
+    toast.success(`${found.length} నంబర్లు లిస్ట్‌లో వచ్చాయి — Save నొక్కండి`);
+  };
+
+  const loadFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 5_000_000) { toast.error('ఫైల్ చాలా పెద్దది (5 MB లోపు ఉండాలి)'); return; }
+    const found = contactsFromFile(file.name, await file.text());
+    if (!found.length) { toast.error('ఈ ఫైల్‌లో సరైన 10 అంకెల మొబైల్ నంబర్లు లేవు'); return; }
+    fillRows(found);
+    toast.success(`ఫైల్ నుండి ${found.length} పేర్లు & నంబర్లు లిస్ట్‌లో వచ్చాయి — Save నొక్కండి`);
+    // One import per switch-on, as on every other contacts import.
+    await lockBulkContacts();
+    await qc.invalidateQueries({ queryKey: PUBLIC_SETTINGS_QUERY });
+  };
+
   const save = async () => {
-    if (town.trim().length < 2) { toast.error('ఊరి పేరు రాయండి'); return; }
+    const village = town.trim();
+    if (village.length < 2) { toast.error(inviteErrorMessage('VILLAGE_REQUIRED')); document.getElementById(`${id}-town`)?.focus(); return; }
+    if (!filled.length) { toast.error('కనీసం ఒక మొబైల్ నంబర్ ఇవ్వండి'); return; }
+    const bad = filled.find(r => !/^[6-9]\d{9}$/.test(r.phone));
+    if (bad) { toast.error(`సరైన 10 అంకెల నంబర్ కాదు: ${bad.phone || bad.name}`); return; }
+    const missing = filled.find(r => (r.profession.trim() || defaultProfession).length < 2);
+    if (missing) { toast.error(inviteErrorMessage('PROFESSION_REQUIRED')); return; }
     if (!consent) { toast.error('వారి అనుమతి తీసుకున్నట్లు టిక్ చేయండి'); return; }
-    const bad = filled.find(r => r.name.trim().length < 2 || !/^[6-9]\d{9}$/.test(r.phone) || r.category.trim().length < 2);
-    if (!filled.length || bad) { toast.error('ప్రతి వరుసలో పేరు, సరైన 10 అంకెల నంబర్, వృత్తి/వాహనం నింపండి'); return; }
     setBusy(true);
-    const { unique, duplicates } = dedupeByMobile(filled, r => r.phone, (r, phone) => ({ ...r, phone }));
-    const payload = unique.map(r => ({ town: town.trim(), kind, category: r.category.trim(), name: r.name.trim(), phone: r.phone, consent: true }));
-    const { data, error } = await supabase.rpc('admin_add_village_listings', { _rows: payload });
+    // One save per profession (rows may override the default profession).
+    const groups = new Map<string, { phone: string; name: string }[]>();
+    for (const r of filled) {
+      const key = r.profession.trim() || defaultProfession;
+      groups.set(key, [...(groups.get(key) ?? []), { phone: r.phone, name: r.name.trim() }]);
+    }
+    const place = { town: village, district: district.trim() };
+    let saved = 0, duplicates = 0;
+    for (const [name, group] of groups) {
+      const result = await saveDirectoryContacts(group, place, category, name);
+      if ('error' in result) { setBusy(false); toast.error(`సేవ్ కాలేదు: ${inviteErrorMessage(result.error)}`); return; }
+      saved += result.saved; duplicates += result.duplicates;
+    }
     setBusy(false);
-    if (error) { toast.error('సేవ్ కాలేదు'); return; }
-    // Numbers already listed anywhere are skipped by the database too.
-    toast.success(`${town}: ${duplicateSummary(data ?? 0, duplicates + (payload.length - (data ?? 0)))}`);
-    setRows(Array.from({ length: 5 }, blank)); setConsent(false);
+    const where = place.district ? `${place.town} (${place.district})` : place.town;
+    (saved ? toast.success : toast.info)(`${where} డైరెక్టరీలో ${saved} మంది సేవ్ అయ్యారు` + (duplicates ? ` · ${duplicates} ఇప్పటికే ఉన్నారు` : ''));
+    setRows(Array.from({ length: 3 }, blank)); setConsent(false);
     await Promise.all([qc.invalidateQueries({ queryKey: ['admin-village-listings'] }), qc.invalidateQueries({ queryKey: ['village-top'] })]);
   };
-  const remove = async (id: string) => {
+
+  const remove = async (listingId: string) => {
     if (!window.confirm('ఈ వ్యక్తిని లిస్ట్ నుండి తీసేయాలా?')) return;
-    const { error } = await supabase.rpc('admin_remove_village_listing', { _id: id });
+    const { error } = await supabase.rpc('admin_remove_village_listing', { _id: listingId });
     if (error) { toast.error('తీసేయలేకపోయాం'); return; }
     await qc.invalidateQueries({ queryKey: ['admin-village-listings'] });
   };
   const update = (index: number, patch: Partial<Row>) => setRows(list => list.map((r, i) => (i === index ? { ...r, ...patch } : r)));
+  const selectClass = 'h-12 rounded-md border border-input bg-background px-3 text-base text-foreground';
 
-  return <section aria-labelledby="admin-village" className="flex flex-col gap-3 rounded-xl border bg-card p-3">
-    <h2 id="admin-village" className="text-lg font-bold text-gold">ఊరి డ్రైవర్లు / సర్వీస్ ప్రొవైడర్లను చేర్చండి · Village Bulk Add</h2>
-    <div className="grid grid-cols-2 gap-2">
-      <div className="flex flex-col gap-1"><Label htmlFor="village-town">ఊరు</Label><Input id="village-town" value={town} maxLength={80} onChange={e => setTown(e.target.value)} placeholder="Mancherial" /></div>
-      <div className="flex flex-col gap-1"><Label htmlFor="village-kind">రకం</Label>
-        <select id="village-kind" value={kind} onChange={e => setKind(e.target.value as 'vehicle' | 'service')} className="h-9 rounded-md border border-input bg-background px-2 text-foreground">
-          <option value="vehicle">ఆటో / గూడ్స్ వాహనం</option><option value="service">సర్వీస్ ప్రొవైడర్</option>
-        </select></div>
+  return <section aria-labelledby={`${id}-title`} className="flex flex-col gap-3 rounded-xl border bg-card p-3">
+    <h2 id={`${id}-title`} className="text-lg font-bold text-gold">ఊరి డైరెక్టరీ బల్క్ యాడ్ · Village Bulk Add</h2>
+
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={`${id}-category`}>విభాగం · Category</Label>
+      <select id={`${id}-category`} value={category} onChange={e => setCategory(e.target.value as ContactCategory)} className={selectClass}>
+        {CONTACT_CATEGORIES.map(option => <option key={option.key} value={option.key}>{option.label}</option>)}
+      </select>
     </div>
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={`${id}-profession`}>వృత్తి · Profession</Label>
+      <select id={`${id}-profession`} value={profession} onChange={e => setProfession(e.target.value)} className={selectClass}>
+        {INVITE_PROFESSIONS.map(p => <option key={p} value={p}>{p}</option>)}
+        <option value="other">ఇతర వృత్తి · Other</option>
+      </select>
+      {profession === 'other' && <Input aria-label="వృత్తి పేరు" value={otherProfession} maxLength={40} placeholder="ఉదా: Tailor" onChange={e => setOtherProfession(e.target.value)} className="h-12 text-base" />}
+    </div>
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={`${id}-town`}>ఊరు / Village (తప్పనిసరి)</Label>
+      <IndiaPlaceInput id={`${id}-town`} value={town} maxLength={80} placeholder="ఉదా: Mancherial"
+        onChange={value => { setTown(value); setDistrict(''); }}
+        onSelect={point => setDistrict(point.label?.split(' · ')[1]?.trim() ?? '')} />
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        {town.trim().length >= 2 ? `${town.trim()}${district ? ` · జిల్లా: ${district}` : ''}` : 'లిస్ట్ నుండి ఊరు ఎంచుకోండి — జిల్లా ఆటోమేటిక్‌గా వస్తుంది'}
+      </p>
+    </div>
+
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={`${id}-paste`}>బల్క్ పేస్ట్ · Bulk paste (పేరు + నంబర్, ఒక్కో లైన్‌లో)</Label>
+      <Textarea id={`${id}-paste`} rows={4} value={pasted} onChange={e => setPasted(e.target.value.slice(0, 40000))} placeholder={'Ravi 9848012345\n+91 91234 56780 Sita\n8XXXXXXXXX'} className="text-base" />
+      <Button type="button" variant="outline" className="h-11" disabled={!pasted.trim()} onClick={addPasted}>పేస్ట్ చేసినవి లిస్ట్‌లో జోడించు</Button>
+    </div>
+    {fileImportOn && <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-md border border-input px-3 text-sm font-medium focus-within:ring-2 focus-within:ring-ring">
+      <FileUp aria-hidden="true" className="size-5" />Upload Contacts (.vcf / .csv) · కాంటాక్ట్స్ ఫైల్ అప్‌లోడ్
+      <input type="file" accept=".vcf,.csv,text/vcard,text/x-vcard,text/csv" className="sr-only" onChange={e => { void loadFile(e.target.files?.[0]); e.target.value = ''; }} />
+    </label>}
+
     <div className="flex flex-col gap-2">
-      {rows.map((row, index) => <fieldset key={index} className="grid grid-cols-3 gap-1.5">
-        <legend className="sr-only">వరుస {index + 1}</legend>
-        <Input aria-label={`పేరు ${index + 1}`} placeholder="పేరు" value={row.name} maxLength={60} onChange={e => update(index, { name: e.target.value })} />
-        <Input aria-label={`మొబైల్ ${index + 1}`} placeholder="మొబైల్" inputMode="numeric" value={row.phone} maxLength={10} onChange={e => update(index, { phone: e.target.value.replace(/\D/g, '').slice(0, 10) })} />
-        <Input aria-label={`వృత్తి ${index + 1}`} placeholder={kind === 'vehicle' ? 'Auto / Tata Ace' : 'Plumber'} value={row.category} maxLength={40} onChange={e => update(index, { category: e.target.value })} />
-      </fieldset>)}
-      <Button type="button" size="sm" variant="outline" className="self-start" disabled={rows.length >= 20} onClick={() => setRows(list => [...list, blank()])}><Plus aria-hidden="true" />మరో వరుస</Button>
+      <p className="text-sm font-bold">{filled.length} నంబర్లు లిస్ట్‌లో · వృత్తి ఖాళీగా ఉంటే "{defaultProfession || '—'}"</p>
+      <ul className="flex max-h-96 flex-col gap-1.5 overflow-y-auto overscroll-contain" aria-label="సేవ్ చేయాల్సిన నంబర్లు">
+        {rows.map((row, index) => <li key={index}>
+          <fieldset className="grid grid-cols-[1fr_1fr_1fr_auto] items-center gap-1.5">
+            <legend className="sr-only">వరుస {index + 1}</legend>
+            <Input aria-label={`పేరు ${index + 1}`} placeholder="పేరు" value={row.name} maxLength={60} onChange={e => update(index, { name: e.target.value })} />
+            <Input aria-label={`మొబైల్ ${index + 1}`} placeholder="మొబైల్" inputMode="numeric" value={row.phone} maxLength={10} onChange={e => update(index, { phone: e.target.value.replace(/\D/g, '').slice(-10) })} />
+            <Input aria-label={`వృత్తి ${index + 1}`} placeholder={defaultProfession || 'వృత్తి'} value={row.profession} maxLength={40} onChange={e => update(index, { profession: e.target.value })} />
+            <Button type="button" size="icon" variant="ghost" className="size-9" aria-label={`వరుస ${index + 1} తీసేయండి`} onClick={() => setRows(list => list.length > 1 ? list.filter((_, i) => i !== index) : [blank()])}><X aria-hidden="true" /></Button>
+          </fieldset>
+        </li>)}
+      </ul>
+      <Button type="button" size="sm" variant="outline" className="self-start" disabled={rows.length >= MAX_ROWS} onClick={() => setRows(list => [...list, blank()])}><Plus aria-hidden="true" />మరో వరుస</Button>
     </div>
+
     <label className="flex items-start gap-2 text-sm leading-relaxed">
       <input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} className="mt-1 size-4" />
       వీరి పేరు, నంబర్ ఊరి లిస్ట్‌లో చూపించడానికి వారి అనుమతి తీసుకున్నాను
     </label>
-    <Button type="button" disabled={busy} onClick={() => void save()}>{busy ? 'సేవ్ చేస్తున్నాం…' : `${filled.length} మందిని సేవ్ చేయండి`}</Button>
-    {listings.length > 0 && <ul className="flex flex-col gap-1.5 border-t pt-3">
+    <Button type="button" className="min-h-12 text-base" disabled={busy} onClick={() => void save()}>{busy ? 'సేవ్ చేస్తున్నాం…' : `${filled.length} మందిని ${town.trim() || 'ఊరి'} డైరెక్టరీలో సేవ్ చేయండి`}</Button>
+
+    {listings.length > 0 && <ul className="flex flex-col gap-1.5 border-t pt-3" aria-label="ఇప్పటికే సేవ్ అయినవారు">
       {listings.map(l => <li key={l.id} className="flex items-center justify-between gap-2 text-sm">
-        <span className="min-w-0 break-words">{l.town} · {l.kind === 'vehicle' ? 'వాహనం' : 'సర్వీస్'} · {l.category} · {l.name} · {l.phone}</span>
+        <span className="min-w-0 break-words">{l.town}{l.district ? ` (${l.district})` : ''} · {l.kind === 'vehicle' ? 'వాహనం' : 'సర్వీస్'} · {l.category} · {l.name} · {l.phone}{l.claimed_by ? ' · ఖాతాకు లింక్ అయింది' : ''}</span>
         <Button type="button" size="icon" variant="ghost" aria-label={`${l.name} తీసేయండి`} onClick={() => void remove(l.id)}><Trash2 /></Button>
       </li>)}
     </ul>}
