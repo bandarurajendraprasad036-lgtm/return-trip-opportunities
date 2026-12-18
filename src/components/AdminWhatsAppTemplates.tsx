@@ -98,12 +98,12 @@ export function AdminWhatsAppTemplates() {
         <Label htmlFor={`${id}-hi`} className="text-sm font-normal text-muted-foreground">ఖాళీగా ఉంచితే డిఫాల్ట్ స్వాగత మెసేజ్ (1 నుండి 8 ఆప్షన్ల మెనూతో) వెళ్తుంది. యూజర్ ఏ నంబర్ రిప్లై ఇస్తే ఆ Video లింక్ వెళ్ళి, ఊరు అడిగి రిజిస్టర్ చేస్తుంది.</Label>
         <Textarea id={`${id}-hi`} rows={6} value={form.hiReply ?? ''} onChange={event => setForm({ ...form, hiReply: event.target.value.slice(0, WHATSAPP_MAX_MESSAGE) })} className="text-base" />
         {MENU_CHOICES.map(choice => <div key={choice.key} className="flex flex-col gap-1">
-          <Label htmlFor={`${id}-menu-${choice.key}`}>{choice.label} · YouTube లింక్</Label>
+          <Label htmlFor={`${id}-menu-${choice.key}`}>{choice.label} · ఇక్కడ YouTube లింక్ పేస్ట్ చేయండి</Label>
           <Input id={`${id}-menu-${choice.key}`} type="url" inputMode="url" placeholder="https://youtube.com/shorts/…" value={form.menu?.[choice.key] ?? ''}
             onChange={event => setMenu(choice.key, event.target.value)} className="h-11" />
         </div>)}
         <div className="flex flex-col gap-1 rounded-lg border p-3">
-          <Label htmlFor={`${id}-vehicle-guide`}>Vehicle Post Guide Video Link</Label>
+          <Label htmlFor={`${id}-vehicle-guide`}>Vehicle Post Guide Video · ఇక్కడ YouTube లింక్ పేస్ట్ చేయండి</Label>
           <p className="text-sm text-muted-foreground">వెహికల్ ఓనర్లు 'తెలియదు' అని రిప్లై ఇస్తే ఈ వీడియో వెళ్తుంది (ఉదయం 8 గంటల రిమైండర్ తర్వాత)</p>
           <Input id={`${id}-vehicle-guide`} type="url" inputMode="url" placeholder="https://youtube.com/shorts/…" value={form.vehicleGuideVideo ?? ''}
             onChange={event => setForm({ ...form, vehicleGuideVideo: event.target.value })} className="h-11" />

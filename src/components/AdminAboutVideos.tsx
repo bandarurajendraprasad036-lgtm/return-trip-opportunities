@@ -71,7 +71,7 @@ export function AdminAboutVideos() {
     <h2 id={`${id}-title`} className="text-xl font-bold">గాయత్రి వన్ వీడియోలు (YouTube Videos Manager)</h2>
     <form onSubmit={submit} className="flex flex-col gap-3 rounded-lg border p-3">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${id}-url`}>YouTube లింక్ · URL</Label>
+        <Label htmlFor={`${id}-url`}>ఇక్కడ YouTube లింక్ పేస్ట్ చేయండి · Paste YouTube link</Label>
         <Input id={`${id}-url`} type="url" inputMode="url" required value={form.url} onChange={e => setForm({ ...form, url: e.target.value })} placeholder="https://youtu.be/..." className="h-11" />
       </div>
       <div className="flex flex-col gap-1.5">
