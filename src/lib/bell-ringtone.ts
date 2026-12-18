@@ -60,6 +60,28 @@ export async function startMatchedRing(): Promise<RingStart> {
   return 'ringing';
 }
 
+export const TEST_RING_MS = 6000;
+
+/**
+ * Admin sound check: plays the real ringtone at full volume from a tap, even when the bell is muted or night-locked,
+ * and stops by itself after a few seconds.
+ */
+export async function startTestRing(): Promise<'ringing' | 'blocked'> {
+  if (typeof window === 'undefined') return 'blocked';
+  stopMatchedRing();
+  try {
+    ringtone ??= new Audio(buildRingtoneUrl());
+    ringtone.loop = true;
+    ringtone.volume = 1;
+    await ringtone.play();
+  } catch {
+    return 'blocked';
+  }
+  try { navigator.vibrate?.([400, 200, 400, 200, 400]); } catch { /* vibration is optional */ }
+  stopTimer = setTimeout(stopMatchedRing, TEST_RING_MS);
+  return 'ringing';
+}
+
 /** Stops the ringtone immediately and rewinds it, so the next match starts from the first strike. */
 export function stopMatchedRing() {
   clearTimeout(stopTimer);
