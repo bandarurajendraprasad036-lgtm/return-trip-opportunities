@@ -9,8 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { IndiaPlaceInput } from '@/components/IndiaPlaceInput';
 import { supabase } from '@/integrations/supabase/client';
 import { INVITE_PROFESSIONS, contactsFromFile, contactsFromPaste, inviteErrorMessage } from '@/lib/invites';
-import { lockBulkContacts } from '@/lib/phone-dedupe';
-import { PUBLIC_SETTINGS_QUERY, useBulkContactsEnabled } from '@/lib/use-public-settings';
+import { useBulkContactsEnabled } from '@/lib/use-public-settings';
 import { CONTACT_CATEGORIES, saveDirectoryContacts, type ContactCategory } from '@/lib/whatsapp-settings';
 
 type Row = { name: string; phone: string; profession: string };
@@ -76,9 +75,6 @@ export function AdminVillageListings() {
     if (!found.length) { toast.error('ఈ ఫైల్‌లో సరైన 10 అంకెల మొబైల్ నంబర్లు లేవు'); return; }
     fillRows(found);
     toast.success(`ఫైల్ నుండి ${found.length} పేర్లు & నంబర్లు లిస్ట్‌లో వచ్చాయి — Save నొక్కండి`);
-    // One import per switch-on, as on every other contacts import.
-    await lockBulkContacts();
-    await qc.invalidateQueries({ queryKey: PUBLIC_SETTINGS_QUERY });
   };
 
   const save = async () => {

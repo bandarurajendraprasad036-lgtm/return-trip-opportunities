@@ -21,6 +21,8 @@ import { AdminHelpVideo } from "@/components/AdminHelpVideo";
 import { AdminPlansEditor } from "@/components/AdminPlansEditor";
 import { AdminCategoriesManager } from "@/components/AdminCategoriesManager";
 import { AdminVillageListings } from "@/components/AdminVillageListings";
+import { AdminBulkContactsSwitch } from "@/components/AdminBulkContactsSwitch";
+import { AdminCompetitionSwitch } from "@/components/AdminCompetitionSwitch";
 import { AdminPlanGrant } from '@/components/AdminPlanGrant';
 import { InviteWhatsApp } from "@/components/InviteWhatsApp";
 import { AdminWhatsAppCampaigns, CAMPAIGNS_QUERY, scheduleWhatsAppCampaign } from "@/components/AdminWhatsAppCampaigns";
@@ -209,10 +211,16 @@ function Admin() {
         <div className="flex items-center gap-2">
           <AdminAlertBell />
           <Button asChild variant="outline" size="sm" className="h-8 text-xs">
+            <Link to="/admin-settings">సెట్టింగ్స్ · Settings</Link>
+          </Button>
+          <Button asChild variant="outline" size="sm" className="h-8 text-xs">
             <Link to="/dashboard">యూజర్ డ్యాష్‌బోర్డ్</Link>
           </Button>
         </div>
       </div>
+
+      <AdminBulkContactsSwitch />
+      <AdminCompetitionSwitch />
 
       <AdminInbox />
       <AdminBellNotifications />

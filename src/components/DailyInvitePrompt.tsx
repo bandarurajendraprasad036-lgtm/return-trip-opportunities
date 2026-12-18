@@ -8,9 +8,7 @@ import { useMe } from '@/lib/session';
 import { useHomeBellRung } from '@/lib/home-bell';
 import { referralLink } from '@/lib/account-program';
 import { safeLocal } from '@/lib/safe-storage';
-import { PUBLIC_SETTINGS_QUERY, useBulkContactsEnabled } from '@/lib/use-public-settings';
-import { useQueryClient } from '@tanstack/react-query';
-import { lockBulkContacts } from '@/lib/phone-dedupe';
+import { useBulkContactsEnabled } from '@/lib/use-public-settings';
 
 const SHOWN_KEY = 'gayatri-invite-prompt-day';
 const MAX_NUMBERS = 10;
@@ -53,7 +51,6 @@ export function DailyInvitePrompt() {
   const [error, setError] = useState('');
   const [canPick, setCanPick] = useState(false);
   const bulkContactsOn = useBulkContactsEnabled();
-  const qc = useQueryClient();
   const code = me?.profile?.referral_code ?? '';
   const eligible = !!me && !me.isAdmin && !!code && rung && !HIDDEN_PATHS.includes(pathname);
 
@@ -103,8 +100,6 @@ export function DailyInvitePrompt() {
         const phone = (contact.tel ?? []).map(indianMobile).find((value): value is string => !!value);
         if (phone) found.push({ phone, name: contact.name?.[0]?.trim().slice(0, 40) ?? '' });
       }
-      // One import per switch-on: the admin's Contacts/.vcf switch goes back OFF on every phone.
-      if (picked.length) void lockBulkContacts().then(() => qc.invalidateQueries({ queryKey: PUBLIC_SETTINGS_QUERY }));
       if (!found.length) { setError('ఎంచుకున్న కాంటాక్ట్స్‌లో సరైన మొబైల్ నంబర్ లేదు'); return; }
       add(found);
       const first = found[0];
