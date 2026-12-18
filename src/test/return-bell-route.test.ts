@@ -3,8 +3,8 @@ import { displayBellArea } from '@/lib/bell-board';
 import { vehicleBellLabel } from '@/lib/vehicle-demand';
 
 describe('displayBellArea', () => {
-  it('reverses the route in the return vehicles bell-rung box', () => {
-    expect(displayBellArea('returns', 'హైదరాబాద్ → మంచిర్యాల్')).toBe('మంచిర్యాల్ → హైదరాబాద్');
+  it('shows the return vehicles route exactly as typed in From / To', () => {
+    expect(displayBellArea('returns', 'హైదరాబాద్ → మంచిర్యాల్')).toBe('హైదరాబాద్ → మంచిర్యాల్');
   });
 
   it('keeps the route unchanged for other vehicle sections', () => {
