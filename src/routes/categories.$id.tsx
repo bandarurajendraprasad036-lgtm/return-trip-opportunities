@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { Bell } from 'lucide-react';
+import { Bell, Phone } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { BellPaymentNotice } from '@/components/BellPaymentNotice';
 import { VehicleDemandBell } from '@/components/VehicleDemandBell';
@@ -8,7 +9,8 @@ import { Button } from '@/components/ui/button';
 import { categoryBellValue, categoryLabel, subCategories, useAppCategories } from '@/lib/app-categories';
 import { useMasterArea } from '@/lib/master-area';
 import { useServiceRequest } from '@/lib/use-service-request';
-import { VillageVehicleContacts } from '@/components/VillageVehicleContacts';
+import { VillageContacts } from '@/components/VillageContacts';
+import type { ContactSection } from '@/lib/village-contacts';
 
 export const Route = createFileRoute('/categories/$id')({
   head: () => ({ meta: [
@@ -26,6 +28,8 @@ function CategoryPage() {
   const { request, busy, paymentOpen, setPaymentOpen } = useServiceRequest();
   const main = rows.find(row => row.id === id && !row.parent_id && row.visible);
   const subs = subCategories(rows, main?.id).filter(row => row.visible);
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const picked = subs.find(row => row.id === pickedId);
 
   if (isPending && !main) return <p role="status" className="p-4">వస్తోంది…</p>;
   if (!main) return <div className="flex flex-col gap-3 p-4">
@@ -43,12 +47,19 @@ function CategoryPage() {
             <p className="text-lg font-bold" translate="no">{row.icon && <span aria-hidden="true">{row.icon} </span>}{categoryLabel(row)}</p>
             <p className="text-sm text-muted-foreground">గంట కొడితే ఈ ప్రాంతంలోని వారికి తెలుస్తుంది</p>
           </div>
-          {row.kind === 'service'
-            ? <Button type="button" variant="outline" size="icon" aria-label={`${categoryLabel(row)} గంట`} disabled={busy} onClick={() => void request(categoryBellValue(row), area)}><Bell aria-hidden="true" /></Button>
-            : <VehicleDemandBell category={row.kind} from={area} to="" vehicle={categoryLabel(row)} />}
+          <span className="flex shrink-0 items-center gap-2">
+            <Button type="button" variant={pickedId === row.id ? 'default' : 'outline'} className="min-h-11 gap-1" aria-pressed={pickedId === row.id} aria-controls="category-numbers" onClick={() => setPickedId(pickedId === row.id ? null : row.id)}><Phone aria-hidden="true" className="size-4" />నంబర్లు</Button>
+            {row.kind === 'service'
+              ? <Button type="button" variant="outline" size="icon" aria-label={`${categoryLabel(row)} గంట`} disabled={busy} onClick={() => void request(categoryBellValue(row), area)}><Bell aria-hidden="true" /></Button>
+              : <VehicleDemandBell category={row.kind} from={area} to="" vehicle={categoryLabel(row)} />}
+          </span>
         </li>)}
       </ul>}
-    {subs.some(row => row.kind !== 'service') && <VillageVehicleContacts town={area} />}
+    {picked && <div id="category-numbers">
+      {area.trim().length >= 2
+        ? <VillageContacts key={picked.id} town={area} kind={picked.kind === 'service' ? 'service' : 'vehicle'} category={categoryLabel(picked)} section={picked.kind === 'service' ? undefined : picked.kind as ContactSection} title={`${categoryLabel(picked)} నంబర్లు`} />
+        : <p role="alert" className="rounded-lg border border-gold p-3 text-sm">నంబర్లు చూడటానికి పైన మీ ఊరి పేరు ఇవ్వండి.</p>}
+    </div>}
     <BellPaymentNotice open={paymentOpen} onOpenChange={setPaymentOpen} />
   </section>;
 }
