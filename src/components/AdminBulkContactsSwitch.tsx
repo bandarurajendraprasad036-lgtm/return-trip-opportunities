@@ -38,12 +38,12 @@ export function AdminBulkContactsSwitch() {
   };
 
   return <section className="flex flex-col gap-3 rounded-xl border bg-card p-4" aria-labelledby={`${id}-title`}>
-    <h3 id={`${id}-title`} className="text-xl font-bold">కాంటాక్ట్స్ & .vcf · Master ON/OFF</h3>
+    <h3 id={`${id}-title`} className="text-xl font-bold">Enable Contact File Import (.vcf / .csv) · ON/OFF</h3>
     {setting.isPending && <p role="status">చూస్తున్నాం…</p>}
     {setting.isError && <p role="alert">సెట్టింగ్ రాలేదు</p>}
     {setting.data !== undefined && <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
       <Label htmlFor={`${id}-switch`} className="flex flex-col gap-0.5">
-        <span className="text-base font-bold">కాంటాక్ట్స్ & .vcf ఫైల్ అప్‌లోడ్ ఆప్షన్ (Contacts Picker & .vcf Upload) · {setting.data ? 'ON' : 'OFF'}</span>
+        <span className="text-base font-bold">కాంటాక్ట్స్ ఫైల్ (.vcf / .csv) అప్‌లోడ్ & కాంటాక్ట్స్ పికర్ · {setting.data ? 'ON' : 'OFF'}</span>
         <span className="text-sm font-normal leading-relaxed text-muted-foreground">
           {setting.data
             ? 'ఒక ఫోన్ కాంటాక్ట్స్ / .vcf తీసుకోగానే ఇది ఆటోమేటిక్‌గా OFF అవుతుంది. తర్వాతి ఫోన్ కోసం మళ్ళీ ON చేయండి.'

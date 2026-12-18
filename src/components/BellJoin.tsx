@@ -45,7 +45,7 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
   const activating = useRef(false);
   const homeRung = useHomeBellRung();
   // Competition OFF (admin): no "vote now / later" popup and no voting text anywhere.
-  const competitionOn = useCompetitionEnabled();
+  const competitionOn = useCompetitionEnabled('votePopup');
 
   useEffect(() => {
     setInstalled(safeLocal.getItem('gayatri-installed-confirmed') === '1' || matchMedia('(display-mode: standalone)').matches);

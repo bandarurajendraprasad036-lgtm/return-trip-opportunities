@@ -36,6 +36,7 @@ import { PrivacyToggles } from '@/components/PrivacyToggles';
 import { AdminChatButton } from '@/components/AdminChatButton';
 import { AdminProfileEditor } from '@/components/AdminProfileEditor';
 import { SavedVehicleRoutes } from '@/components/SavedVehicleRoutes';
+import { MyDirectoryListings } from '@/components/MyDirectoryListings';
 import { ProviderContacts } from '@/components/ProviderContacts';
 import { SubscribeAfterProfile } from '@/components/SubscribeAfterProfile';
 import { useAddedCategories } from '@/components/AddCategoryBox';
@@ -481,6 +482,7 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
           <AdminChatButton />
         </div>
       </section>
+      {!completionOnly && <MyDirectoryListings />}
       {vehicleProfile && <SavedVehicleRoutes owner={role === 'owner'} />}
       {!completionOnly && <ProviderContacts />}
     </>
