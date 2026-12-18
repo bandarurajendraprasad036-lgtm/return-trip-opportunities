@@ -7,7 +7,8 @@ export const WHATSAPP_MAX_MESSAGE = 1000;
 type WhatsAppPayload =
   | { type: 'welcome' }
   | { type: 'provider_contacts'; batchId: string; offset?: number }
-  | { type: 'admin'; phones: string[]; message: string };
+  | { type: 'admin'; phones: string[]; message: string }
+  | { type: 'admin_welcome'; phones: string[] };
 
 type WhatsAppResponse = { success?: boolean; nextOffset?: number | null; results?: { phone: string; ok: boolean }[]; error?: string };
 
@@ -33,6 +34,16 @@ async function postWhatsApp(payload: WhatsAppPayload): Promise<WhatsAppResponse 
 /** Welcome message to the signed-in user's own mobile. The server only sends it for newly created accounts. */
 export function sendWelcomeWhatsApp() {
   void postWhatsApp({ type: 'welcome' });
+}
+
+/** Admin added numbers: the A-to-Z guide goes to each once (the server skips repeats and opted-out numbers), in the background. */
+export function sendWelcomeGuideWhatsApp(phones: string[]) {
+  const unique = [...new Set(phones)];
+  void (async () => {
+    for (let i = 0; i < unique.length; i += WHATSAPP_CHUNK_SIZE) {
+      await postWhatsApp({ type: 'admin_welcome', phones: unique.slice(i, i + WHATSAPP_CHUNK_SIZE) });
+    }
+  })();
 }
 
 /** Notifies the numbers saved in the caller's own provider-contact batch, a few at a time, in the background. */

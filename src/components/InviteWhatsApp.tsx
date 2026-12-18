@@ -2,7 +2,8 @@ import { useId, useState } from 'react';
 import { CalendarClock, Check, Contact, FileUp, MessageCircle, RotateCcw, X } from 'lucide-react';
 import { PUBLIC_SETTINGS_QUERY, useBulkContactsEnabled } from '@/lib/use-public-settings';
 import { useQueryClient } from '@tanstack/react-query';
-import { WHATSAPP_MAX_MESSAGE } from '@/lib/whatsapp-notify';
+import { WHATSAPP_MAX_MESSAGE, sendWelcomeGuideWhatsApp } from '@/lib/whatsapp-notify';
+import { AdminDirectorySearch } from '@/components/AdminDirectorySearch';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -98,6 +99,7 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
         if ('error' in totals) { toast.error(`డైరెక్టరీలో సేవ్ కాలేదు: ${inviteErrorMessage(totals.error)}`); return; }
         const where = place.district ? `${place.town} (${place.district})` : place.town;
         (totals.saved ? toast.success : toast.info)(`${where} డైరెక్టరీలో ${totals.saved} కొత్తవి సేవ్ అయ్యాయి` + (totals.duplicates ? ` · ${totals.duplicates} ఇప్పటికే ఉన్నాయి` : ''));
+        if (totals.saved) sendWelcomeGuideWhatsApp(rows.map(row => row.phone));
       });
     }
     setQueue(current => {
@@ -255,6 +257,12 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
     </form>
 
     {!directory && <ProfessionPicker id={id} profession={profession} other={other} setProfession={setProfession} setOther={setOther} />}
+
+    {onAutoSend && me.isAdmin && <AdminDirectorySearch onFound={rows => setQueue(current => {
+      const known = new Set(current.map(row => row.phone));
+      const fresh = rows.filter(row => !known.has(row.phone) && known.add(row.phone)).map(row => ({ phone: row.phone, name: [row.name, row.category].filter(Boolean).join(' · '), sent: false, selected: true }));
+      return [...current, ...fresh].slice(0, max);
+    })} />}
 
     {onAutoSend && <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">

@@ -14,13 +14,14 @@ import { BELL_BOARD_REFRESH_MS } from '@/lib/bell-board-refresh';
 import { readCommunicationChoices } from '@/lib/dashboard-communications';
 import { MatchedBellBanner } from '@/components/MatchedBellBanner';
 
-type NoticeRow = { admin_bell?: unknown; vehicle_bell?: unknown; post_id?: unknown; matched_post_id?: unknown; return_route_post?: unknown; community_ready?: unknown };
+type NoticeRow = { admin_bell?: unknown; vehicle_bell?: unknown; post_id?: unknown; matched_post_id?: unknown; return_route_post?: unknown; community_ready?: unknown; return_broadcast?: unknown };
 /** Rings only for real matches (vehicle bells, matched posts, 25% route alerts, bells on own post), an admin bell alert,
- * or "3 numbers found" for a member's own community request. */
+ * "3 numbers found" for a member's own community request, or a "return vehicle wanted" broadcast to vehicle owners. */
 export function isMatchingNotice(row: NoticeRow) {
-  return row.admin_bell === true || row.vehicle_bell === true || !!row.matched_post_id || !!row.return_route_post || !!row.post_id || !!row.community_ready;
+  return row.admin_bell === true || row.vehicle_bell === true || !!row.matched_post_id || !!row.return_route_post || !!row.post_id || !!row.community_ready || !!row.return_broadcast;
 }
-const isCommunityNotice = (row: { community_ask?: unknown; community_ready?: unknown }) => !!row.community_ask || !!row.community_ready;
+/** Notices whose text is shown on the banner (route, load and name only; never a phone number). */
+const isCommunityNotice = (row: { community_ask?: unknown; community_ready?: unknown; return_broadcast?: unknown }) => !!row.community_ask || !!row.community_ready || !!row.return_broadcast;
 
 export function IncomingNotice({ userId }: { userId: string }) {
   const [notice, setNotice] = useState<{ body: string; sender?: string | undefined; post?: string | undefined; payment?: boolean; id?: string; vehicleBell?: boolean; callEvent?: boolean; matching?: boolean; sound?: string | null; postId?: string | undefined; section?: string | null; community?: boolean } | null>(null);
@@ -47,7 +48,7 @@ export function IncomingNotice({ userId }: { userId: string }) {
     void listenForegroundPush(id => {
       // Ignore payload text: read only the authenticated owner's stored notice.
       void (async () => {
-        const result = await supabase.from('notifications').select('id,message,vehicle_bell,app_call_id,post_id,bell_demand,matched_post_id,return_route_post,admin_bell,community_ask,community_ready').eq('id', id).eq('user_id', userId).maybeSingle();
+        const result = await supabase.from('notifications').select('id,message,vehicle_bell,app_call_id,post_id,bell_demand,matched_post_id,return_route_post,admin_bell,community_ask,community_ready,return_broadcast').eq('id', id).eq('user_id', userId).maybeSingle();
         if (active && !result.error && result.data) await receive({ id: result.data.id, body: result.data.message, vehicleBell: result.data.vehicle_bell === true, callEvent: !!result.data.app_call_id, postId: result.data.post_id ?? undefined, section: result.data.bell_demand, matching: isMatchingNotice(result.data), community: isCommunityNotice(result.data) });
       })().catch(() => {});
     }).then(stop => { if (active) stopPush = stop; else stop(); }).catch(() => {});
@@ -61,7 +62,7 @@ export function IncomingNotice({ userId }: { userId: string }) {
       if (!active || polling || document.visibilityState !== 'visible') return;
       polling = true;
       void (async () => {
-        const notices = await supabase.from('notifications').select('id,message,vehicle_bell,app_call_id,post_id,bell_demand,matched_post_id,return_route_post,admin_bell,community_ask,community_ready').eq('user_id',userId).gt('created_at',startedAt).order('created_at').limit(100);
+        const notices = await supabase.from('notifications').select('id,message,vehicle_bell,app_call_id,post_id,bell_demand,matched_post_id,return_route_post,admin_bell,community_ask,community_ready,return_broadcast').eq('user_id',userId).gt('created_at',startedAt).order('created_at').limit(100);
         for (const row of notices.data ?? []) { if (!active) return; await receive({ id: row.id, body: row.message, vehicleBell: row.vehicle_bell, callEvent: !!row.app_call_id, postId: row.post_id ?? undefined, section: row.bell_demand, matching: isMatchingNotice(row), community: isCommunityNotice(row) }); }
         const messages = await supabase.from('messages').select('id,sender_id,post_id,needs_admin,app_call_id').eq('receiver_id',userId).gt('created_at',startedAt).order('created_at').limit(100);
         for (const row of messages.data ?? []) {

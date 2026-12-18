@@ -21,8 +21,22 @@ const LOGIN_CONFIG_KEY = 'login_config';
 // Must stay identical to PHONE_EMAIL in src/lib/phone-auth.functions.ts: existing credentials depend on it.
 const PHONE_EMAIL = (phone: string) => `${phone}@phone.returnconnect.app`;
 
-const WELCOME_MESSAGE =
-  'గాయత్రి వన్‌కు స్వాగతం! మీ ఖాతా విజయవంతంగా నమోదైంది. 🙏\nWelcome to Gayatri One! Your account has been created successfully.\nhttps://www.gayatrione.com';
+/** A-to-Z welcome & tutorial for new members and for numbers the admin adds (sent once per number). */
+export const WELCOME_MESSAGE = [
+  'నమస్కారం! గాయత్రి వన్ (Gayatri One) కుటుంబానికి స్వాగతం.',
+  'మీ ఊరిలో వాహనాలు, డ్రైవర్, ప్లంబర్, ఎలక్ట్రిషన్, మేసన్ నంబర్లు ఒకే చోట — ఉచితంగా.',
+  '',
+  '1. యాప్ డౌన్‌లోడ్ & ఇన్‌స్టాల్:',
+  'https://gayatrione.com లింక్ ఓపెన్ చేసి, పైన ఉన్న "డౌన్‌లోడ్ (Download)" బటన్ నొక్కండి. (లేదా బ్రౌజర్ మెనూలో "Add to Home Screen / Install App" నొక్కండి.) యాప్ నేరుగా మీ మొబైల్‌లో ఇన్‌స్టాల్ అవుతుంది.',
+  '',
+  '2. రిజిస్ట్రేషన్ & ప్రొఫైల్:',
+  'మీ మొబైల్ నంబర్ & OTP తో లాగిన్ అవ్వండి. తర్వాత మీ పేరు, ఊరు, వృత్తి వివరాలు పూర్తిగా నింపండి.',
+  '',
+  '3. గంట (Bell) & నోటిఫికేషన్లు:',
+  'పైన ఉన్న గంట ఐకాన్ నొక్కి "Allow" చేయండి. అప్పుడు మన ఊరి అవసరాలు వెంటనే తెలుస్తాయి. మీకు డ్రైవర్ / ప్లంబర్ / ఎలక్ట్రిషన్ కావాలంటే ఆ విభాగంలో గంట కొట్టండి — నంబర్లు వెంటనే వస్తాయి.',
+  '',
+  'https://gayatrione.com',
+].join('\n');
 const CONTACT_MESSAGE =
   'నమస్కారం! మీకు తెలిసిన వారు మీ నంబర్‌ను గాయత్రి వన్‌లో సర్వీస్ ప్రొవైడర్‌గా సిఫార్సు చేశారు. పని అవకాశాల కోసం ఉచితంగా చేరండి.\nHello! Someone you know recommended you as a service provider on Gayatri One. Join free to get work opportunities.\nhttps://www.gayatrione.com';
 
@@ -69,6 +83,20 @@ export async function optedOut(db: SupabaseClient, mobiles: string[]) {
   const { data, error } = await db.from('whatsapp_opt_outs').select('phone').in('phone', mobiles);
   if (error) throw new Error('OPT_OUT_CHECK_FAILED');
   return new Set((data ?? []).map(row => String(row.phone)));
+}
+
+async function alreadyWelcomed(db: SupabaseClient, mobiles: string[]) {
+  if (!mobiles.length) return new Set<string>();
+  const { data, error } = await db.from('whatsapp_welcome_sent').select('phone').in('phone', mobiles);
+  if (error) throw new Error('WELCOME_CHECK_FAILED');
+  return new Set((data ?? []).map(row => String(row.phone)));
+}
+
+async function recordWelcomed(db: SupabaseClient, results: SendResult[], source: 'signup' | 'admin') {
+  const rows = results.filter(r => r.ok).map(r => ({ phone: r.phone.replace(/\D/g, '').slice(-10), source }));
+  if (!rows.length) return;
+  const { error } = await db.from('whatsapp_welcome_sent').upsert(rows, { onConflict: 'phone', ignoreDuplicates: true });
+  if (error) console.error('[send-whatsapp] could not record welcome', error.message);
 }
 
 export async function sendAll(apiKey: string, mobiles: string[], text: string) {
@@ -251,8 +279,23 @@ export default async function handler(req: any, res: any) {
       }
       const mobile = toIndianMobile(profile?.phone) ?? toIndianMobile(user.phone);
       if (!mobile) return res.status(200).json({ success: true, skipped: 'NO_MOBILE', results: [] });
+      if ((await alreadyWelcomed(db, [mobile])).has(mobile)) return res.status(200).json({ success: true, skipped: 'ALREADY_WELCOMED', results: [] });
       const results = [await sendWithFailover(await mainThenBulkKeys(db), mobile, WELCOME_MESSAGE)];
+      await recordWelcomed(db, results, 'signup');
       return res.status(200).json({ success: results.every(r => r.ok), results });
+    }
+
+    // Numbers the admin just added: the same A-to-Z guide, once per number, a few per request.
+    if (type === 'admin_welcome') {
+      const { data: isAdmin, error: roleError } = await db.rpc('has_role', { _user_id: user.id, _role: 'admin' });
+      if (roleError || isAdmin !== true) return res.status(403).json({ error: 'ADMIN_ONLY' });
+      const rawPhones: unknown[] = Array.isArray(body.phones) ? body.phones : [];
+      if (rawPhones.length > CHUNK_SIZE) return res.status(400).json({ error: 'TOO_MANY_PHONES', max: CHUNK_SIZE });
+      const mobiles = [...new Set(rawPhones.map(toIndianMobile).filter((m): m is string => Boolean(m)))];
+      const skip = new Set([...(await optedOut(db, mobiles)), ...(await alreadyWelcomed(db, mobiles))]);
+      const results = await sendAllRotating(await bulkKeys(db), mobiles.filter(m => !skip.has(m)), WELCOME_MESSAGE);
+      await recordWelcomed(db, results, 'admin');
+      return res.status(200).json({ success: results.every(r => r.ok), results, skipped: skip.size });
     }
 
     // "Need Payment Help" on the payment screen: alert the admin on WhatsApp, at most once per 30 minutes per user.
