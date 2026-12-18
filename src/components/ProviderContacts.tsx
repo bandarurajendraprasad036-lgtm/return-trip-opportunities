@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
+import { FileUp, Plus, Trash2 } from 'lucide-react';
+import { contactsFromFile } from '@/lib/invites';
+import { useBulkContactsEnabled } from '@/lib/use-public-settings';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
 import { MIN_PROVIDER_CONTACTS, validProviderContacts, type ProviderContactInput } from '@/lib/current-membership';
@@ -18,6 +20,7 @@ export function ProviderContacts({ admin = false }: { admin?: boolean }) {
   const qc = useQueryClient();
   const [rows, setRows] = useState<ProviderContactInput[]>([empty()]);
   const [busy, setBusy] = useState(false);
+  const fileImportOn = useBulkContactsEnabled();
 
   const batches = useQuery({
     queryKey: ['provider-contact-batches', me?.id, admin],
@@ -46,6 +49,26 @@ export function ProviderContacts({ admin = false }: { admin?: boolean }) {
   const update = (index: number, key: keyof ProviderContactInput, value: string | boolean) =>
     setRows(old => old.map((r, i) => (i === index ? { ...r, [key]: value } : r)));
 
+  /** Numbers from a phone's exported contacts (.vcf / .csv) fill the list, each with the first row's town and work. */
+  const loadFile = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 5_000_000) { toast.error('ఫైల్ చాలా పెద్దది (5 MB లోపు ఉండాలి)'); return; }
+    const found = contactsFromFile(file.name, await file.text());
+    if (!found.length) { toast.error('ఈ ఫైల్‌లో సరైన 10 అంకెల మొబైల్ నంబర్లు లేవు'); return; }
+    let added = 0;
+    setRows(old => {
+      const first = old[0] ?? empty();
+      const known = new Set(old.map(r => r.mobile).filter(Boolean));
+      const fresh = found.filter(c => !known.has(c.phone) && known.add(c.phone))
+        .map(c => ({ town: first.town, service: first.service, mobile: c.phone, consent: false }));
+      const kept = old.filter(r => r.mobile || r.town.trim() || r.service.trim());
+      const next = [...kept, ...fresh].slice(0, 500);
+      added = next.length - kept.length;
+      return next.length ? next : [empty()];
+    });
+    toast.success(`ఫైల్ నుండి ${added || found.length} నంబర్లు లిస్ట్‌లో వచ్చాయి — ఊరు, పని సరిచూసి "పరిశీలనకు పంపండి" నొక్కండి`);
+  };
+
   return (
     <section className="space-y-3 border-y py-4">
       <h2 className="text-xl font-bold">
@@ -62,6 +85,25 @@ export function ProviderContacts({ admin = false }: { admin?: boolean }) {
           <p className="rounded-lg bg-amber-500/10 p-2 text-sm font-medium text-amber-800 dark:text-amber-300">
             కనీసం {MIN_PROVIDER_CONTACTS || 5} నిజమైన సర్వీస్ ప్రొవైడర్ నంబర్లు ఇచ్చి ఆమోదం పొందితే, 1 నెల ఉచితంగా గంట (Free Bell) యాక్టివేట్ అవుతుంది! (సాధారణ ప్లాన్లు: ₹349 / ₹749).
           </p>
+
+          {fileImportOn && (
+            <div className="flex flex-col gap-1.5">
+              <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-md border-2 border-dashed border-input px-3 text-sm font-bold focus-within:ring-2 focus-within:ring-ring">
+                <FileUp aria-hidden="true" className="size-5" />
+                Upload Contacts (.vcf / .csv) · కాంటాక్ట్స్ ఫైల్ అప్‌లోడ్
+                <input
+                  type="file"
+                  accept=".vcf,.csv,text/vcard,text/x-vcard,text/csv"
+                  className="sr-only"
+                  disabled={busy}
+                  onChange={e => { void loadFile(e.target.files?.[0]); e.target.value = ''; }}
+                />
+              </label>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                ముందుగా కింద మొదటి వరుసలో ఊరి పేరు, పని రాయండి. ఫైల్‌లోని నంబర్లు అన్నీ అదే ఊరు, పనితో లిస్ట్‌లో నిండుతాయి. (ఫోన్ Contacts యాప్ → Export → .vcf ఫైల్)
+              </p>
+            </div>
+          )}
 
           {rows.map((r, i) => (
             <div key={i} className="space-y-2 border-b pb-3">
