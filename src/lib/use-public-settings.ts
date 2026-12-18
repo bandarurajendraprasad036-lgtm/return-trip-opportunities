@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { DEFAULT_LOGIN_CONFIG } from '@/lib/login-config';
 import { getPublicSettings, type PublicSettings } from '@/lib/public-settings.functions';
 import { safeLocal } from '@/lib/safe-storage';
+import type { CompetitionPart } from '@/lib/competition';
 
 const CACHE_KEY = 'gayatri-public-settings';
 export const PUBLIC_SETTINGS_QUERY = ['public-settings'] as const;
@@ -46,9 +47,14 @@ export function useBulkContactsEnabled() {
   return usePublicSettings(30_000).data?.bulkContacts === true;
 }
 
-/** Admin's competition ON/OFF (awards, voting, vote popup). ON unless the admin switched it OFF. */
-export function useCompetitionEnabled() {
-  return usePublicSettings(60_000).data?.competition !== false;
+/**
+ * Admin's competition ON/OFF (awards, voting, vote popup, reels battle). ON unless the admin switched it OFF;
+ * with a part, that part also needs its own switch ON.
+ */
+export function useCompetitionEnabled(part?: CompetitionPart) {
+  const data = usePublicSettings(60_000).data;
+  if (data?.competition === false) return false;
+  return part ? data?.competitionParts?.[part] !== false : true;
 }
 
 /** Admin's Razorpay ON/OFF. ON unless the admin switched it OFF. */

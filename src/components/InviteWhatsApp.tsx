@@ -10,12 +10,29 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
-import { INVITE_PROFESSIONS, contactsFromVcf, inviteErrorMessage, inviteMessage, inviteMessageWithoutCode, mobilesFromText, whatsappUrl } from '@/lib/invites';
+import { INVITE_PROFESSIONS, contactsFromFile, inviteErrorMessage, inviteMessage, inviteMessageWithoutCode, mobilesFromText, whatsappUrl } from '@/lib/invites';
 import { duplicateSummary, lockBulkContacts } from '@/lib/phone-dedupe';
-import { CONTACT_CATEGORIES, saveCategoryContacts, type ContactCategory, type ContactSource } from '@/lib/whatsapp-settings';
+import { CONTACT_CATEGORIES, saveCategoryContacts, saveDirectoryContacts, type ContactCategory, type ContactSource } from '@/lib/whatsapp-settings';
+import { IndiaPlaceInput } from '@/components/IndiaPlaceInput';
 
 type ContactsManager = { select: (props: string[], options: { multiple: boolean }) => Promise<{ name?: string[]; tel?: string[] }[]> };
 type Invitee = { phone: string; name: string; sent: boolean; selected: boolean };
+
+/** "ప్లంబర్ · Plumber" → "Plumber" (the directory's category); typed professions stay as written. */
+const professionName = (value: string) => value.split(' · ')[1]?.trim() || value.trim();
+
+function ProfessionPicker({ id, profession, other, setProfession, setOther }: {
+  id: string; profession: string; other: string; setProfession: (value: string) => void; setOther: (value: string) => void;
+}) {
+  return <div className="mb-2 flex flex-col gap-1.5">
+    <Label htmlFor={`${id}-profession`}>వారి వృత్తి · Profession</Label>
+    <select id={`${id}-profession`} value={profession} onChange={event => setProfession(event.target.value)} className="h-12 rounded-md border border-input bg-background px-3 text-base text-foreground">
+      {INVITE_PROFESSIONS.map(p => <option key={p} value={p}>{p}</option>)}
+      <option value="other">ఇతర వృత్తి · Other</option>
+    </select>
+    {profession === 'other' && <Input aria-label="వృత్తి పేరు" value={other} maxLength={40} placeholder="ఉదా: Tailor" onChange={event => setOther(event.target.value)} />}
+  </div>;
+}
 
 function contactsApi(): ContactsManager | null {
   if (typeof navigator === 'undefined') return null;
@@ -55,8 +72,13 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
   const [autoSending, setAutoSending] = useState(false);
   const [customMessage, setCustomMessage] = useState<string | null>(null);
   const [category, setCategory] = useState<ContactCategory>('service_providers');
+  const [village, setVillage] = useState('');
+  const [district, setDistrict] = useState('');
   if (!me) return null;
   const chosen = profession === 'other' ? other.trim() : profession;
+  // Admin bulk add goes straight into the village directory, so the village is required there.
+  const directory = bulk && me.isAdmin;
+  const villageName = village.trim();
   const autoMessage = customMessage ?? defaultMessage ?? (chosen.length >= 2 ? inviteMessageWithoutCode(chosen) : '');
   // Contact picker and .vcf upload only while the admin's master switch is ON, on every device (the admin's too);
   // typing a number and the admin's bulk paste always work.
@@ -67,7 +89,17 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
   const allSelected = unsent.length > 0 && unsent.every(row => row.selected);
   const selectAll = (value: boolean) => setQueue(current => current.map(row => row.sent ? row : { ...row, selected: value }));
 
-  const addNumbers = (rows: { phone: string; name: string }[], source: ContactSource) => {
+  const addNumbers = (rows: { phone: string; name: string }[], source: ContactSource): boolean => {
+    if (directory && rows.length) {
+      if (villageName.length < 2) { toast.error(inviteErrorMessage('VILLAGE_REQUIRED')); document.getElementById(`${id}-village`)?.focus(); return false; }
+      if (chosen.length < 2) { toast.error(inviteErrorMessage('PROFESSION_REQUIRED')); return false; }
+      const place = { town: villageName, district: district.trim() };
+      void saveDirectoryContacts(rows, place, category, professionName(chosen)).then(totals => {
+        if ('error' in totals) { toast.error(`డైరెక్టరీలో సేవ్ కాలేదు: ${inviteErrorMessage(totals.error)}`); return; }
+        const where = place.district ? `${place.town} (${place.district})` : place.town;
+        (totals.saved ? toast.success : toast.info)(`${where} డైరెక్టరీలో ${totals.saved} కొత్తవి సేవ్ అయ్యాయి` + (totals.duplicates ? ` · ${totals.duplicates} ఇప్పటికే ఉన్నాయి` : ''));
+      });
+    }
     setQueue(current => {
       const known = new Set(current.map(row => row.phone));
       const fresh = rows.filter(row => !known.has(row.phone) && known.add(row.phone));
@@ -75,12 +107,13 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
       if (current.length + fresh.length > max) toast.error(`ఒకేసారి గరిష్టంగా ${max} నంబర్లు`);
       return next;
     });
-    if (!rows.length) return;
+    if (!rows.length) return true;
     // Saved under the chosen category; numbers saved before (by anyone) are skipped and counted as duplicates.
     void saveCategoryContacts(rows.map(row => row.phone), category, source).then(totals => {
       if (!totals) { toast.error('నంబర్లు సేవ్ కాలేదు. మళ్ళీ ప్రయత్నించండి'); return; }
-      (totals.saved ? toast.success : toast.info)(duplicateSummary(totals.saved, totals.duplicates));
+      if (!directory) (totals.saved ? toast.success : toast.info)(duplicateSummary(totals.saved, totals.duplicates));
     });
+    return true;
   };
 
   const pickContacts = async () => {
@@ -96,13 +129,14 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
     finally { setPicking(false); }
   };
 
-  /** The phone's exported contacts file (Contacts app → Export → .vcf), any number of contacts. */
-  const loadVcf = async (file: File | undefined) => {
+  /** The phone's exported contacts file (.vcf vCard or .csv), any number of contacts: names + 10-digit mobiles. */
+  const loadFile = async (file: File | undefined) => {
     if (!file) return;
     if (file.size > 5_000_000) { toast.error('ఫైల్ చాలా పెద్దది (5 MB లోపు ఉండాలి)'); return; }
-    const rows = contactsFromVcf(await file.text());
+    const rows = contactsFromFile(file.name, await file.text());
     if (!rows.length) { toast.error('ఈ ఫైల్‌లో సరైన 10 అంకెల మొబైల్ నంబర్లు లేవు'); return; }
-    addNumbers(rows, 'vcf');
+    if (!addNumbers(rows, 'vcf')) return;
+    toast.success(`ఫైల్ నుండి ${rows.length} నంబర్లు లిస్ట్‌లో వచ్చాయి`);
     await afterImport();
   };
 
@@ -120,7 +154,8 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
       toast.error(digits && digits !== 10 ? `${inviteErrorMessage('VALID_MOBILE_REQUIRED')} (మీరు ${digits} అంకెలు ఇచ్చారు)` : inviteErrorMessage('VALID_MOBILE_REQUIRED'));
       return;
     }
-    addNumbers(rows, rows.length > 1 ? 'paste' : 'single'); setPhone(''); setPasted('');
+    if (!addNumbers(rows, rows.length > 1 ? 'paste' : 'single')) return;
+    setPhone(''); setPasted('');
     const only = rows.length === 1 ? rows[0] : undefined;
     if (only && !queue.some(row => row.phone === only.phone && row.sent)) void send({ ...only, sent: false, selected: true });
   };
@@ -187,6 +222,18 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
         className="mb-2 h-12 rounded-md border border-input bg-background px-3 text-base text-foreground">
         {CONTACT_CATEGORIES.map(option => <option key={option.key} value={option.key}>{option.label}</option>)}
       </select>
+      {directory && <>
+        <Label htmlFor={`${id}-village`}>ఊరు / Village (తప్పనిసరి)</Label>
+        <IndiaPlaceInput id={`${id}-village`} value={village} maxLength={80} placeholder="ఉదా: Mancherial"
+          onChange={value => { setVillage(value); setDistrict(''); }}
+          onSelect={point => setDistrict(point.label?.split(' · ')[1]?.trim() ?? '')} />
+        <p className="mb-2 text-xs leading-relaxed text-muted-foreground">
+          {villageName.length >= 2
+            ? `${villageName}${district ? ` · జిల్లా: ${district}` : ''} — ఈ నంబర్లు ఈ ఊరి డైరెక్టరీలో వెంటనే కనిపిస్తాయి`
+            : 'లిస్ట్ నుండి ఊరు ఎంచుకోండి — జిల్లా ఆటోమేటిక్‌గా వస్తుంది'}
+        </p>
+        <ProfessionPicker id={id} profession={profession} other={other} setProfession={setProfession} setOther={setOther} />
+      </>}
       <Label htmlFor={`${id}-phone`}>కొత్తవారి మొబైల్ నంబర్ {picker ? '(టచ్ చేస్తే కాంటాక్ట్స్ తెరుచుకుంటాయి)' : ''}</Label>
       <div className="flex gap-2">
         <Input id={`${id}-phone`} type="tel" inputMode="numeric" value={phone} maxLength={14} placeholder="9XXXXXXXXX"
@@ -198,8 +245,8 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
         ? <Button type="button" variant="outline" className="h-12 gap-2" disabled={picking} onClick={() => void pickContacts()}><Contact aria-hidden="true" />{picking ? 'కాంటాక్ట్స్ తెరుస్తున్నాం…' : 'కాంటాక్ట్స్ నుండి ఎంచుకోండి (ఎంతమంది అయినా)'}</Button>
         : <p className="text-xs leading-relaxed text-muted-foreground">ఈ ఫోన్ / బ్రౌజర్ కాంటాక్ట్ లిస్ట్ తెరవడానికి అనుమతించదు (Android Chrome లో పనిచేస్తుంది). నంబర్ టైప్ చేసి జోడించండి.</p>)}
       {bulkAllowed && <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-md border border-input px-3 text-sm font-medium focus-within:ring-2 focus-within:ring-ring">
-        <FileUp aria-hidden="true" className="size-5" />కాంటాక్ట్స్ ఫైల్ (.vcf) అప్‌లోడ్ చేయండి
-        <input type="file" accept=".vcf,text/vcard,text/x-vcard" className="sr-only" onChange={event => { void loadVcf(event.target.files?.[0]); event.target.value = ''; }} />
+        <FileUp aria-hidden="true" className="size-5" />Upload Contacts (.vcf / .csv) · కాంటాక్ట్స్ ఫైల్ అప్‌లోడ్
+        <input type="file" accept=".vcf,.csv,text/vcard,text/x-vcard,text/csv" className="sr-only" onChange={event => { void loadFile(event.target.files?.[0]); event.target.value = ''; }} />
       </label>}
       {bulk && <>
         <Label htmlFor={`${id}-bulk`} className="mt-2">ఒకేసారి 500 నంబర్ల వరకు పేస్ట్ చేయండి · Bulk paste</Label>
@@ -208,14 +255,7 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
       </>}
     </form>
 
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={`${id}-profession`}>వారి వృత్తి · Profession</Label>
-      <select id={`${id}-profession`} value={profession} onChange={event => setProfession(event.target.value)} className="h-12 rounded-md border border-input bg-background px-3 text-base text-foreground">
-        {INVITE_PROFESSIONS.map(p => <option key={p} value={p}>{p}</option>)}
-        <option value="other">ఇతర వృత్తి · Other</option>
-      </select>
-      {profession === 'other' && <Input aria-label="వృత్తి పేరు" value={other} maxLength={40} placeholder="ఉదా: Tailor" onChange={event => setOther(event.target.value)} />}
-    </div>
+    {!directory && <ProfessionPicker id={id} profession={profession} other={other} setProfession={setProfession} setOther={setOther} />}
 
     {onAutoSend && <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">

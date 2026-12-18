@@ -25,7 +25,7 @@ export function AwardsBox() {
     window.addEventListener('hashchange', check);
     return () => window.removeEventListener('hashchange', check);
   }, []);
-  const competitionOn = useCompetitionEnabled();
+  const competitionOn = useCompetitionEnabled('awards');
   const top = leader.data;
   const scored = (leaders.data ?? []).filter(l => l.score > 0).sort((a, b) => b.score - a.score).slice(0, 2);
   // Admin switched the competition OFF: no winners, voting or banners on the home page.

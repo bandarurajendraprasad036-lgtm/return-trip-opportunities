@@ -4066,6 +4066,12 @@ export type Database = {
       cancel_whatsapp_campaign: { Args: { _id: string }; Returns: boolean }
       lock_bulk_contacts: { Args: never; Returns: boolean }
       save_contacts: { Args: { _phones: string[]; _category: string; _source: string }; Returns: Json }
+      admin_save_directory_contacts: { Args: { _rows: Json; _town: string; _district: string; _category: string; _profession: string }; Returns: Json }
+      my_directory_listings: { Args: never; Returns: Json[] }
+      update_my_directory_listing: {
+        Args: { _id: string; _name: string; _town: string; _district: string; _category: string; _vehicle_type: string | null; _active: boolean }
+        Returns: Json
+      }
       admin_saved_contact_counts: { Args: never; Returns: { category: string; total: number }[] }
       claim_whatsapp_campaign_batch: {
         Args: { _size: number }

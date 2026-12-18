@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
 import { useLanguage } from '@/lib/language';
+import { useCompetitionEnabled } from '@/lib/use-public-settings';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -16,6 +17,7 @@ import { blockProfanity, PROFANITY_MESSAGE } from '@/lib/profanity';
 
 export function ReelsFeed({ preview = false }: { preview?: boolean }) {
   const { data: me } = useMe();
+  const battleOn = useCompetitionEnabled('reelsBattle');
   const language = useLanguage();
   const text = (te: string, en: string) => language === 'en' ? en : te;
   const qc = useQueryClient();
@@ -52,7 +54,7 @@ export function ReelsFeed({ preview = false }: { preview?: boolean }) {
     finally { setBusy(false); }
   }
   return <section className="space-y-3 border-t py-4">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-bold">{text('చిన్న వీడియోలు', 'Reels')}</h2><div className="flex gap-1"><Button asChild variant="outline"><Link to="/reels-battle"><Trophy className="size-4" />{text('పోటీ', 'Battle')}</Link></Button>{!preview && me && !me.block && <Button variant="outline" onClick={() => setAdding(!adding)}><Plus className="size-4" />{text('వీడియో', 'Video')}</Button>}</div></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-bold">{text('చిన్న వీడియోలు', 'Reels')}</h2><div className="flex gap-1">{battleOn && <Button asChild variant="outline"><Link to="/reels-battle"><Trophy className="size-4" />{text('పోటీ', 'Battle')}</Link></Button>}{!preview && me && !me.block && <Button variant="outline" onClick={() => setAdding(!adding)}><Plus className="size-4" />{text('వీడియో', 'Video')}</Button>}</div></div>
     {!preview && !me && <Button asChild variant="outline"><Link to="/auth">{text('లాగిన్', 'Log in')}</Link></Button>}
     {adding && <form className="space-y-3 border-b pb-4" onSubmit={e => { e.preventDefault(); void upload(); }}>
       <Input translate="no" value={caption} onChange={e => setCaption(e.target.value)} placeholder={text('వీడియో గురించి', 'Video caption')} aria-label={text('వీడియో గురించి', 'Video caption')} maxLength={500} disabled={busy} />

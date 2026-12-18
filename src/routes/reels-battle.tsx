@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { AppShell } from '@/components/AppShell';
-import { ReelBattles } from '@/components/ReelBattles';
+import { ReelBattlesPage } from '@/components/ReelBattles';
 
 export const Route = createFileRoute('/reels-battle')({
   head: () => ({ meta: [
@@ -11,5 +11,5 @@ export const Route = createFileRoute('/reels-battle')({
     { property: 'og:type', content: 'website' },
     { name: 'twitter:card', content: 'summary_large_image' },
   ] }),
-  component: () => <AppShell><ReelBattles /></AppShell>,
+  component: () => <AppShell><ReelBattlesPage /></AppShell>,
 });

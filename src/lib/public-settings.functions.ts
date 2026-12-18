@@ -4,10 +4,10 @@ import { LOGIN_CONFIG_KEY, parseLoginConfig, type LoginConfig } from '@/lib/logi
 import { HELP_VIDEO_KEY, parseHelpVideo } from '@/lib/help-video';
 import { BULK_CONTACTS_KEY, parseBulkContacts } from '@/lib/bulk-contacts';
 
-import { COMPETITION_KEY, parseCompetition } from '@/lib/competition';
+import { COMPETITION_KEY, competitionVisibility, parseCompetition, type CompetitionPart } from '@/lib/competition';
 import { RAZORPAY_KEY, parseRazorpay } from '@/lib/razorpay-setting';
 
-export type PublicSettings = { videos: ManagedVideo[]; login: LoginConfig; helpVideo: string; bulkContacts?: boolean; competition?: boolean; razorpay?: boolean };
+export type PublicSettings = { videos: ManagedVideo[]; login: LoginConfig; helpVideo: string; bulkContacts?: boolean; competition?: boolean; competitionParts?: Record<CompetitionPart, boolean>; razorpay?: boolean };
 
 /**
  * Public read of the admin's videos and login switches. app_settings only lets admins read new keys, so this
@@ -24,6 +24,7 @@ export const getPublicSettings = createServerFn({ method: 'GET' }).handler(async
     helpVideo: parseHelpVideo(value(HELP_VIDEO_KEY)),
     bulkContacts: parseBulkContacts(value(BULK_CONTACTS_KEY)),
     competition: parseCompetition(value(COMPETITION_KEY)),
+    competitionParts: competitionVisibility(value(COMPETITION_KEY)),
     razorpay: parseRazorpay(value(RAZORPAY_KEY)),
   };
 });

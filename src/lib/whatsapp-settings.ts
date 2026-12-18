@@ -50,6 +50,23 @@ export const maskKey = (key: string) => key ? `•••• ${key.slice(-4)}` : 
 const CHUNK = 500;
 
 /** Saves numbers under one category (10-digit, numbers already saved are skipped); returns totals or null. */
+/**
+ * Admin bulk add into the village directory: every number under the chosen village (+ district), category and
+ * profession, so searching that village lists them at once. Numbers already listed there are counted as duplicates.
+ */
+export async function saveDirectoryContacts(rows: { phone: string; name: string }[], place: { town: string; district: string }, category: ContactCategory, profession: string) {
+  const totals = { saved: 0, duplicates: 0, invalid: 0 };
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const { data, error } = await supabase.rpc('admin_save_directory_contacts', {
+      _rows: rows.slice(i, i + CHUNK), _town: place.town, _district: place.district, _category: category, _profession: profession,
+    });
+    if (error) return { error: error.message };
+    const result = data as { saved?: number; duplicates?: number; invalid?: number } | null;
+    totals.saved += result?.saved ?? 0; totals.duplicates += result?.duplicates ?? 0; totals.invalid += result?.invalid ?? 0;
+  }
+  return totals;
+}
+
 export async function saveCategoryContacts(phones: string[], category: ContactCategory, source: ContactSource) {
   const totals = { saved: 0, duplicates: 0, invalid: 0 };
   for (let i = 0; i < phones.length; i += CHUNK) {

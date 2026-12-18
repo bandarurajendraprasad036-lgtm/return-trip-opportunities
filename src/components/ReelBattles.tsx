@@ -7,6 +7,7 @@ import type { Database } from '@/integrations/supabase/types';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
 import { useLanguage } from '@/lib/language';
+import { useCompetitionEnabled } from '@/lib/use-public-settings';
 import { bellDateTime } from '@/lib/bell-details';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -54,6 +55,23 @@ function BattleRow({ battle }: { battle: Battle }) {
     {!me && <Button asChild variant="link"><Link to="/auth">{text('ఓటు వేయడానికి లాగిన్', 'Log in to vote')}</Link></Button>}
     {me?.isAdmin && <Button variant="ghost" size="icon" disabled={busy} aria-label={text('పోటీ తొలగించండి', 'Delete battle')} title={text('తొలగించండి', 'Delete')} onClick={async () => { if (!window.confirm(text('పోటీ తొలగించాలా?', 'Delete this battle?'))) return; setBusy(true); try { const result = await supabase.from('reels_battle').delete().eq('id', battle.id); if (result.error) throw result.error; await qc.invalidateQueries({ queryKey: ['battles'] }); } catch { toast.error(text('తొలగించడం కుదరలేదు.', 'Could not delete.')); } finally { setBusy(false); } }}><Trash2 className="size-4" /></Button>}
   </article>;
+}
+
+/** The Reels Battle page: hidden while the admin has the competition (or Reels Battle) switched OFF; admins still manage it. */
+export function ReelBattlesPage() {
+  const { data: me } = useMe();
+  const on = useCompetitionEnabled('reelsBattle');
+  if (on) return <ReelBattles />;
+  if (me?.isAdmin) return <div className="flex flex-col gap-3">
+    <p role="status" className="rounded-lg border border-gold p-3 text-sm leading-relaxed">కాంపిటీషన్ / Reels Battle ఇప్పుడు OFF — ఈ పేజీ అడ్మిన్‌కి మాత్రమే కనిపిస్తోంది.</p>
+    <ReelBattles />
+  </div>;
+  return <section className="flex flex-col items-center gap-3 py-10 text-center">
+    <Trophy className="size-8 text-gold" aria-hidden="true" />
+    <h1 className="text-xl font-bold text-balance">వీడియోల పోటీ ప్రస్తుతం లేదు</h1>
+    <p className="text-pretty leading-relaxed text-muted-foreground">కొత్త పోటీ మొదలైనప్పుడు ఇక్కడ కనిపిస్తుంది.</p>
+    <Button asChild variant="outline"><Link to="/reels">చిన్న వీడియోలు చూడండి · Reels</Link></Button>
+  </section>;
 }
 
 export function ReelBattles() {

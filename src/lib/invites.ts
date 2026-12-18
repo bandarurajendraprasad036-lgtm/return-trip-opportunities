@@ -33,6 +33,11 @@ const ERRORS: Record<string, string> = {
   INVITE_USED: 'ఈ ఆహ్వానం ఇప్పటికే వేరొకరు వాడారు',
   INVITE_EXPIRED: 'ఈ ఆహ్వాన లింక్ గడువు ముగిసింది',
   OWN_INVITE: 'ఇది మీరు పంపిన ఆహ్వానమే',
+  VILLAGE_REQUIRED: 'ముందుగా ఊరు / Village ఎంచుకోండి',
+  NAME_REQUIRED: 'పేరు రాయండి (కనీసం 2 అక్షరాలు)',
+  ALREADY_LISTED_IN_VILLAGE: 'ఈ ఊరిలో ఈ నంబర్ ఇప్పటికే లిస్ట్‌లో ఉంది',
+  LISTING_NOT_FOUND: 'ఈ లిస్టింగ్ మీ ఖాతాలో లేదు',
+  ADMIN_ONLY: 'ఇది అడ్మిన్ మాత్రమే చేయగలరు',
 };
 export function inviteErrorMessage(error: unknown) {
   const text = typeof error === 'string' ? error : error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '';
@@ -47,6 +52,49 @@ export function mobilesFromText(text: string): string[] {
     found.add(match[1]!.replace(/\D/g, ''));
   }
   return [...found];
+}
+
+/** One CSV line into cells ("a","b, c",d → a | b, c | d). */
+function csvCells(line: string): string[] {
+  const cells: string[] = [];
+  let cell = '', quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]!;
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',' || ch === ';' || ch === '\t') { cells.push(cell); cell = ''; }
+    else cell += ch;
+  }
+  cells.push(cell);
+  return cells.map(value => value.trim());
+}
+
+/**
+ * Names and mobiles from a contacts .csv (Google Contacts export, Excel …): one row per line, its first valid mobile.
+ * The name comes from a "Name" column when there is a header, otherwise the first cell that is not a number.
+ */
+export function contactsFromCsv(text: string): { phone: string; name: string }[] {
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(line => line.trim());
+  const header = lines[0] ? csvCells(lines[0]).map(cell => cell.toLowerCase()) : [];
+  const hasHeader = header.some(cell => /name|పేరు|phone|mobile|number|నంబర్/.test(cell)) && !mobilesFromText(lines[0] ?? '').length;
+  const nameAt = hasHeader ? header.findIndex(cell => /^(name|full name|display name|first name|పేరు)$/.test(cell) || cell === 'name') : -1;
+  const seen = new Set<string>();
+  return (hasHeader ? lines.slice(1) : lines).flatMap(line => {
+    const cells = csvCells(line);
+    const phone = mobilesFromText(cells.join(' '))[0];
+    if (!phone || seen.has(phone)) return [];
+    seen.add(phone);
+    const named = nameAt >= 0 ? cells[nameAt] : cells.find(cell => /\p{L}/u.test(cell) && !mobilesFromText(cell).length);
+    return [{ phone, name: (named ?? '').replace(/\s+/g, ' ').trim().slice(0, 60) }];
+  });
+}
+
+/** A contacts file chosen on the phone: .vcf (vCard) or .csv. */
+export function contactsFromFile(fileName: string, text: string) {
+  return /\.csv$/i.test(fileName) || (!/BEGIN:VCARD/i.test(text) && /[,;\t]/.test(text)) ? contactsFromCsv(text) : contactsFromVcf(text);
 }
 
 /** Names and mobiles from a phone's exported contacts file (.vcf): one row per contact, its first valid mobile. */
