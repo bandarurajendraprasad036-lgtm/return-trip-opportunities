@@ -4096,6 +4096,8 @@ export type Database = {
       request_otp_slot: { Args: { _phone: string; _purpose: string }; Returns: Json }
       resolve_admin_alert: { Args: { _id: string }; Returns: undefined }
       village_top: { Args: { _town: string }; Returns: Json }
+      village_vehicle_contacts: { Args: { _town: string; _vehicle?: string | null; _section?: string | null }; Returns: Json[] }
+      my_existing_number_status: { Args: never; Returns: Json }
       award_board: { Args: { _category: string; _state?: string }; Returns: Json }
       award_leaders: { Args: Record<PropertyKey, never>; Returns: Json }
       award_profile: { Args: { _uid: string }; Returns: Json }

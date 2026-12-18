@@ -146,8 +146,9 @@ export function AdminVillageListings() {
     </div>
 
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor={`${id}-paste`}>బల్క్ పేస్ట్ · Bulk paste (పేరు + నంబర్, ఒక్కో లైన్‌లో)</Label>
-      <Textarea id={`${id}-paste`} rows={4} value={pasted} onChange={e => setPasted(e.target.value.slice(0, 250000))} placeholder={'Ravi 9848012345\n+91 91234 56780 Sita\n8XXXXXXXXX'} className="text-base" />
+      <Label htmlFor={`${id}-paste`}>బల్క్ పేస్ట్ · Bulk paste (పేరు + నంబర్, నంబర్ + పేరు, లేదా నంబర్ మాత్రమే — ఒక్కో లైన్‌లో)</Label>
+      <Textarea id={`${id}-paste`} rows={4} value={pasted} aria-describedby={`${id}-paste-hint`} onChange={e => setPasted(e.target.value.slice(0, 250000))} placeholder={'Ravi 9848012345\n9123456780 Sita\n9876543210'} className="text-base" />
+      <p id={`${id}-paste-hint`} className="text-sm leading-relaxed text-muted-foreground">పేరు లేకపోతే "Driver / Member" గా సేవ్ అవుతుంది. ఇదే ఊరిలో ఇప్పటికే ఉన్న నంబర్లు ఆటోమేటిక్‌గా వదిలేస్తాం.</p>
       <Button type="button" variant="outline" className="h-11" disabled={!pasted.trim()} onClick={addPasted}>పేస్ట్ చేసినవి లిస్ట్‌లో జోడించు</Button>
     </div>
     {fileImportOn && <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-md border border-input px-3 text-sm font-medium focus-within:ring-2 focus-within:ring-ring">

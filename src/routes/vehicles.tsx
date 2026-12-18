@@ -17,6 +17,7 @@ import { VehicleDemandBell } from '@/components/VehicleDemandBell';
 import { useMasterArea } from '@/lib/master-area';
 import { BELL_BOARD_REFRESH_MS } from '@/lib/bell-board-refresh';
 import { IncomingBellList } from '@/components/IncomingBellList';
+import { VillageVehicleContacts } from '@/components/VillageVehicleContacts';
 import { useAlongRoute } from '@/lib/use-along-route';
 import { GOODS_CAPACITY_CATEGORIES, GOODS_CAPACITY_HINT } from '@/lib/load-options';
 import { useLanguage } from '@/lib/language';
@@ -53,6 +54,7 @@ function Vehicles() {
     {isPending && <p role="status">వస్తున్నాయి · Loading</p>}{isError && <Button onClick={() => void refetch()}>మళ్లీ చూడండి · Retry</Button>}
     <p translate="no" className="text-sm">{from}</p>
     {(display.showCatalog || categories.length > 0) && <ul className="space-y-2">{categoryNames(display.showCatalog ? catalog : [], categories).map(name => <li key={name} className="flex items-center justify-between gap-3 rounded-lg border bg-card p-3"><div className="min-w-0"><p className="text-lg font-bold" translate="no">{byCapacity ? `${name} 🔔` : name}</p><p className="text-sm text-muted-foreground">{paid ? 'వాహన రకం మాత్రమే; ఈ ఎంపికకు నమోదైన వాహనం లేదు · Category, not an available listing' : 'వాహన రకం మాత్రమే'}</p></div><VehicleDemandBell category={search.category} from={from} to={search.to} vehicle={name} date={instant ? undefined : date || undefined} /></li>)}</ul>}
+    <VillageVehicleContacts town={from} section={search.category} />
     <IncomingBellList section={search.category} />
     {rows.map(post => <PostCard key={post.id} post={post} meId={me?.id} />)}
     <AddCategoryBox label={byCapacity ? '+ Add Category' : 'కేటగిరి చేర్చండి'} section={search.category} placeholder={byCapacity ? GOODS_CAPACITY_HINT[language] ?? GOODS_CAPACITY_HINT['en'] : undefined} />

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { categoryBellValue, categoryLabel, subCategories, useAppCategories } from '@/lib/app-categories';
 import { useMasterArea } from '@/lib/master-area';
 import { useServiceRequest } from '@/lib/use-service-request';
+import { VillageVehicleContacts } from '@/components/VillageVehicleContacts';
 
 export const Route = createFileRoute('/categories/$id')({
   head: () => ({ meta: [
@@ -47,6 +48,7 @@ function CategoryPage() {
             : <VehicleDemandBell category={row.kind} from={area} to="" vehicle={categoryLabel(row)} />}
         </li>)}
       </ul>}
+    {subs.some(row => row.kind !== 'service') && <VillageVehicleContacts town={area} />}
     <BellPaymentNotice open={paymentOpen} onOpenChange={setPaymentOpen} />
   </section>;
 }
