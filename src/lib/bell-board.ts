@@ -27,9 +27,7 @@ export const BELL_BOARD_SECTIONS: BellBoardSection[] = [
   'service-wanted',
 ];
 
-export function displayBellArea(section: BellBoardSection, area: string): string {
-  if (section !== 'returns') return area;
-  const parts = area.split('→').map(part => part.trim());
-  if (parts.length !== 2 || !parts[0] || !parts[1]) return area;
-  return `${parts[1]} → ${parts[0]}`;
+/** Every section shows the route exactly as typed in From / To, for vehicle owners and traders alike. */
+export function displayBellArea(_section: BellBoardSection, area: string): string {
+  return area;
 }
