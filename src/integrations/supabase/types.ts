@@ -231,14 +231,20 @@ export type Database = {
         Row: {
           active: boolean
           category: string
+          claimed_at: string | null
+          claimed_by: string | null
           consent: boolean
+          contact_category: string | null
           created_at: string
           created_by: string | null
+          district: string | null
           id: string
           kind: string
           name: string
           phone: string
+          source: string
           town: string
+          updated_at: string
           vehicle_type: string | null
         }
         Insert: {

@@ -92,6 +92,17 @@ export function contactsFromCsv(text: string): { phone: string; name: string }[]
   });
 }
 
+/** Pasted lines such as "Ravi 98480 12345" or "9848012345, Sita": each mobile once, with the words on its line as the name. */
+export function contactsFromPaste(text: string): { phone: string; name: string }[] {
+  const seen = new Set<string>();
+  return text.split(/\r?\n/).flatMap(line => mobilesFromText(line).map(phone => ({ phone, line }))).flatMap(({ phone, line }) => {
+    if (seen.has(phone)) return [];
+    seen.add(phone);
+    const name = line.replace(/(?:\+|00)?91[\s-]?|\d[\d\s-]{8,}\d|\d/g, ' ').replace(/[,;|:\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+    return [{ phone, name: mobilesFromText(line).length > 1 ? '' : name }];
+  });
+}
+
 /** A contacts file chosen on the phone: .vcf (vCard) or .csv. */
 export function contactsFromFile(fileName: string, text: string) {
   return /\.csv$/i.test(fileName) || (!/BEGIN:VCARD/i.test(text) && /[,;\t]/.test(text)) ? contactsFromCsv(text) : contactsFromVcf(text);
