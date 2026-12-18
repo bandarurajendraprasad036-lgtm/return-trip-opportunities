@@ -36,6 +36,8 @@ import { AdminNotificationRules } from "@/components/AdminNotificationRules";
 import { ProviderContacts } from "@/components/ProviderContacts";
 import { DashboardChat } from "@/components/DashboardChatView";
 import { CallManager } from "@/components/CallManager";
+import { AdminFold, AdminFoldSearch } from "@/components/AdminFold";
+import { AdminTestBell } from "@/components/AdminTestBell";
 import { z } from "zod";
 import { parseDashboardList, type DashboardList } from "@/lib/dashboard-counts";
 
@@ -219,20 +221,24 @@ function Admin() {
         </div>
       </div>
 
-      <AdminBulkContactsSwitch />
-      <AdminCompetitionSwitch />
+      <AdminTestBell />
 
-      <AdminInbox />
-      <AdminBellNotifications />
-      <AdminMemberContacts />
-      <AdminAboutVideos />
-      <AdminHelpVideo />
-      <AdminHomeAnnouncements />
-      <AdminPlansEditor />
-      <AdminCategoriesManager />
-      <AdminAwardCategories />
-      <AdminVillageListings />
-      <AdminPlanGrant />
+      <AdminFoldSearch>
+      <AdminFold title="బల్క్ కాంటాక్ట్స్ ON/OFF · Bulk contacts" keywords="numbers నంబర్లు switch"><AdminBulkContactsSwitch /></AdminFold>
+      <AdminFold title="కాంపిటీషన్ ON/OFF · Competition" keywords="awards voting ఓటింగ్ అవార్డులు reels popup"><AdminCompetitionSwitch /></AdminFold>
+
+      <AdminFold title="ఇన్‌బాక్స్ · Inbox" keywords="messages మెసేజ్ chat చాట్"><AdminInbox /></AdminFold>
+      <AdminFold title="గంట నోటిఫికేషన్లు · Bell notifications" keywords="bell గంట notice"><AdminBellNotifications /></AdminFold>
+      <AdminFold title="సభ్యుల నంబర్లు · Member contacts" keywords="members phone ఫోన్"><AdminMemberContacts /></AdminFold>
+      <AdminFold title="About వీడియోలు · About videos" keywords="video వీడియో"><AdminAboutVideos /></AdminFold>
+      <AdminFold title="హెల్ప్ వీడియో · Help video" keywords="video వీడియో సహాయం"><AdminHelpVideo /></AdminFold>
+      <AdminFold title="హోమ్ ప్రకటనలు · Home announcements" keywords="home హోమ్ announcement"><AdminHomeAnnouncements /></AdminFold>
+      <AdminFold title="ప్లాన్లు · Plans" keywords="plan price ధర 749 349 membership"><AdminPlansEditor /></AdminFold>
+      <AdminFold title="కేటగిరీలు · Categories" keywords="category కేటగిరీ"><AdminCategoriesManager /></AdminFold>
+      <AdminFold title="అవార్డ్ కేటగిరీలు · Award categories" keywords="award అవార్డు competition"><AdminAwardCategories /></AdminFold>
+      <AdminFold title="ఊరి నంబర్లు · Village listings" keywords="village ఊరు listings numbers నంబర్లు"><AdminVillageListings /></AdminFold>
+      <AdminFold title="ప్లాన్ / అడ్మిన్ పవర్ ఇవ్వండి · Plan grant" keywords="prime ప్రైమ్ permanent 749 admin అడ్మిన్ grant"><AdminPlanGrant /></AdminFold>
+      <AdminFold title="వాట్సాప్ ఆహ్వానాలు · WhatsApp invite" keywords="whatsapp invite ఆహ్వానం bulk">
       <InviteWhatsApp bulk onAutoSend={autoSendWhatsApp} defaultMessage={ADMIN_WHATSAPP_DEFAULT_MESSAGE}
         onSchedule={async (phones, message, sendAt) => {
           if (!me) return false;
@@ -241,10 +247,12 @@ function Admin() {
           return saved;
         }}
         title="అడ్మిన్: వాట్సాప్ ద్వారా కొత్తవారిని ఆహ్వానించండి (500 నంబర్ల వరకు)" />
-      <AdminWhatsAppCampaigns />
-      <AdminListDeletes />
+      </AdminFold>
+      <AdminFold title="వాట్సాప్ క్యాంపెయిన్లు · WhatsApp campaigns" keywords="whatsapp schedule షెడ్యూల్"><AdminWhatsAppCampaigns /></AdminFold>
+      <AdminFold title="లిస్ట్ తొలగింపులు · List deletes" keywords="delete తొలగించు"><AdminListDeletes /></AdminFold>
 
       {/* 1. అడ్మిన్ నోట్స్ / స్క్రిప్ట్ ఎడిటర్ */}
+      <AdminFold title="అడ్మిన్ నోట్స్ / స్క్రిప్ట్ · Admin notes" keywords="notes script">
       <section className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
         <div className="flex items-center justify-between gap-2">
           <p className="flex items-center gap-1 font-bold">
@@ -263,19 +271,21 @@ function Admin() {
           <p className="whitespace-pre-wrap text-xs">{adminScript || "అడ్మిన్ నోట్స్ రాయడానికి Edit నొక్కండి."}</p>
         )}
       </section>
+      </AdminFold>
 
       {/* 2. జిల్లా / రాష్ట్రం / దేశవ్యాప్త ప్రాంతీయ నోటిఫికేషన్లు */}
-      <AdminRegionalBroadcast />
+      <AdminFold title="ప్రాంతీయ నోటిఫికేషన్లు · Regional broadcast" keywords="district జిల్లా state రాష్ట్రం notification"><AdminRegionalBroadcast /></AdminFold>
 
       {/* యాప్‌లోని ఏ రాతనైనా మార్చడం / దాచడం */}
-      <AdminDashboardNotices />
-      <AdminTextEditor />
-      <AdminListsEditor />
-      <AdminPlacesEditor />
-      <AdminNotificationSettings />
-      <AdminNotificationRules />
+      <AdminFold title="డ్యాష్‌బోర్డ్ నోటీసులు · Dashboard notices" keywords="dashboard notice"><AdminDashboardNotices /></AdminFold>
+      <AdminFold title="యాప్ రాతలు మార్చండి · Text editor" keywords="text రాత edit hide దాచు"><AdminTextEditor /></AdminFold>
+      <AdminFold title="లిస్ట్‌లు · Lists editor" keywords="list లిస్ట్"><AdminListsEditor /></AdminFold>
+      <AdminFold title="ఊర్లు / ప్రాంతాలు · Places editor" keywords="places ఊరు village"><AdminPlacesEditor /></AdminFold>
+      <AdminFold title="నోటిఫికేషన్ సెట్టింగ్స్ · Notification settings" keywords="notification bell గంట"><AdminNotificationSettings /></AdminFold>
+      <AdminFold title="నోటిఫికేషన్ నియమాలు · Notification rules" keywords="notification rules bell గంట limit లిమిట్"><AdminNotificationRules /></AdminFold>
 
       {/* 3. యూజర్ డ్యాష్‌బోర్డ్ స్క్రిప్ట్ ఎడిటర్ */}
+      <AdminFold title="యూజర్ డ్యాష్‌బోర్డ్ స్క్రిప్ట్ · User notice" keywords="user script notice">
       <section className="space-y-2 rounded-xl border bg-card p-3">
         <p className="flex items-center gap-1 font-bold">
           <FileEdit className="size-4" /> యూజర్ డ్యాష్‌బోర్డ్ స్క్రిప్ట్ (User Notice)
@@ -283,8 +293,10 @@ function Admin() {
         <textarea rows={3} value={userScript} onChange={(e) => setUserScript(e.target.value)} placeholder="యూజర్ డ్యాష్‌బోర్డ్ పైన కనిపించాల్సిన నోటీసు..." className="w-full rounded-md border bg-background p-2 text-xs" />
         <Button size="sm" onClick={() => void saveUserScript()}>యూజర్ స్క్రిప్ట్ సేవ్ చేయండి</Button>
       </section>
+      </AdminFold>
 
       {/* 4. రొటేటింగ్ సర్వీస్ కేటగిరీలు */}
+      <AdminFold title="రొటేటింగ్ సర్వీస్ కేటగిరీలు · Rotating categories" keywords="category కేటగిరీ rare">
       <section className="space-y-2 rounded-xl border bg-card p-3">
         <p className="font-bold">📋 రొటేటింగ్ సర్వీస్ కేటగిరీలు (ఎన్నైనా యాడ్ చేయండి)</p>
         <div className="flex gap-1.5">
@@ -305,8 +317,10 @@ function Admin() {
           ))}
         </div>
       </section>
+      </AdminFold>
 
       {/* 5. డైరెక్ట్ ఫోన్ & వీడియో కాల్ నంబర్లు */}
+      <AdminFold title="డైరెక్ట్ ఫోన్ & వీడియో కాల్ నంబర్లు · Direct numbers" keywords="phone call video కాల్">
       <section className="space-y-2 rounded-xl border bg-card p-3">
         <p className="font-bold">📞 డైరెక్ట్ ఫోన్ & వీడియో కాల్ నంబర్లు</p>
         <div className="grid grid-cols-2 gap-1.5">
@@ -339,11 +353,13 @@ function Admin() {
           ))}
         </div>
       </section>
+      </AdminFold>
 
       {/* 6. 5 నంబర్ల రిఫరల్ ఆమోదం */}
-      <ProviderContacts admin />
+      <AdminFold title="5 నంబర్ల రిఫరల్ ఆమోదం · Referral approval" keywords="referral రిఫరల్ provider"><ProviderContacts admin /></AdminFold>
 
       {/* 7. అన్ని ప్రకటనలు (Edit / Delete) */}
+      <AdminFold title={`ఇటీవలి ప్రకటనలు (${data?.posts.length ?? 0}) · Recent posts`} keywords="posts పోస్టులు edit delete">
       <section className="space-y-2 rounded-xl border bg-card p-3">
         <p className="font-bold">🗂️ ఇటీవలి ప్రకటనలు ({data?.posts.length ?? 0})</p>
         {(data?.posts ?? []).map((p: any) => (
@@ -379,6 +395,8 @@ function Admin() {
           </div>
         ))}
       </section>
+      </AdminFold>
+      </AdminFoldSearch>
     </div>
   );
 }
