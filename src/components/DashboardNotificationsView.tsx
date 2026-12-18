@@ -14,6 +14,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { MessageCircle } from "lucide-react";
 import { freeWorkLabel } from "@/lib/free-work";
 import { PrivateBellDisplay } from '@/components/PrivateBellDisplay';
+import { CommunityAskActions, CommunityReadyNumbers } from '@/components/CommunityNotice';
 
 // A bell notice opens the ringer's work and area (never private identity) with a chat button.
 function BellNoticeDetails({ notice }: { notice: { ringer: string; category: string; area: string } }) {
@@ -92,6 +93,8 @@ export function DashboardNotifications() {
           {(n.vehicle_bell || n.post?.module === 'vehicle' || n.message.includes(' → ')) && <PrivateBellDisplay />}
           {n.message.includes('సువర్ణావకాశం') && <a href="/dashboard#award-join" className="mx-1 inline-flex min-h-11 items-center rounded-md bg-primary px-4 font-bold text-primary-foreground">ఇప్పుడే జాయిన్ అవ్వండి</a>}
           {n.post && n.post.module !== 'vehicle' && <PostCard post={n.post} meId={me?.id} highlight />}
+          {n.community_ask && <CommunityAskActions ask={n.community_ask} />}
+          {n.community_ready && <CommunityReadyNumbers ask={n.community_ready} />}
           {(() => { const bell = bells.find(b => b.notification_id === n.id); return bell ? <BellNoticeDetails notice={bell} /> : null; })()}
         </div>
       ))}</section>; })}

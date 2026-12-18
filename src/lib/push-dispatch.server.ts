@@ -52,7 +52,7 @@ export async function dispatchPush() {
     const [device, prefs, notice, eligibility, sound] = await Promise.all([
       db.from('push_devices').select('token,sound_enabled').eq('id', row.device_id).maybeSingle(),
       db.from('notification_preferences').select('*').eq('user_id', row.user_id).maybeSingle(),
-      db.from('notifications').select('id,is_read,message,vehicle_bell,post_id').eq('id', row.notification_id).maybeSingle(),
+      db.from('notifications').select('id,is_read,message,vehicle_bell,post_id,community_ask,community_ready').eq('id', row.notification_id).maybeSingle(),
       db.rpc('notification_delivery_allowed', { _user: row.user_id, _notice: row.notification_id }),
       db.rpc('notice_sound', { _notice: row.notification_id }),
     ]);

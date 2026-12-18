@@ -1997,6 +1997,8 @@ export type Database = {
           bell_demand: string | null
           call_event: string | null
           chat_message_id: string | null
+          community_ask: string | null
+          community_ready: string | null
           created_at: string
           id: string
           is_read: boolean
@@ -2015,6 +2017,8 @@ export type Database = {
           bell_demand?: string | null
           call_event?: string | null
           chat_message_id?: string | null
+          community_ask?: string | null
+          community_ready?: string | null
           created_at?: string
           id?: string
           is_read?: boolean
@@ -2032,6 +2036,8 @@ export type Database = {
           bell_demand?: string | null
           call_event?: string | null
           chat_message_id?: string | null
+          community_ask?: string | null
+          community_ready?: string | null
           created_at?: string
           id?: string
           is_read?: boolean
@@ -4096,7 +4102,12 @@ export type Database = {
       request_otp_slot: { Args: { _phone: string; _purpose: string }; Returns: Json }
       resolve_admin_alert: { Args: { _id: string }; Returns: undefined }
       village_top: { Args: { _town: string }; Returns: Json }
-      village_vehicle_contacts: { Args: { _town: string; _vehicle?: string | null; _section?: string | null }; Returns: Json[] }
+      reveal_village_contacts: { Args: { _town: string; _kind: string; _category?: string | null; _section?: string | null; _next?: boolean }; Returns: Json }
+      record_contact_share: { Args: { _town: string; _kind: string; _category?: string | null; _section?: string | null }; Returns: boolean }
+      submit_village_contact: { Args: { _town: string; _kind: string; _category: string; _name: string; _phone: string; _ask?: string | null }; Returns: Json }
+      my_community_ask_numbers: { Args: { _ask: string }; Returns: Json }
+      set_community_notices_muted: { Args: { _muted: boolean }; Returns: boolean }
+      my_community_notices_muted: { Args: never; Returns: boolean }
       my_existing_number_status: { Args: never; Returns: Json }
       award_board: { Args: { _category: string; _state?: string }; Returns: Json }
       award_leaders: { Args: Record<PropertyKey, never>; Returns: Json }
