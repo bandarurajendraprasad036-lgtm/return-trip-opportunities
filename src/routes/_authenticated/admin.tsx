@@ -18,6 +18,7 @@ import { AdminBellNotifications } from "@/components/AdminBellNotifications";
 import { AdminInbox } from "@/components/AdminInbox";
 import { AdminAboutVideos } from "@/components/AdminAboutVideos";
 import { AdminHelpVideo } from "@/components/AdminHelpVideo";
+import { AdminWhatsAppTemplates } from "@/components/AdminWhatsAppTemplates";
 import { AdminPlansEditor } from "@/components/AdminPlansEditor";
 import { AdminCategoriesManager } from "@/components/AdminCategoriesManager";
 import { AdminVillageListings } from "@/components/AdminVillageListings";
@@ -231,7 +232,8 @@ function Admin() {
       <AdminFold title="గంట నోటిఫికేషన్లు · Bell notifications" keywords="bell గంట notice"><AdminBellNotifications /></AdminFold>
       <AdminFold title="సభ్యుల నంబర్లు · Member contacts" keywords="members phone ఫోన్"><AdminMemberContacts /></AdminFold>
       <AdminFold title="About వీడియోలు · About videos" keywords="video వీడియో"><AdminAboutVideos /></AdminFold>
-      <AdminFold title="హెల్ప్ వీడియో · Help video" keywords="video వీడియో సహాయం"><AdminHelpVideo /></AdminFold>
+      <AdminFold title="వాట్సాప్ వీడియో లింక్‌లు (YouTube) · WhatsApp video links" keywords="video వీడియో youtube యూట్యూబ్ link లింక్ whatsapp వాట్సాప్ wasender hi menu మెనూ template రిటర్న్ login లాగిన్"><AdminWhatsAppTemplates /></AdminFold>
+  <AdminFold title="హెల్ప్ వీడియో · Help video" keywords="video వీడియో సహాయం"><AdminHelpVideo /></AdminFold>
       <AdminFold title="హోమ్ ప్రకటనలు · Home announcements" keywords="home హోమ్ announcement"><AdminHomeAnnouncements /></AdminFold>
       <AdminFold title="ప్లాన్లు · Plans" keywords="plan price ధర 749 349 membership"><AdminPlansEditor /></AdminFold>
       <AdminFold title="కేటగిరీలు · Categories" keywords="category కేటగిరీ"><AdminCategoriesManager /></AdminFold>
