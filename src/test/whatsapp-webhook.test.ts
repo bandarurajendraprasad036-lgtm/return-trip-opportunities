@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { classify, cleanAnswer } from '../../api/whatsapp-webhook';
+import { WHERE_REPLY, classify, cleanAnswer, withSiteLink } from '../../api/whatsapp-webhook';
 import { sendAllRotating, sendWithFailover } from '../../api/_whatsapp-config';
-import { onboardingMessage } from '../../api/_onboarding';
+import { onboardingMessage, registerHelpText } from '../../api/_onboarding';
 
 describe('WhatsApp auto-reply rules', () => {
   it('answers greetings and first messages with the welcome menu', () => {
@@ -16,6 +16,23 @@ describe('WhatsApp auto-reply rules', () => {
     expect(classify('Ok 👍', false)).toBe('ok');
     expect(classify('STOP', true)).toBe('opt_out');
     expect(classify('no.', false)).toBe('opt_out');
+  });
+
+  it('answers registration / link / download questions and "which town?"', () => {
+    for (const text of ['నేను ఎలా రిజిస్ట్రేషన్ చేసుకోవాలి గాయత్రి వన్', 'రిజిస్ట్రేషన్', 'గాయత్రి వన్ లింక్', 'డౌన్లోడ్', 'డౌన్‌లోడ్', 'Register', 'Join cheyali', 'ఎలా?'])
+      expect(classify(text, false)).toBe('register');
+    for (const text of ['మీది ఏ ఊరు', 'మీరు ఎక్కడ ఉంటారు?', 'where are you from']) expect(classify(text, false)).toBe('where');
+    // Existing replies keep priority.
+    expect(classify('8', false)).toBe('menu_8');
+    expect(classify('పోస్ట్ ఎలా పెట్టాలి?', false)).toBe('dont_know');
+    expect(classify('కరీంనగర్', false)).toBe('none');
+  });
+
+  it('puts the site link in every reply', () => {
+    expect(withSiteLink('ధన్యవాదాలు')).toContain('https://gayatrione.com');
+    expect(withSiteLink('see https://www.gayatrione.com/?setup=9876543210')).toBe('see https://www.gayatrione.com/?setup=9876543210');
+    expect(WHERE_REPLY).toContain('మంచిర్యాల (తెలంగాణ)');
+    expect(registerHelpText('9876543210')).toContain('/?setup=9876543210');
   });
 });
 

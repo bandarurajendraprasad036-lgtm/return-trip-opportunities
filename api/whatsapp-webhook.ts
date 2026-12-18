@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 // The `.js` extension is required: Vercel runs these functions as plain ES modules.
 import { accountForMobile, supabaseAdmin, toIndianMobile } from './send-whatsapp.js';
 import { MENU_TITLES, REFERRAL_ASK, hiReplyText, isMenuChoice, mainThenBulkKeys, menuReplyText, paymentLinkText, readTemplates, referralThanks, sendWithFailover, vehicleGuideText, type MenuChoice } from './_whatsapp-config.js';
-import { registeredMessage } from './_onboarding.js';
+import { registerHelpText, registeredMessage } from './_onboarding.js';
 import { ASK_NEED, NEED_LIMIT, helpFoundText, helpListedText, helpThanks, needQueuedText } from './_community-help.js';
 
 const YES_WORDS = new Set(['yes', 'yess', 'yes sir', 'ఎస్', 'అవును', 'అవునండి']);
@@ -16,7 +16,12 @@ const MAX_BODY = 1000;
 const PAY_WORDS = new Set(['pay', 'payment', 'subscribe', '749', 'చందా', 'పేమెంట్', 'పే']);
 const DONT_KNOW = new Set(['తెలియదు', 'తెలీదు', 'teliyadu', 'teliyadhu', 'telidu', 'how']);
 
-type Reply = 'hi' | `menu_${MenuChoice}` | 'pay' | 'dont_know' | 'referrals' | 'ok' | 'yes' | 'opt_out' | 'none';
+// Matched inside the message ("నేను ఎలా రిజిస్ట్రేషన్ చేసుకోవాలి", "Gayatri One link pampandi" …).
+const REGISTER_PARTS = ['రిజిస్ట్రేషన్', 'రిజిస్టర్', 'రిజిస్ట్రేశన్', 'register', 'registration', 'జాయిన్', 'join', 'లింక్', 'link', 'డౌన్లోడ్', 'డౌన్ లోడ్', 'download', 'ఇన్స్టాల్', 'install'];
+const REGISTER_WORDS = new Set(['ఎలా', 'ela', 'yela']);
+const WHERE_PARTS = ['ఏ ఊరు', 'ఏ ఊరి', 'ఏ ఊర్', 'ఎక్కడ', 'where', 'ekkada', 'e ooru'];
+
+type Reply = 'hi' | `menu_${MenuChoice}` | 'pay' | 'dont_know' | 'register' | 'where' | 'referrals' | 'ok' | 'yes' | 'opt_out' | 'none';
 
 /** 10-digit Indian mobiles in a message ("98765 43210", "+91-9876543210" …), at most 10, each once. */
 export function extractPhones(text: string) {
@@ -39,15 +44,18 @@ export function replyWord(text: string) {
 }
 
 export function classify(text: string, firstMessage: boolean): Reply {
-  // "1️⃣" (keycap emoji) counts as "1".
-  const word = replyWord(text.replace(/[\uFE0F\u20E3]/g, ''));
+  // "1️⃣" (keycap emoji) counts as "1"; "డౌన్‌లోడ్" (with the invisible joiner) matches "డౌన్లోడ్".
+  const word = replyWord(text.replace(/[\uFE0F\u20E3\u200C\u200D]/g, ''));
   const first = word.split(' ')[0] ?? '';
+  const words = word.split(' ');
   if (OPT_OUT.has(word)) return 'opt_out';
   if (word === 'ok' || word === 'okay' || word === 'ఓకే' || word.startsWith('ok ')) return 'ok';
   if (YES_WORDS.has(word)) return 'yes';
   if (isMenuChoice(word)) return `menu_${word}`;
   if (PAY_WORDS.has(word) || PAY_WORDS.has(first) || word.includes('పేమెంట్ చేస్తా')) return 'pay';
   if (DONT_KNOW.has(word) || DONT_KNOW.has(first) || word.includes('ఎలా పెట్టాలి')) return 'dont_know';
+  if (WHERE_PARTS.some(part => word.includes(part))) return 'where';
+  if (REGISTER_PARTS.some(part => word.includes(part)) || words.some(token => REGISTER_WORDS.has(token))) return 'register';
   if (extractPhones(text).length) return 'referrals';
   if (GREETINGS.has(word) || GREETINGS.has(word.split(' ')[0] ?? '') || firstMessage) return 'hi';
   return 'none';
@@ -58,6 +66,33 @@ type Send = (text: string) => Promise<void>;
 
 const ASK_TOWN = '👉 మిమ్మల్ని రిజిస్టర్ చేయడానికి — మీ ఊరి పేరు ఏమిటి? (ఉదా: కాకినాడ, రాంనగర్)';
 const ASK_WORK = 'ధన్యవాదాలు 🙏 మీరు చేసే పని (వృత్తి) ఏమిటి?\nఉదా: ఎలక్ట్రీషియన్, ప్లంబర్, డ్రైవర్, లారీ ఓనర్, మేసన్, బిజినెస్';
+
+const SITE = 'https://gayatrione.com';
+export const WHERE_REPLY = `నమస్కారం అన్నయ్యా! మాది మంచిర్యాల (తెలంగాణ), కానీ మా గాయత్రి వన్ (${SITE}) సేవలు అన్ని ఊర్లలో పనిచేస్తాయి. మీ ఊరు పేరు చెప్పండి, మీ ఊరి పనుల వివరాలు పంపుతాము`;
+const FALLBACK_REPLY = `నమస్కారం అన్నయ్యా 🙏 గాయత్రి వన్ కి స్వాగతం!\n👉 రిజిస్ట్రేషన్ కోసం "రిజిస్ట్రేషన్" అని, సేవల మెనూ కోసం "Hi" అని పంపండి.\n\n🌐 ${SITE}`;
+const FALLBACK_GAP_HOURS = 6;
+
+/** Every reply carries the site link. */
+export const withSiteLink = (text: string) => text.includes('gayatrione.com') ? text : `${text}\n\n🌐 ${SITE}`;
+
+/**
+ * "రిజిస్ట్రేషన్" / "మీది ఏ ఊరు": half-way registrations hear the pending question again; anyone whose town we
+ * don't know yet is asked it (that answer continues the normal registration: work → account → setup link).
+ */
+async function askTownIfMissing(db: SupabaseClient, mobile: string, stage: Stage | undefined, town: string | null, reply: Send, askAloud: boolean) {
+  if (stage === 'ask_town' || stage === 'ask_work') { if (askAloud || stage === 'ask_work') await reply(stage === 'ask_town' ? ASK_TOWN : ASK_WORK); return; }
+  if (town) return;
+  await db.from('whatsapp_onboarding').upsert({ phone: mobile, stage: 'ask_town', updated_at: new Date().toISOString() }, { onConflict: 'phone' });
+  if (askAloud) await reply(ASK_TOWN);
+}
+
+/** A message we have no answer for: a short help line with the link, at most once every 6 hours per number. */
+async function fallbackReply(db: SupabaseClient, mobile: string, reply: Send) {
+  const since = new Date(Date.now() - FALLBACK_GAP_HOURS * 3_600_000).toISOString();
+  const recent = await db.from('whatsapp_inbound').select('message_id', { count: 'exact', head: true }).eq('phone', mobile).eq('reply_kind', 'none').gte('created_at', since);
+  // This message is already logged, so 1 means it is the first unanswered one in the window.
+  if ((recent.count ?? 0) <= 1) await reply(FALLBACK_REPLY);
+}
 
 /** A town or work answer: 2-60 characters with at least one letter, no links. */
 export function cleanAnswer(text: string) {
@@ -252,7 +287,7 @@ export default async function handler(req: any, res: any) {
 
       // Main SIM first (the person wrote to it); if it is blocked or fails, SIM 2-10 in turn.
       const reply = async (text: string) => {
-        const sent = await sendWithFailover(await mainThenBulkKeys(db), message.mobile, text);
+        const sent = await sendWithFailover(await mainThenBulkKeys(db), message.mobile, withSiteLink(text));
         if (!sent.ok) console.error('[whatsapp-webhook] reply failed', sent.error);
       };
       const onboarding = await db.from('whatsapp_onboarding').select('stage, town, need_asked_at').eq('phone', message.mobile).maybeSingle();
@@ -278,6 +313,15 @@ export default async function handler(req: any, res: any) {
         await reply(paymentLinkText(message.mobile));
       } else if (kind === 'dont_know') {
         await reply(vehicleGuideText(await readTemplates(db)));
+      } else if (kind === 'register') {
+        // Setup link with their number + yellow bell steps → guide video and menu → their town (if not known yet).
+        await reply(registerHelpText(message.mobile));
+        await reply(hiReplyText(await readTemplates(db)));
+        await askTownIfMissing(db, message.mobile, stage, onboarding.data?.town as string | null, reply, true);
+      } else if (kind === 'where') {
+        // The reply itself asks for their town.
+        await reply(WHERE_REPLY);
+        await askTownIfMissing(db, message.mobile, stage, onboarding.data?.town as string | null, reply, false);
       } else if (kind === 'referrals' && (stage === 'registered' || (!stage && await existingAccount(db, message.mobile)))) {
         await saveReferrals(db, message.mobile, message.text, reply);
       } else if (kind === 'hi' || kind === 'referrals' || (kind === 'yes' && !stage)) {
@@ -289,6 +333,8 @@ export default async function handler(req: any, res: any) {
         await menuOnboarding(db, message.mobile, stage, choice, reply);
       } else if (stage === 'ask_town' || stage === 'ask_work') {
         await continueOnboarding(db, message.mobile, stage, message.text, reply);
+      } else if (kind === 'none') {
+        await fallbackReply(db, message.mobile, reply);
       }
       handled.push(kind);
     }
