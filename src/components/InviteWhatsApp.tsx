@@ -11,7 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
 import { INVITE_PROFESSIONS, contactsFromFile, inviteErrorMessage, inviteMessage, inviteMessageWithoutCode, mobilesFromText, whatsappUrl } from '@/lib/invites';
-import { duplicateSummary, lockBulkContacts } from '@/lib/phone-dedupe';
+import { duplicateSummary } from '@/lib/phone-dedupe';
 import { CONTACT_CATEGORIES, saveCategoryContacts, saveDirectoryContacts, type ContactCategory, type ContactSource } from '@/lib/whatsapp-settings';
 import { IndiaPlaceInput } from '@/components/IndiaPlaceInput';
 
@@ -140,9 +140,8 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
     await afterImport();
   };
 
-  /** One import per switch-on: the admin's Contacts/.vcf switch goes back OFF on every phone right away. */
+  /** The switch stays as the admin set it; this only refreshes it in case it was changed on another device. */
   const afterImport = async () => {
-    await lockBulkContacts();
     await qc.invalidateQueries({ queryKey: PUBLIC_SETTINGS_QUERY });
   };
 
