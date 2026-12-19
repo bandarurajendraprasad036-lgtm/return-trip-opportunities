@@ -40,10 +40,18 @@ ${MENU_LINES}
 
 ${MENU_ASK}`;
 
-/** Added to every 8 AM WhatsApp message: the same 1-8 menu, the 1-minute video and the site. */
+/** Goes right below the 1-8 menu (Hi / first message, 8 AM messages) and with the reply to 8. */
+export const APP_GUIDE_STEPS = `📌 గాయత్రి వన్ (Gayatri One) వాడే సులభమైన 3 స్టెప్స్:
+1️⃣ యాప్ ఇన్‌స్టాల్ (Install): www.gayatrione.com ఓపెన్ చేసి పైన ఉన్న "డౌన్లోడ్" బటన్ నొక్కండి — మీ ఫోన్ స్క్రీన్‌పై యాప్ ఐకాన్ వస్తుంది.
+2️⃣ గంట కొట్టండి (Ring the Bell): హోమ్ పేజీలో మీకు ఏ సేవ కావాలో (వెహికల్, పని, లేదా సర్వీస్) ఎంచుకుని బంగారు "గంట కొట్టండి" బటన్ నొక్కండి.
+3️⃣ లాగిన్ అవ్వండి (Login): గంట కొట్టిన వెంటనే మీ మొబైల్ నంబర్ & OTP (లేదా Google) తో లాగిన్ అవ్వండి — మీకు మ్యాచింగ్ నోటిఫికేషన్లు & బెల్ అలర్ట్స్ ఆటోమేటిక్‌గా వస్తాయి! 🔔`;
+
+/** Added to every 8 AM WhatsApp message: the same 1-8 menu, the 3-step guide, the 1-minute video and the site. */
 export const DAILY_MENU_BLOCK = `${MENU_LINES}
 
 ${MENU_ASK}
+
+${APP_GUIDE_STEPS}
 
 🎥 1 నిమిషం వీడియో: ${DEFAULT_VIDEO}
 🌐 ${SITE}`;
@@ -63,15 +71,17 @@ export async function readTemplates(db: SupabaseClient): Promise<Templates> {
   return value && typeof value === 'object' ? value as Templates : {};
 }
 
+/** Welcome menu (the admin's own text, or the default), with the 3-step guide right below it. */
 export function hiReplyText(templates: Templates) {
   const text = typeof templates.hiReply === 'string' ? templates.hiReply.trim() : '';
-  return text || DEFAULT_HI_REPLY;
+  return `${text || DEFAULT_HI_REPLY}\n\n${APP_GUIDE_STEPS}`;
 }
 
-/** Reply to 1-8: the admin's Video N for that option (or the general video). */
+/** Reply to 1-8: the admin's Video N for that option (or the general video); 8 also carries the 3-step guide. */
 export function menuReplyText(templates: Templates, choice: MenuChoice) {
   const video = httpsUrl(templates.menu?.[choice]) || DEFAULT_VIDEO;
-  return `🙏 ${KEYCAPS[Number(choice) - 1]} ${MENU_TITLES[choice]}\n\nపూర్తి వివరాలు ఈ వీడియోలో చూడండి:\n🎥 ${video}\n\n🌐 ${SITE}`;
+  const reply = `🙏 ${KEYCAPS[Number(choice) - 1]} ${MENU_TITLES[choice]}\n\nపూర్తి వివరాలు ఈ వీడియోలో చూడండి:\n🎥 ${video}`;
+  return `${reply}${choice === GUIDE_CHOICE ? `\n\n${APP_GUIDE_STEPS}` : ''}\n\n🌐 ${SITE}`;
 }
 
 export const VEHICLE_REMINDER = `నమస్కారం అన్నయ్యా! మీరు ఈరోజు కిరాయి ఎక్కడికి వెళ్తున్నారు? మీ ట్రిప్ వివరాలు పోస్ట్ పెట్టండి—దీనివల్ల మీకు రిటర్న్ కిరాయి కూడా దొరుకుతుంది. పోస్ట్ ఎలా పెట్టాలో తెలియకపోతే 'తెలియదు' అని రిప్లై ఇవ్వండి.\n\n${DAILY_MENU_BLOCK}\n\n(ఇవి వద్దంటే NO అని రిప్లై ఇవ్వండి.)`;
