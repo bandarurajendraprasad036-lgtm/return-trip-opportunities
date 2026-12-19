@@ -4591,6 +4591,9 @@ export type Database = {
           area: string
           category: string
           id: string
+          name: string | null
+          phone: string | null
+          shown: boolean
           priority: number
           source: string
         }[]
