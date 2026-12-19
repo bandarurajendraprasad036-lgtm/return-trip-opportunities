@@ -95,7 +95,7 @@ export function AdminWhatsAppTemplates() {
     <form className="flex flex-col gap-4" onSubmit={event => { event.preventDefault(); void save(); }}>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 font-bold">మెయిన్ SIM ఆటో-రిప్లై (&quot;Hi&quot; / మొదటి మెసేజ్)</legend>
-        <Label htmlFor={`${id}-hi`} className="text-sm font-normal text-muted-foreground">ఖాళీగా ఉంచితే డిఫాల్ట్ స్వాగత మెసేజ్ (1 నుండి 8 ఆప్షన్ల మెనూతో) వెళ్తుంది. యూజర్ ఏ నంబర్ రిప్లై ఇస్తే ఆ Video లింక్ వెళ్ళి, ఊరు అడిగి రిజిస్టర్ చేస్తుంది.</Label>
+        <Label htmlFor={`${id}-hi`} className="text-sm font-normal text-muted-foreground">ఖాళీగా ఉంచితే డిఫాల్ట్ స్వాగత మెసేజ్ (1 నుండి 8 ఆప్షన్ల మెనూతో) వెళ్తుంది. యూజర్ ఏ నంబర్ రిప్లై ఇస్తే ఆ Option వీడియో లింక్ + gayatrione.com వెళ్ళి, ఊరు అడిగి రిజిస్టర్ చేస్తుంది (8 అయితే గైడ్ మాత్రమే). లింక్ ఖాళీగా ఉంటే 1 నిమిషం మెయిన్ వీడియో వెళ్తుంది.</Label>
         <Textarea id={`${id}-hi`} rows={6} value={form.hiReply ?? ''} onChange={event => setForm({ ...form, hiReply: event.target.value.slice(0, WHATSAPP_MAX_MESSAGE) })} className="text-base" />
         {MENU_CHOICES.map(choice => <div key={choice.key} className="flex flex-col gap-1">
           <Label htmlFor={`${id}-menu-${choice.key}`}>{choice.label} · ఇక్కడ YouTube లింక్ పేస్ట్ చేయండి</Label>
