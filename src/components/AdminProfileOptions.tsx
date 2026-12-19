@@ -21,9 +21,11 @@ const GROUPS: { value: CategoryGroup; label: string }[] = [
 const failText = (message: string) =>
   message.includes('duplicate') || message.includes('unique') ? 'ఈ పేరు ఆల్రెడీ లిస్ట్‌లో ఉంది' : 'సేవ్ కాలేదు · Not saved';
 
-export function DraftForm({ idPrefix, draft, onChange, onCancel, onSubmit, busy, kindPicker }: {
+export function DraftForm({ idPrefix, draft, onChange, onCancel, onSubmit, busy, kindPicker, kindOptions, kindLabel = 'ఈ పాత్ర ఏ రకం? · Works like' }: {
   idPrefix: string; draft: Draft; onChange: (draft: Draft) => void; onCancel: () => void; onSubmit: () => void; busy: boolean; kindPicker: boolean;
+  kindOptions?: readonly { value: string; label: string }[]; kindLabel?: string;
 }) {
+  const options = kindOptions ?? KINDS.map(kind => ({ value: kind, label: ROLE_KIND_LABELS[kind] }));
   return (
     <form className="flex flex-col gap-2 rounded-lg border border-primary/50 p-3" onSubmit={event => { event.preventDefault(); onSubmit(); }}>
       <Label htmlFor={`${idPrefix}-te`}>తెలుగు పేరు</Label>
@@ -31,9 +33,9 @@ export function DraftForm({ idPrefix, draft, onChange, onCancel, onSubmit, busy,
       <Label htmlFor={`${idPrefix}-en`}>English name</Label>
       <Input id={`${idPrefix}-en`} value={draft.en} maxLength={60} onChange={event => onChange({ ...draft, en: event.target.value })} />
       {kindPicker && <>
-        <Label htmlFor={`${idPrefix}-kind`}>ఈ పాత్ర ఏ రకం? · Works like</Label>
+        <Label htmlFor={`${idPrefix}-kind`}>{kindLabel}</Label>
         <select id={`${idPrefix}-kind`} className="h-11 rounded-md border bg-card px-3 text-base" value={draft.extra} onChange={event => onChange({ ...draft, extra: event.target.value })}>
-          {KINDS.map(kind => <option key={kind} value={kind}>{ROLE_KIND_LABELS[kind]}</option>)}
+          {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       </>}
       <div className="flex gap-2">
