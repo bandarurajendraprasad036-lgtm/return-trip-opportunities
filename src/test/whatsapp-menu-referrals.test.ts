@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { classify, extractPhones, webhookSim } from '../../api/whatsapp-webhook';
-import { DAILY_MENU_BLOCK, DEFAULT_HI_REPLY, VEHICLE_REMINDER, menuReplyText, referralThanks } from '../../api/_whatsapp-config';
+import { APP_GUIDE_STEPS, DAILY_MENU_BLOCK, DEFAULT_HI_REPLY, VEHICLE_REMINDER, hiReplyText, menuReplyText, referralThanks } from '../../api/_whatsapp-config';
 import { NOT_SUBSCRIBED_MESSAGE, SUBSCRIBED_MESSAGE } from '../../api/cron-daily-work';
 
 describe('8-option WhatsApp menu', () => {
@@ -34,6 +34,16 @@ describe('8-option WhatsApp menu', () => {
       expect(text).toContain('https://www.gayatrione.com');
       expect(text).toContain('NO');
     }
+  });
+
+  it('puts the 3-step guide right below the menu on Hi, with the reply to 8 and in every 8 AM message', () => {
+    expect(hiReplyText({})).toBe(`${DEFAULT_HI_REPLY}\n\n${APP_GUIDE_STEPS}`);
+    expect(hiReplyText({ hiReply: 'Admin menu' })).toBe(`Admin menu\n\n${APP_GUIDE_STEPS}`);
+    expect(menuReplyText({}, '8')).toContain(APP_GUIDE_STEPS);
+    expect(menuReplyText({}, '1')).not.toContain(APP_GUIDE_STEPS);
+    expect(DAILY_MENU_BLOCK).toContain('టైప్ చేసి పంపండి:\n\n📌 గాయత్రి వన్ (Gayatri One) వాడే సులభమైన 3 స్టెప్స్:');
+    for (const text of [SUBSCRIBED_MESSAGE, NOT_SUBSCRIBED_MESSAGE]) expect(text).toContain(APP_GUIDE_STEPS);
+    expect(APP_GUIDE_STEPS.split('\n')).toHaveLength(4);
   });
 
   it('tells the New SIM webhook apart from the main one', () => {
