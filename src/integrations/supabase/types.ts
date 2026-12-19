@@ -4585,6 +4585,14 @@ export type Database = {
           source: string
         }[]
       }
+      requested_service_numbers: {
+        Args: { _area: string; _category?: string }
+        Returns: Json
+      }
+      admin_save_asked_number: {
+        Args: { _name: string; _phone: string; _town: string; _category: string }
+        Returns: Json
+      }
       list_service_priority: {
         Args: { _area: string; _category?: string }
         Returns: {

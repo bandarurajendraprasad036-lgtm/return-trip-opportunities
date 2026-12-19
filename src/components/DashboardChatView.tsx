@@ -26,6 +26,8 @@ import { CallButtons } from '@/components/CallManager';
 import { ResponsibilityNotice } from '@/components/ResponsibilityNotice';
 import { bellDateTime } from '@/lib/bell-details';
 import { usePrime99 } from '@/lib/prime99';
+import { AdminSaveAskedNumber } from '@/components/AdminSaveAskedNumber';
+import { ADMIN_CHAT_WARNING, WRONG_QUESTION_REPLY, isWrongQuestion } from '@/lib/wrong-question';
 
 function detectTargetLangFromLocation(loc: string): { code: string; label: string } {
   const l = loc.toLowerCase();
@@ -207,6 +209,7 @@ export function DashboardChat({ userId, postId }: { userId: string; postId?: str
     e.preventDefault();
     const rawBody = text.trim().slice(0, 900);
     if ((!rawBody && !phone && !image) || !me || busy || !chatAllowed) return;
+    if (userId === adminId && !me.isAdmin && isWrongQuestion(rawBody)) { setSendError(WRONG_QUESTION_REPLY); return; }
     setBusy(true);
     setSendError("");
     try {
@@ -223,6 +226,10 @@ export function DashboardChat({ userId, postId }: { userId: string; postId?: str
       const direct = plainText
         ? await supabase.from('messages').insert({ sender_id: me.id, receiver_id: userId, post_id: postId ?? null, body })
         : null;
+      if (direct?.error?.message.includes('WRONG_QUESTION')) {
+        setSendError(WRONG_QUESTION_REPLY);
+        return;
+      }
       if (direct && !direct.error) {
         /* saved */
       } else if (postId || phone || image || userId === adminId) {
@@ -246,7 +253,8 @@ export function DashboardChat({ userId, postId }: { userId: string; postId?: str
       if (fileInput.current) fileInput.current.value = '';
       await qc.invalidateQueries({ queryKey: key });
       await qc.invalidateQueries({ queryKey: ["chats"] });
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('WRONG_QUESTION')) { setSendError(WRONG_QUESTION_REPLY); return; }
       setSendError("సందేశం పంపలేకపోయాం. మళ్లీ ప్రయత్నించండి · Could not send. Please retry.");
     } finally {
       setBusy(false);
@@ -287,6 +295,8 @@ export function DashboardChat({ userId, postId }: { userId: string; postId?: str
           </Button>
         )}
       </div>
+
+      {me?.isAdmin && userId !== me.id && <AdminSaveAskedNumber />}
 
       {userId !== adminId && (
         <div className="flex items-center justify-between gap-2 border-b bg-amber-500/10 px-3 py-1.5 text-xs">
@@ -426,6 +436,9 @@ export function DashboardChat({ userId, postId }: { userId: string; postId?: str
       )}
 
       <BellPaymentNotice open={paymentOpen} onOpenChange={setPaymentOpen} />
+      {userId === adminId && !me?.isAdmin && (
+        <p role="note" className="border-t border-gold bg-card px-3 py-2 text-pretty text-sm font-bold leading-relaxed text-gold">{ADMIN_CHAT_WARNING}</p>
+      )}
       <form onSubmit={send} className="space-y-2 border-t bg-card p-2">
         {userId === adminId && (
           <label className="flex items-center gap-2">
