@@ -94,7 +94,10 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
         setTons(vehicle.tons);
         setCustomVehicle(Boolean(vehicle.vehicleType) && !VEHICLE_TYPES.some(type => type.value === vehicle.vehicleType));
       } else {
-        setCategory(program.category);
+        // Use the dropdown's own spelling (e.g. saved "mason" -> option "Mason") so the shown option is the saved one.
+        const base = loadedRole === 'business' ? BUSINESS_CATEGORIES : SERVICE_CATEGORIES;
+        const key = normalizeCategory(program.category ?? '');
+        setCategory(base.find(option => key && normalizeCategory(option.value) === key)?.value ?? program.category ?? '');
       }
     } else if (['cars', 'goods', 'return'].includes(safeSession.getItem('gayatri-interest') || '')) {
       setRole('business');
@@ -131,11 +134,12 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
     setter(value);
   };
 
-  const buildPayload = () => {
-    const savedCategory = vehicleProfile ? vehicleCategory(vehicleType, isCar(vehicleType) ? '' : tons) : category.trim();
+  type Choice = { role: AccountRole; category: string };
+  const buildPayload = (choice: Choice = { role, category }) => {
+    const savedCategory = isVehicleRole(choice.role) ? vehicleCategory(vehicleType, isCar(vehicleType) ? '' : tons) : choice.category.trim();
     if (!name.trim() || !location.trim() || !savedCategory) return null;
     if (!completionOnly && !hasValidMobile(me?.profile?.phone)) return null;
-    const { kind, occupation } = roleToStorage(role, savedCategory, legacyOccupation);
+    const { kind, occupation } = roleToStorage(choice.role, savedCategory, legacyOccupation);
     return {
       _name: name.trim().slice(0, 80),
       _location: location.trim().slice(0, 80),
@@ -145,8 +149,8 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
     };
   };
 
-  const persist = async () => {
-    const payload = buildPayload();
+  const persist = async (choice?: Choice) => {
+    const payload = buildPayload(choice);
     if (!payload || !me) return false;
     const seq = ++saveSeq.current;
     setStatus('saving');
@@ -191,29 +195,36 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (busy || !me) return;
-    if (blockProfanity(name, location, category)) return;
+    // Save exactly what the dropdowns show, even if the browser filled them without a change event.
+    const form = event.currentTarget as HTMLFormElement;
+    const shownRole = (form.elements.namedItem('account-kind') as HTMLSelectElement | null)?.value as AccountRole | undefined;
+    const shownCategory = (form.elements.namedItem('account-category') as HTMLSelectElement | null)?.value;
+    const choice: Choice = { role: shownRole || role, category: shownCategory ?? category };
+    if (choice.role !== role) setRole(choice.role);
+    if (choice.category !== category) setCategory(choice.category);
+    if (blockProfanity(name, location, choice.category)) return;
     if (!completionOnly && !hasValidMobile(me.profile?.phone)) {
       toast.info('ముందుగా మీ 10 అంకెల మొబైల్ నంబర్ భద్రపరచండి');
       return;
     }
-    if (!buildPayload()) {
-      toast.info(vehicleProfile ? 'పేరు, ఊరు, వాహనం, సరైన టన్నులు నింపండి' : 'పేరు, ఊరు, విభాగం నింపండి');
+    if (!buildPayload(choice)) {
+      toast.info(isVehicleRole(choice.role) ? 'పేరు, ఊరు, వాహనం, సరైన టన్నులు నింపండి' : 'పేరు, ఊరు, విభాగం నింపండి');
       return;
     }
     setBusy(true);
     try {
       dirty.current = true;
-      const ok = await persist();
+      const ok = await persist(choice);
       if (!ok) {
         toast.info('కొద్దిసేపటి తర్వాత మళ్లీ నొక్కండి');
         return;
       }
-      if (role === 'service' && publicService) {
+      if (choice.role === 'service' && publicService) {
         await supabase.rpc('save_service_listing', {
           _name: '',
-          _service: category.trim(),
+          _service: choice.category.trim(),
           _town: location.trim(),
-          _category: category.trim(),
+          _category: choice.category.trim(),
           _published: true,
         });
       }
@@ -302,6 +313,7 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
               </Label>
               <select
                 id="account-kind"
+                name="account-kind"
                 className="h-12 w-full rounded-md border bg-card px-3"
                 value={role}
                 onChange={event => {
@@ -316,6 +328,11 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
                     {item.te} / {item.en}
                   </option>
                 ))}
+                {role === 'driver' && (
+                  <option translate="no" value="driver">
+                    డ్రైవర్ / Driver
+                  </option>
+                )}
                 {loadedAsSeeker.current && (
                   <option translate="no" value={LEGACY_SEEKER_ROLE.value}>
                     {LEGACY_SEEKER_ROLE.te} / {LEGACY_SEEKER_ROLE.en}
@@ -332,6 +349,7 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
                 <div className="flex gap-2">
                   <select
                     id="account-category"
+                    name="account-category"
                     value={category}
                     onChange={event => edit(setCategory)(event.target.value)}
                     required
