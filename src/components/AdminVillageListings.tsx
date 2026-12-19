@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { FileUp, Plus, Trash2, X } from 'lucide-react';
+import { FileUp, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { AdminProfessions } from '@/components/AdminProfessions';
+import { FALLBACK_PROFESSIONS, shownProfession, useProfessions } from '@/lib/professions';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,8 +36,11 @@ export function AdminVillageListings() {
   const [town, setTown] = useState('');
   const [district, setDistrict] = useState('');
   const [category, setCategory] = useState<ContactCategory>('service_providers');
+  const professions = useProfessions().data ?? FALLBACK_PROFESSIONS;
   const [profession, setProfession] = useState<string>(INVITE_PROFESSIONS[3]);
+  const shown = shownProfession(profession, professions);
   const [otherProfession, setOtherProfession] = useState('');
+  const [editingProfessions, setEditingProfessions] = useState(false);
   const [rows, setRows] = useState<Row[]>(() => Array.from({ length: 3 }, blank));
   const [pasted, setPasted] = useState('');
   const [consent, setConsent] = useState(false);
@@ -48,7 +53,7 @@ export function AdminVillageListings() {
       return data as Listing[];
     },
   });
-  const defaultProfession = professionName(profession === 'other' ? otherProfession : profession);
+  const defaultProfession = professionName(shown === 'other' ? otherProfession : shown);
   const filled = rows.filter(r => r.name.trim() || r.phone.trim());
 
   /** Adds names + numbers to the list (empty rows first); a number already in the list is not added twice. */
@@ -134,11 +139,15 @@ export function AdminVillageListings() {
     </div>
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={`${id}-profession`}>వృత్తి · Profession</Label>
-      <select id={`${id}-profession`} value={profession} onChange={e => setProfession(e.target.value)} className={selectClass}>
-        {INVITE_PROFESSIONS.map(p => <option key={p} value={p}>{p}</option>)}
+      <select id={`${id}-profession`} value={shown} onChange={e => setProfession(e.target.value)} className={selectClass}>
+        {professions.map(p => <option key={p.label} value={p.label}>{p.label}</option>)}
         <option value="other">ఇతర వృత్తి · Other</option>
       </select>
-      {profession === 'other' && <Input aria-label="వృత్తి పేరు" value={otherProfession} maxLength={40} placeholder="ఉదా: Tailor" onChange={e => setOtherProfession(e.target.value)} className="h-12 text-base" />}
+      {shown === 'other' && <Input aria-label="వృత్తి పేరు" value={otherProfession} maxLength={40} placeholder="ఉదా: Tailor" onChange={e => setOtherProfession(e.target.value)} className="h-12 text-base" />}
+      <Button type="button" variant="outline" size="sm" className="min-h-10 self-start" aria-expanded={editingProfessions} onClick={() => setEditingProfessions(open => !open)}>
+        <Pencil aria-hidden="true" />{editingProfessions ? 'వృత్తుల లిస్ట్ మూసివేయండి' : 'వృత్తుల లిస్ట్ మార్చండి · Add / Edit / Delete'}
+      </Button>
+      {editingProfessions && <AdminProfessions />}
     </div>
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={`${id}-town`}>ఊరు / Village (తప్పనిసరి)</Label>

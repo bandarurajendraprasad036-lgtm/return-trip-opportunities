@@ -11,7 +11,7 @@ import {
   type CategoryGroup, type RoleKind,
 } from '@/lib/profile-options';
 
-type Draft = { id?: string | undefined; te: string; en: string; extra: string };
+export type Draft = { id?: string | undefined; te: string; en: string; extra: string };
 const KINDS = Object.keys(ROLE_KIND_LABELS) as RoleKind[];
 const GROUPS: { value: CategoryGroup; label: string }[] = [
   { value: 'service', label: 'పని / సర్వీస్ విభాగాలు' },
@@ -21,7 +21,7 @@ const GROUPS: { value: CategoryGroup; label: string }[] = [
 const failText = (message: string) =>
   message.includes('duplicate') || message.includes('unique') ? 'ఈ పేరు ఆల్రెడీ లిస్ట్‌లో ఉంది' : 'సేవ్ కాలేదు · Not saved';
 
-function DraftForm({ idPrefix, draft, onChange, onCancel, onSubmit, busy, kindPicker }: {
+export function DraftForm({ idPrefix, draft, onChange, onCancel, onSubmit, busy, kindPicker }: {
   idPrefix: string; draft: Draft; onChange: (draft: Draft) => void; onCancel: () => void; onSubmit: () => void; busy: boolean; kindPicker: boolean;
 }) {
   return (
@@ -44,7 +44,7 @@ function DraftForm({ idPrefix, draft, onChange, onCancel, onSubmit, busy, kindPi
   );
 }
 
-function ItemRow({ title, detail, onEdit, onDelete, busy }: { title: string; detail?: string; onEdit: () => void; onDelete: () => void; busy: boolean }) {
+export function ItemRow({ title, detail, onEdit, onDelete, busy }: { title: string; detail?: string; onEdit: () => void; onDelete: () => void; busy: boolean }) {
   return (
     <li className="flex items-center justify-between gap-2 rounded-lg border bg-card p-2">
       <div className="min-w-0">
