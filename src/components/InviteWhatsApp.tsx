@@ -13,6 +13,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
 import { INVITE_PROFESSIONS, contactsFromFile, inviteErrorMessage, inviteMessage, inviteMessageWithoutCode, mobilesFromText, whatsappUrl } from '@/lib/invites';
 import { duplicateSummary } from '@/lib/phone-dedupe';
+import { FALLBACK_PROFESSIONS, shownProfession, useProfessions, type Profession } from '@/lib/professions';
 import { CONTACT_CATEGORIES, saveCategoryContacts, saveDirectoryContacts, type ContactCategory, type ContactSource } from '@/lib/whatsapp-settings';
 import { IndiaPlaceInput } from '@/components/IndiaPlaceInput';
 
@@ -22,13 +23,13 @@ type Invitee = { phone: string; name: string; sent: boolean; selected: boolean }
 /** "ప్లంబర్ · Plumber" → "Plumber" (the directory's category); typed professions stay as written. */
 const professionName = (value: string) => value.split(' · ')[1]?.trim() || value.trim();
 
-function ProfessionPicker({ id, profession, other, setProfession, setOther }: {
-  id: string; profession: string; other: string; setProfession: (value: string) => void; setOther: (value: string) => void;
+function ProfessionPicker({ id, profession, other, setProfession, setOther, professions }: {
+  id: string; profession: string; other: string; setProfession: (value: string) => void; setOther: (value: string) => void; professions: readonly Profession[];
 }) {
   return <div className="mb-2 flex flex-col gap-1.5">
     <Label htmlFor={`${id}-profession`}>వారి వృత్తి · Profession</Label>
     <select id={`${id}-profession`} value={profession} onChange={event => setProfession(event.target.value)} className="h-12 rounded-md border border-input bg-background px-3 text-base text-foreground">
-      {INVITE_PROFESSIONS.map(p => <option key={p} value={p}>{p}</option>)}
+      {professions.map(p => <option key={p.label} value={p.label}>{p.label}</option>)}
       <option value="other">ఇతర వృత్తి · Other</option>
     </select>
     {profession === 'other' && <Input aria-label="వృత్తి పేరు" value={other} maxLength={40} placeholder="ఉదా: Tailor" onChange={event => setOther(event.target.value)} />}
@@ -66,7 +67,9 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
   const [phone, setPhone] = useState('');
   const [pasted, setPasted] = useState('');
   const [queue, setQueue] = useState<Invitee[]>([]);
-  const [profession, setProfession] = useState<string>(INVITE_PROFESSIONS[0]);
+  const professions = useProfessions().data ?? FALLBACK_PROFESSIONS;
+  const [pickedProfession, setProfession] = useState<string>(INVITE_PROFESSIONS[0]);
+  const profession = shownProfession(pickedProfession, professions);
   const [other, setOther] = useState('');
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -233,7 +236,7 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
             ? `${villageName}${district ? ` · జిల్లా: ${district}` : ''} — ఈ నంబర్లు ఈ ఊరి డైరెక్టరీలో వెంటనే కనిపిస్తాయి`
             : 'లిస్ట్ నుండి ఊరు ఎంచుకోండి — జిల్లా ఆటోమేటిక్‌గా వస్తుంది'}
         </p>
-        <ProfessionPicker id={id} profession={profession} other={other} setProfession={setProfession} setOther={setOther} />
+        <ProfessionPicker id={id} profession={profession} other={other} setProfession={setProfession} setOther={setOther} professions={professions} />
       </>}
       <Label htmlFor={`${id}-phone`}>కొత్తవారి మొబైల్ నంబర్ {picker ? '(టచ్ చేస్తే కాంటాక్ట్స్ తెరుచుకుంటాయి)' : ''}</Label>
       <div className="flex gap-2">
@@ -256,7 +259,7 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
       </>}
     </form>
 
-    {!directory && <ProfessionPicker id={id} profession={profession} other={other} setProfession={setProfession} setOther={setOther} />}
+    {!directory && <ProfessionPicker id={id} profession={profession} other={other} setProfession={setProfession} setOther={setOther} professions={professions} />}
 
     {onAutoSend && me.isAdmin && <AdminDirectorySearch onFound={rows => setQueue(current => {
       const known = new Set(current.map(row => row.phone));
