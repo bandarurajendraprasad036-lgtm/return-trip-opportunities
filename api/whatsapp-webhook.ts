@@ -2,14 +2,14 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 // The `.js` extension is required: Vercel runs these functions as plain ES modules.
 import { accountForMobile, supabaseAdmin, toIndianMobile } from './send-whatsapp.js';
-import { MENU_TITLES, REFERRAL_ASK, hiReplyText, isMenuChoice, mainThenBulkKeys, menuReplyText, paymentLinkText, readTemplates, referralThanks, sendWithFailover, vehicleGuideText, type MenuChoice } from './_whatsapp-config.js';
+import { GUIDE_CHOICE, MENU_TITLES, REFERRAL_ASK, hiReplyText, isMenuChoice, mainThenBulkKeys, menuReplyText, paymentLinkText, readSecondSim, readTemplates, referralThanks, replyKeys, sendWithFailover, vehicleGuideText, type MenuChoice, type SecondSim } from './_whatsapp-config.js';
 import { registerHelpText, registeredMessage } from './_onboarding.js';
 import { ASK_NEED, NEED_LIMIT, helpFoundText, helpListedText, helpThanks, needQueuedText } from './_community-help.js';
 
 const YES_WORDS = new Set(['yes', 'yess', 'yes sir', 'ఎస్', 'అవును', 'అవునండి']);
 const NEED_ANSWER_HOURS = 24;
 
-const GREETINGS = new Set(['hi', 'hii', 'hiii', 'hello', 'helo', 'hey', 'namaste', 'namaskaram', 'హాయ్', 'హలో', 'నమస్కారం', 'నమస్తే']);
+const GREETINGS = new Set(['hi', 'hii', 'hiii', 'hai', 'hay', 'hello', 'helo', 'hlo', 'hallo', 'hey', 'gm', 'good', 'gud', 'morning', 'namaste', 'namasthe', 'namaskar', 'namaskaram', 'namaskaaram', 'హాయ్', 'హలో', 'హాయ్‌', 'నమస్కారం', 'నమస్కారాలు', 'నమస్తే', 'శుభోదయం', 'गुड', 'नमस्ते']);
 const OPT_OUT = new Set(['no', 'stop', 'వద్దు']);
 const MAX_BODY = 1000;
 
@@ -30,8 +30,7 @@ export function extractPhones(text: string) {
   return [...new Set(found)].slice(0, 10);
 }
 
-function verified(header: unknown) {
-  const secret = process.env['WASENDER_WEBHOOK_SECRET'];
+function verified(header: unknown, secret: string | undefined) {
   const given = String(Array.isArray(header) ? header[0] : header ?? '');
   if (!secret || !given) return false;
   const digest = (value: string) => createHash('sha256').update(value, 'utf8').digest();
@@ -139,10 +138,11 @@ async function adoptAccount(db: SupabaseClient, mobile: string, userId: string, 
  * numbers are asked their town, and that answer registers them in this category.
  */
 async function menuOnboarding(db: SupabaseClient, mobile: string, stage: Stage | undefined, choice: MenuChoice, reply: Send) {
+  // The app guide (8) is not a category: same follow-up as "Hi" (pending question, or the setup link).
+  if (choice === GUIDE_CHOICE) { await startOnboarding(db, mobile, stage, reply); return; }
   const now = new Date().toISOString();
   if (stage === 'registered') {
-    await db.from('whatsapp_onboarding').update({ menu_choice: choice, updated_at: now, ...(choice === '8' ? { need_asked_at: now } : {}) }).eq('phone', mobile);
-    if (choice === '8') await reply(ASK_NEED);
+    await db.from('whatsapp_onboarding').update({ menu_choice: choice, updated_at: now }).eq('phone', mobile);
     return;
   }
   if (stage === 'ask_work') {
@@ -154,10 +154,6 @@ async function menuOnboarding(db: SupabaseClient, mobile: string, stage: Stage |
   if (userId) {
     await adoptAccount(db, mobile, userId, choice);
     if (!(await hasDevice(db, userId))) await reply(registeredMessage(mobile));
-    if (choice === '8') {
-      await db.from('whatsapp_onboarding').update({ need_asked_at: now }).eq('phone', mobile);
-      await reply(ASK_NEED);
-    }
     return;
   }
   await db.from('whatsapp_onboarding').upsert({ phone: mobile, stage: 'ask_town', menu_choice: choice, updated_at: now }, { onConflict: 'phone' });
@@ -177,12 +173,9 @@ async function register(db: SupabaseClient, mobile: string, work: string, reply:
     console.error('[whatsapp-webhook] account not created', error instanceof Error ? error.message : error);
   }
   const now = new Date().toISOString();
-  // Menu 8 (needs a service provider): ask which service, instead of asking for fellow workers' numbers.
-  const needsService = work === MENU_TITLES['8'];
-  await db.from('whatsapp_onboarding').update({ work, user_id: userId, stage: 'registered', registered_at: now, updated_at: now,
-    ...(needsService ? { need_asked_at: now } : { referral_asked_at: now }) }).eq('phone', mobile);
+  await db.from('whatsapp_onboarding').update({ work, user_id: userId, stage: 'registered', registered_at: now, updated_at: now, referral_asked_at: now }).eq('phone', mobile);
   await reply(registeredMessage(mobile));
-  await reply(needsService ? ASK_NEED : REFERRAL_ASK);
+  await reply(REFERRAL_ASK);
 }
 
 /** Answer to "which service do you need?": village members are asked for numbers (community help alert). */
@@ -258,21 +251,34 @@ function incomingMessages(body: any): IncomingMessage[] {
   });
 }
 
+/** `?sim=2` is the New SIM's webhook address; anything else is the Main SIM (7032436036). */
+export const webhookSim = (query: unknown) => {
+  const value = (query as Record<string, unknown> | undefined)?.['sim'];
+  return (Array.isArray(value) ? value[0] : value) === '2' ? 'second' : 'main';
+};
+
 /**
- * WaSender webhook for the Main Promotion SIM (7032436036). Replies go back from that same SIM
- * (WASENDER_API_KEY), and only if it is blocked or fails from SIM 2-10: "Hi" or a first message → 8-option menu;
- * "1"-"8" → that option's video, then town → automatic registration → app setup link → request for 5 numbers;
- * numbers sent → new/known counts; "పేమెంట్ చేస్తాను"/"Pay"/"749" → payment link; "తెలియదు" → vehicle post
- * guide video; "OK" → recorded; "NO"/"STOP" → opted out at once. Each message is handled once.
+ * WaSender webhook for the Main SIM (7032436036) and the New SIM (Admin Settings, `?sim=2`). Replies go back
+ * from the SIM the person wrote to, and only if it is blocked or fails from the other SIMs: "Hi"/greeting or a
+ * first message → 1-8 menu; "1"-"8" → that option's saved video + site, then town → automatic registration →
+ * app setup link → request for 5 numbers (8 = app guide, no registration); numbers sent → new/known counts;
+ * "పేమెంట్ చేస్తాను"/"Pay"/"749" → payment link; "తెలియదు" → vehicle post guide video; "OK" → recorded;
+ * "NO"/"STOP" → opted out at once. Each message is handled once.
  */
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-  if (!process.env['WASENDER_WEBHOOK_SECRET']) return res.status(500).json({ error: 'WEBHOOK_NOT_CONFIGURED' });
-  if (!verified(req.headers?.['x-webhook-signature'])) return res.status(401).json({ error: 'Invalid signature' });
-
-  const apiKey = process.env['WASENDER_API_KEY'];
   const db = supabaseAdmin();
-  if (!apiKey || !db) return res.status(503).json({ error: 'WHATSAPP_NOT_CONFIGURED' });
+  if (!db) return res.status(503).json({ error: 'WHATSAPP_NOT_CONFIGURED' });
+
+  let sim: SecondSim | null = null;
+  if (webhookSim(req.query) === 'second') {
+    sim = await readSecondSim(db);
+    if (!sim) return res.status(503).json({ error: 'SECOND_SIM_NOT_CONFIGURED' });
+  } else if (!process.env['WASENDER_API_KEY']) return res.status(503).json({ error: 'WHATSAPP_NOT_CONFIGURED' });
+  // The New SIM may have its own webhook secret in WaSender; without one it uses the main secret.
+  const secret = sim?.webhookSecret || process.env['WASENDER_WEBHOOK_SECRET'];
+  if (!secret) return res.status(500).json({ error: 'WEBHOOK_NOT_CONFIGURED' });
+  if (!verified(req.headers?.['x-webhook-signature'], secret)) return res.status(401).json({ error: 'Invalid signature' });
 
   const body = typeof req.body === 'string' ? (() => { try { return JSON.parse(req.body); } catch { return null; } })() : req.body;
   const handled: Reply[] = [];
@@ -285,9 +291,9 @@ export default async function handler(req: any, res: any) {
       if (logged.error?.code === '23505') continue;
       if (logged.error) throw logged.error;
 
-      // Main SIM first (the person wrote to it); if it is blocked or fails, SIM 2-10 in turn.
+      // The SIM the person wrote to first; if it is blocked or fails, the other SIMs in turn.
       const reply = async (text: string) => {
-        const sent = await sendWithFailover(await mainThenBulkKeys(db), message.mobile, withSiteLink(text));
+        const sent = await sendWithFailover(await replyKeys(db, sim), message.mobile, withSiteLink(text));
         if (!sent.ok) console.error('[whatsapp-webhook] reply failed', sent.error);
       };
       const onboarding = await db.from('whatsapp_onboarding').select('stage, town, need_asked_at').eq('phone', message.mobile).maybeSingle();

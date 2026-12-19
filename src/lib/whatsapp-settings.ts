@@ -18,15 +18,21 @@ export type ContactCategory = typeof CONTACT_CATEGORIES[number]['key'];
 export type ContactSource = 'single' | 'paste' | 'picker' | 'vcf' | 'provider';
 /** Must stay in step with MENU_TITLES in api/_whatsapp-config.ts. */
 export const MENU_CHOICES = [
-  { key: '1', label: 'Video 1 · లోకల్ గూడ్స్ వెహికల్ కావాలా?' },
-  { key: '2', label: 'Video 2 · రిటర్న్ గూడ్స్ వెహికల్ బుక్ చేసుకోవాలా?' },
-  { key: '3', label: 'Video 3 · రిటర్న్ గూడ్స్ వెహికల్ పోస్ట్ చేయాలా?' },
-  { key: '4', label: 'Video 4 · లోకల్ కార్లు (Local Cars) కావాలా?' },
-  { key: '5', label: 'Video 5 · మీకు జాబ్ (పని) కావాలా?' },
-  { key: '6', label: 'Video 6 · మీరు జాబ్ (పని) ఇస్తారా?' },
-  { key: '7', label: 'Video 7 · మీరు సర్వీస్ ప్రొవైడర్ నా?' },
-  { key: '8', label: 'Video 8 · మీకు సర్వీస్ ప్రొవైడర్ కావాలా?' },
+  { key: '1', label: 'Option 1 · రిటర్న్ వెహికల్స్ / కార్లు & గూడ్స్ ఆటోలు (Return Vehicles)' },
+  { key: '2', label: 'Option 2 · లోకల్ గూడ్స్ వెహికల్స్ (Local Goods Vehicles)' },
+  { key: '3', label: 'Option 3 · వెహికల్ డ్రైవర్లు & లారీ యజమానులు (Drivers & Lorry Owners)' },
+  { key: '4', label: 'Option 4 · పని కావాలి (Want Work / Jobs)' },
+  { key: '5', label: 'Option 5 · పని ఇస్తాను (Give Work / Hire)' },
+  { key: '6', label: 'Option 6 · సర్వీస్ ప్రొవైడర్లు (ఎలక్ట్రీషియన్ / ప్లంబర్ / మెకానిక్)' },
+  { key: '7', label: 'Option 7 · వ్యాపారస్తులు & షాపులు (Businesses & Shops)' },
+  { key: '8', label: 'Option 8 · యాప్ ఎలా వాడాలి & పూర్తి వివరాలు (How to Use App - Full Guide)' },
 ] as const;
+
+/** Must stay in step with SECOND_SIM_KEY in api/_whatsapp-config.ts. */
+export const SECOND_SIM_KEY = 'whatsapp_second_sim';
+export const MAIN_SIM_PHONE = '7032436036';
+export const DEFAULT_SECOND_SIM_PHONE = '7995799088';
+export const SECOND_SIM_WEBHOOK_URL = 'https://www.gayatrione.com/api/whatsapp-webhook?sim=2';
 export type MenuKey = typeof MENU_CHOICES[number]['key'];
 
 export type WhatsAppTemplates = {

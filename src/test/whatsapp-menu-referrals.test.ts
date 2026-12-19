@@ -1,12 +1,54 @@
 import { describe, expect, it } from 'vitest';
-import { classify, extractPhones } from '../../api/whatsapp-webhook';
-import { DEFAULT_HI_REPLY, referralThanks } from '../../api/_whatsapp-config';
+import { classify, extractPhones, webhookSim } from '../../api/whatsapp-webhook';
+import { DAILY_MENU_BLOCK, DEFAULT_HI_REPLY, VEHICLE_REMINDER, menuReplyText, referralThanks } from '../../api/_whatsapp-config';
+import { NOT_SUBSCRIBED_MESSAGE, SUBSCRIBED_MESSAGE } from '../../api/cron-daily-work';
 
 describe('8-option WhatsApp menu', () => {
-  it('lists all 8 options in the default Hi reply', () => {
-    for (const option of ['1️⃣ లోకల్ గూడ్స్ వెహికల్ కావాలా?', '3️⃣ రిటర్న్ గూడ్స్ వెహికల్ పోస్ట్ చేయాలా?', '8️⃣ మీకు సర్వీస్ ప్రొవైడర్ కావాలా?']) {
-      expect(DEFAULT_HI_REPLY).toContain(option);
+  it('sends the exact welcome menu on Hi', () => {
+    expect(DEFAULT_HI_REPLY).toBe(`నమస్కారం! 🙏 గాయత్రి వన్ (Gayatri One) కి స్వాగతం!
+
+1️⃣ రిటర్న్ వెహికల్స్ / కార్లు & గూడ్స్ ఆటోలు (Up to 70% Discount)
+2️⃣ లోకల్ గూడ్స్ వెహికల్స్
+3️⃣ వెహికల్ డ్రైవర్లు & లారీ యజమానులు
+4️⃣ పని కావాలి (Jobs)
+5️⃣ పని ఇస్తాను (Hire)
+6️⃣ సర్వీస్ ప్రొవైడర్లు (ఎలక్ట్రీషియన్ / ప్లంబర్ / మెకానిక్)
+7️⃣ వ్యాపారస్తులు & షాపులు
+8️⃣ యాప్ ఎలా వాడాలి & పూర్తి వివరాలు
+
+👇 మీకు ఏ వివరాలు కావాలి? ఈ పై వాటిలో నంబర్ (1 నుండి 8) టైప్ చేసి పంపండి:`);
+  });
+
+  it('answers 1-8 with that option saved video and the site (1-minute video when none saved)', () => {
+    const saved = menuReplyText({ menu: { '4': 'https://youtu.be/jobs' } }, '4');
+    expect(saved).toContain('4️⃣ పని కావాలి (Jobs)');
+    expect(saved).toContain('https://youtu.be/jobs');
+    expect(saved).toContain('https://www.gayatrione.com');
+    expect(menuReplyText({}, '7')).toContain('https://youtube.com/shorts/2CyZUshmrrU');
+  });
+
+  it('puts the menu, the 1-minute video and the site in every 8 AM WhatsApp message', () => {
+    for (const text of [SUBSCRIBED_MESSAGE, NOT_SUBSCRIBED_MESSAGE, VEHICLE_REMINDER]) {
+      expect(text).toContain(DAILY_MENU_BLOCK);
+      expect(text).toContain('https://youtube.com/shorts/2CyZUshmrrU?si=9qq3llD4CcI_Jr9r');
+      expect(text).toContain('https://www.gayatrione.com');
+      expect(text).toContain('NO');
     }
+  });
+
+  it('tells the New SIM webhook apart from the main one', () => {
+    expect(webhookSim({ sim: '2' })).toBe('second');
+    expect(webhookSim({ sim: ['2'] })).toBe('second');
+    expect(webhookSim({})).toBe('main');
+    expect(webhookSim(undefined)).toBe('main');
+  });
+
+  it('opts out on NO / STOP in any case', () => {
+    for (const word of ['NO', 'No', 'stop', 'STOP.', 'వద్దు']) expect(classify(word, false)).toBe('opt_out');
+  });
+
+  it('greets back on common greetings', () => {
+    for (const word of ['Hi', 'Hai', 'Good morning', 'నమస్తే', 'Namaskaram']) expect(classify(word, false)).toBe('hi');
   });
 
   it('understands 1-8, keycap emoji and greetings', () => {

@@ -13,23 +13,40 @@ const SEND_GAP_MS = 3000;
 /** The admin's number: payment help alerts go here (sent from a bulk SIM, since a SIM cannot message itself). */
 export const ADMIN_ALERT_PHONE = '7032436036';
 
+/** Must stay in step with MENU_CHOICES in src/lib/whatsapp-settings.ts. */
 export const MENU_TITLES = {
-  '1': 'లోకల్ గూడ్స్ వెహికల్ కావాలా?',
-  '2': 'రిటర్న్ గూడ్స్ వెహికల్ బుక్ చేసుకోవాలా?',
-  '3': 'రిటర్న్ గూడ్స్ వెహికల్ పోస్ట్ చేయాలా? (మీరు వాహన యజమాని అయితే)',
-  '4': 'లోకల్ కార్లు (Local Cars) కావాలా?',
-  '5': 'మీకు జాబ్ (పని) కావాలా?',
-  '6': 'మీరు జాబ్ (పని) ఇస్తారా?',
-  '7': 'మీరు సర్వీస్ ప్రొవైడర్ (ప్లంబర్, ఎలక్ట్రీషియన్, మేస్త్రీ మొదలైనవి) నా?',
-  '8': 'మీకు సర్వీస్ ప్రొవైడర్ కావాలా?',
+  '1': 'రిటర్న్ వెహికల్స్ / కార్లు & గూడ్స్ ఆటోలు',
+  '2': 'లోకల్ గూడ్స్ వెహికల్స్',
+  '3': 'వెహికల్ డ్రైవర్లు & లారీ యజమానులు',
+  '4': 'పని కావాలి (Jobs)',
+  '5': 'పని ఇస్తాను (Hire)',
+  '6': 'సర్వీస్ ప్రొవైడర్లు (ఎలక్ట్రీషియన్ / ప్లంబర్ / మెకానిక్)',
+  '7': 'వ్యాపారస్తులు & షాపులు',
+  '8': 'యాప్ ఎలా వాడాలి & పూర్తి వివరాలు',
 } as const;
 export type MenuChoice = keyof typeof MENU_TITLES;
 export const isMenuChoice = (value: string): value is MenuChoice => /^[1-8]$/.test(value);
 const KEYCAPS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣'];
+/** Menu 8 is the app guide, not a kind of work: it does not start a registration in a category. */
+export const GUIDE_CHOICE: MenuChoice = '8';
+
+const MENU_LINES = (Object.keys(MENU_TITLES) as MenuChoice[])
+  .map((key, i) => `${KEYCAPS[i]} ${MENU_TITLES[key]}${key === '1' ? ' (Up to 70% Discount)' : ''}`).join('\n');
+const MENU_ASK = '👇 మీకు ఏ వివరాలు కావాలి? ఈ పై వాటిలో నంబర్ (1 నుండి 8) టైప్ చేసి పంపండి:';
 
 export const DEFAULT_HI_REPLY = `నమస్కారం! 🙏 గాయత్రి వన్ (Gayatri One) కి స్వాగతం!
-మీకు ఏ సేవ కావాలో ఆ నంబర్ రిప్లై ఇవ్వండి:
-${(Object.keys(MENU_TITLES) as MenuChoice[]).map((key, i) => `${KEYCAPS[i]} ${MENU_TITLES[key]}`).join('\n')}`;
+
+${MENU_LINES}
+
+${MENU_ASK}`;
+
+/** Added to every 8 AM WhatsApp message: the same 1-8 menu, the 1-minute video and the site. */
+export const DAILY_MENU_BLOCK = `${MENU_LINES}
+
+${MENU_ASK}
+
+🎥 1 నిమిషం వీడియో: ${DEFAULT_VIDEO}
+🌐 ${SITE}`;
 
 type Templates = { hiReply?: string; menu?: Partial<Record<MenuChoice, string>>; vehicleGuideVideo?: string; categories?: Record<string, { template?: string; video?: string }> };
 
@@ -54,10 +71,10 @@ export function hiReplyText(templates: Templates) {
 /** Reply to 1-8: the admin's Video N for that option (or the general video). */
 export function menuReplyText(templates: Templates, choice: MenuChoice) {
   const video = httpsUrl(templates.menu?.[choice]) || DEFAULT_VIDEO;
-  return `🙏 ${MENU_TITLES[choice]}\n\nపూర్తి వివరాలు ఈ వీడియోలో చూడండి:\n🎥 ${video}\n\n🔗 ${SITE}`;
+  return `🙏 ${KEYCAPS[Number(choice) - 1]} ${MENU_TITLES[choice]}\n\nపూర్తి వివరాలు ఈ వీడియోలో చూడండి:\n🎥 ${video}\n\n🌐 ${SITE}`;
 }
 
-export const VEHICLE_REMINDER = "నమస్కారం అన్నయ్యా! మీరు ఈరోజు కిరాయి ఎక్కడికి వెళ్తున్నారు? మీ ట్రిప్ వివరాలు పోస్ట్ పెట్టండి—దీనివల్ల మీకు రిటర్న్ కిరాయి కూడా దొరుకుతుంది. పోస్ట్ ఎలా పెట్టాలో తెలియకపోతే 'తెలియదు' అని రిప్లై ఇవ్వండి.";
+export const VEHICLE_REMINDER = `నమస్కారం అన్నయ్యా! మీరు ఈరోజు కిరాయి ఎక్కడికి వెళ్తున్నారు? మీ ట్రిప్ వివరాలు పోస్ట్ పెట్టండి—దీనివల్ల మీకు రిటర్న్ కిరాయి కూడా దొరుకుతుంది. పోస్ట్ ఎలా పెట్టాలో తెలియకపోతే 'తెలియదు' అని రిప్లై ఇవ్వండి.\n\n${DAILY_MENU_BLOCK}\n\n(ఇవి వద్దంటే NO అని రిప్లై ఇవ్వండి.)`;
 
 /** Answer to "తెలియదు": the admin's Vehicle Post Guide video. */
 export function vehicleGuideText(templates: Templates) {
@@ -115,6 +132,26 @@ export async function bulkKeys(db: SupabaseClient): Promise<string[]> {
 export async function mainThenBulkKeys(db: SupabaseClient): Promise<string[]> {
   const main = process.env['WASENDER_API_KEY'];
   return [...new Set([...(main ? [main] : []), ...(await savedBulkKeys(db))])];
+}
+
+/** Must stay in step with SECOND_SIM_KEY in src/lib/whatsapp-settings.ts. */
+export const SECOND_SIM_KEY = 'whatsapp_second_sim';
+export const MAIN_SIM_PHONE = '7032436036';
+export type SecondSim = { phone: string; apiKey: string; webhookSecret: string };
+
+/** The New SIM (Admin Settings): it takes "Hi" and 1-8 replies like the main SIM, on `/api/whatsapp-webhook?sim=2`. */
+export async function readSecondSim(db: SupabaseClient): Promise<SecondSim | null> {
+  const value = await readSetting(db, SECOND_SIM_KEY) as Partial<Record<keyof SecondSim, unknown>> | null;
+  const text = (field: unknown) => typeof field === 'string' ? field.trim() : '';
+  const apiKey = text(value?.apiKey);
+  if (apiKey.length < 10) return null;
+  return { phone: text(value?.phone).replace(/\D/g, '').slice(-10), apiKey, webhookSecret: text(value?.webhookSecret) };
+}
+
+/** Replies go back from the SIM the person wrote to; only if that SIM is blocked or fails, the others in turn. */
+export async function replyKeys(db: SupabaseClient, sim: SecondSim | null): Promise<string[]> {
+  const rest = await mainThenBulkKeys(db);
+  return sim ? [...new Set([sim.apiKey, ...rest])] : rest;
 }
 
 // A wrong number fails on every SIM, so only sender-side problems (blocked / logged-out SIM, rate limit,

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 // The `.js` extension is required: Vercel runs these functions as plain ES modules.
 import { supabaseAdmin } from './send-whatsapp.js';
-import { bulkKeys, sendAllRotating } from './_whatsapp-config.js';
+import { DAILY_MENU_BLOCK, bulkKeys, sendAllRotating } from './_whatsapp-config.js';
 import { cronAuthorized } from './cron-send-whatsapp.js';
 import { notifyInApp, runOnboarding, runPushFallbacks } from './_onboarding.js';
 import { runVehicleReminders } from './_vehicle-referrals.js';
@@ -9,11 +9,15 @@ import { runVehicleReminders } from './_vehicle-referrals.js';
 const PER_RUN = 10;
 
 /** Not subscribed: loving, hopeful, never threatening. */
-export const NOT_SUBSCRIBED_MESSAGE =
-  'అన్నయ్యా, ఈ రోజు నీ ఊరిలో నీ పనికి సంబంధించిన కొత్త ఇంటి పని వచ్చింది. నువ్వు చందా అయి ఉంటే, ఆ పని ముందు నీకే వచ్చేది. ఈ సారి వేరే వాళ్ళకి వెళ్ళిపోయింది. రేపటి పని నీదే అవ్వాలంటే, ఒక్కసారి గంట నొక్కు.\nhttps://www.gayatrione.com\n\n(ఈ మెసేజ్ అందిందని OK అని రిప్లై ఇవ్వండి. ఇవి వద్దంటే NO అని రిప్లై ఇవ్వండి.)';
-/** Subscribed: the work is theirs; no promotional text. */
-export const SUBSCRIBED_MESSAGE =
-  'అన్నయ్యా, నీ ఊరిలో నీ పనికి సంబంధించిన కొత్త పని వచ్చింది. ఆ పని నీదే. వెంటనే మాట్లాడు.\nhttps://www.gayatrione.com\n\n(ఈ మెసేజ్ అందిందని OK అని రిప్లై ఇవ్వండి.)';
+const NOT_SUBSCRIBED_ALERT =
+  'అన్నయ్యా, ఈ రోజు నీ ఊరిలో నీ పనికి సంబంధించిన కొత్త ఇంటి పని వచ్చింది. నువ్వు చందా అయి ఉంటే, ఆ పని ముందు నీకే వచ్చేది. ఈ సారి వేరే వాళ్ళకి వెళ్ళిపోయింది. రేపటి పని నీదే అవ్వాలంటే, ఒక్కసారి గంట నొక్కు.\nhttps://www.gayatrione.com';
+/** Subscribed: the work is theirs. */
+const SUBSCRIBED_ALERT =
+  'అన్నయ్యా, నీ ఊరిలో నీ పనికి సంబంధించిన కొత్త పని వచ్చింది. ఆ పని నీదే. వెంటనే మాట్లాడు.\nhttps://www.gayatrione.com';
+
+// WhatsApp: the alert, then the 1-8 menu with the 1-minute video and the site, then the OK / NO line.
+export const NOT_SUBSCRIBED_MESSAGE = `${NOT_SUBSCRIBED_ALERT}\n\n${DAILY_MENU_BLOCK}\n\n(ఈ మెసేజ్ అందిందని OK అని రిప్లై ఇవ్వండి. ఇవి వద్దంటే NO అని రిప్లై ఇవ్వండి.)`;
+export const SUBSCRIBED_MESSAGE = `${SUBSCRIBED_ALERT}\n\n${DAILY_MENU_BLOCK}\n\n(ఈ మెసేజ్ అందిందని OK అని రిప్లై ఇవ్వండి. ఇవి వద్దంటే NO అని రిప్లై ఇవ్వండి.)`;
 
 /**
  * Daily 8 AM (IST) work alert. The database picks who is due (same town + same work as yesterday's new work,
@@ -29,7 +33,8 @@ export async function runDailyWork(db: SupabaseClient) {
   const due: typeof claimed = [];
   for (const row of claimed) {
     const whatsappText = row.subscribed ? SUBSCRIBED_MESSAGE : NOT_SUBSCRIBED_MESSAGE;
-    const notificationId = row.push && row.user_id ? await notifyInApp(db, row.user_id, whatsappText.split('\n\n(')[0]!) : null;
+    // In the app the reply menu cannot be answered, so the notice is the alert alone.
+    const notificationId = row.push && row.user_id ? await notifyInApp(db, row.user_id, row.subscribed ? SUBSCRIBED_ALERT : NOT_SUBSCRIBED_ALERT) : null;
     if (!notificationId) { due.push(row); continue; }
     sent++;
     await db.from('daily_work_alert_log').update({ channel: 'app', notification_id: notificationId, message: whatsappText, fallback_checked: false, sent: true }).eq('day', today).eq('phone', row.phone);

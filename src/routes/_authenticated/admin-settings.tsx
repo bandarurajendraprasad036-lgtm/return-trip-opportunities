@@ -11,6 +11,7 @@ import { AdminLoginMethods } from '@/components/AdminLoginMethods';
 import { AdminBulkContactsSwitch } from '@/components/AdminBulkContactsSwitch';
 import { AdminCompetitionSwitch } from '@/components/AdminCompetitionSwitch';
 import { AdminRazorpaySwitch } from '@/components/AdminRazorpaySwitch';
+import { AdminWhatsAppMainSims } from '@/components/AdminWhatsAppMainSims';
 import { AdminWhatsAppSims } from '@/components/AdminWhatsAppSims';
 import { AdminWhatsAppTemplates } from '@/components/AdminWhatsAppTemplates';
 
@@ -67,6 +68,7 @@ function AdminSettings() {
     <AdminBulkContactsSwitch />
     <AdminCompetitionSwitch />
     <AdminRazorpaySwitch />
+    <AdminWhatsAppMainSims />
     <AdminWhatsAppSims />
     <AdminWhatsAppTemplates />
     {isPending && <p role="status">సెట్టింగులు వస్తున్నాయి · Loading</p>}
