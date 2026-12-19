@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 // The `.js` extension is required: Vercel runs these functions as plain ES modules.
-import { bulkKeys, sendAllRotating } from './_whatsapp-config.js';
+import { APP_GUIDE_STEPS, bulkKeys, sendAllRotating } from './_whatsapp-config.js';
 
 const SITE = 'https://www.gayatrione.com';
 const PER_RUN = 10;
@@ -20,11 +20,17 @@ export const registerHelpText = (phone: string) =>
   `3️⃣ పైన కనిపించే పసుపు (Yellow) గంట 🔔 నోటిఫికేషన్ బటన్ నొక్కి 'Allow' చేయండి — మీ ఊరి పనులు నేరుగా మీ ఫోన్‌కే వస్తాయి.\n\n` +
   `గైడ్ వీడియో కింద పంపుతున్నాం 👇`;
 
-export type OnboardingKind = 'day1' | 'day2' | 'day3' | 'day4' | 'day5' | 'sunday_setup' | 'sunday_subscribe';
+export type OnboardingKind = 'day1' | 'day2' | 'day3' | 'day4' | 'day5' | 'sunday_setup' | 'sunday_subscribe' | 'daily_setup' | 'daily_post';
 
-/** The morning message for each step. App pushes get the same words without the WhatsApp "reply NO" line. */
+/**
+ * The morning message for each step. App pushes get the same words without the WhatsApp "reply NO" line.
+ * daily_setup goes every day until the app is installed with the bell allowed; daily_post every day after that.
+ */
 export function onboardingMessage(kind: OnboardingKind, phone: string, business: boolean, viaWhatsApp: boolean) {
   const text = {
+    daily_setup: `నమస్కారం అన్నయ్యా 🙏 ఈరోజే గాయత్రి వన్ యాప్ డౌన్‌లోడ్ చేసి, గంట కొట్టండి (Allow) & మీ మొబైల్ నంబర్ ఇవ్వండి — మీ ఊరి పనులు, వెహికల్ లోడ్లు, కస్టమర్లు నేరుగా మీ ఫోన్‌కే వస్తారు: ${setupLink(phone)}`
+      + (viaWhatsApp ? `\n\n${APP_GUIDE_STEPS}` : ''),
+    daily_post: `నమస్కారం అన్నయ్యా 🙏 ఈరోజు మీకు ఏం కావాలి? పని, వెహికల్, సర్వీస్ — ఈరోజే పోస్ట్ చేయండి / గంట కొట్టండి. మీ ఊరి వాళ్ళకి వెంటనే తెలుస్తుంది: ${SITE}`,
     day1: `నమస్కారం అన్నయ్యా 🙏 గాయత్రి వన్ కి స్వాగతం! మీ ఊరి పనులు, కస్టమర్ల కాల్స్ నేరుగా మీ ఫోన్‌కే రావాలంటే, ఒక్కసారి ఈ లింక్ నొక్కి యాప్ డౌన్‌లోడ్ చేసి, గంట నొక్కి 'Allow' చేయండి. రెండు నిమిషాల పని మాత్రమే: ${setupLink(phone)}`,
     day2: `అన్నయ్యా, చిన్న గుర్తు 🙏 మీ ఫోన్‌లో ఇంకా గంట 'Allow' కాలేదు. ఇది ఆన్ చేస్తే మీ ఊరి కొత్త పనులు వెంటనే మీకు తెలుస్తాయి: ${setupLink(phone)}`,
     day3: `అన్నయ్యా, ఈరోజు మీ ఊరిలో మీ పనికి సంబంధించిన కొత్త పనుల కోసం కస్టమర్లు వెతుకుతున్నారు. గాయత్రి వన్ లో మీ పేరు ఉంటే వాళ్ళు నేరుగా మిమ్మల్నే పిలుస్తారు 🙏\n${SITE}`,
@@ -44,7 +50,7 @@ export async function notifyInApp(db: SupabaseClient, userId: string, message: s
   return data.id as string;
 }
 
-/** 5-day conversion + Sunday reminders, 08:10-09:00 IST, one message per person per morning. */
+/** Daily morning updates (5-day steps, Sunday reminders, then daily setup / post nudges), 08:10-09:00 IST, one per person per morning. */
 export async function runOnboarding(db: SupabaseClient) {
   const { data, error } = await db.rpc('claim_onboarding_messages', { _size: PER_RUN });
   if (error) throw error;
