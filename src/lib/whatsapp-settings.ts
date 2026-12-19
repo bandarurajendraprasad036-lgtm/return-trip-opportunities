@@ -14,7 +14,8 @@ export const CONTACT_CATEGORIES = [
   { key: 'service_providers', label: 'సర్వీస్ ప్రొవైడర్లు · Service Providers' },
   { key: 'businesses', label: 'బిజినెస్‌లు · Businesses' },
 ] as const;
-export type ContactCategory = typeof CONTACT_CATEGORIES[number]['key'];
+/** A built-in key, or one the admin added in `contact_categories`. */
+export type ContactCategory = typeof CONTACT_CATEGORIES[number]['key'] | (string & {});
 export type ContactSource = 'single' | 'paste' | 'picker' | 'vcf' | 'provider';
 /** Must stay in step with MENU_TITLES in api/_whatsapp-config.ts. */
 export const MENU_CHOICES = [

@@ -2,6 +2,8 @@ import { useId, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileUp, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { AdminProfessions } from '@/components/AdminProfessions';
+import { AdminContactCategories } from '@/components/AdminContactCategories';
+import { shownContactCategory, useVisibleContactCategories } from '@/lib/contact-categories';
 import { FALLBACK_PROFESSIONS, shownProfession, useProfessions } from '@/lib/professions';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -35,7 +37,10 @@ export function AdminVillageListings() {
   const fileImportOn = useBulkContactsEnabled();
   const [town, setTown] = useState('');
   const [district, setDistrict] = useState('');
+  const contactCategories = useVisibleContactCategories();
   const [category, setCategory] = useState<ContactCategory>('service_providers');
+  const shownCategory = shownContactCategory(category, contactCategories);
+  const [editingCategories, setEditingCategories] = useState(false);
   const professions = useProfessions().data ?? FALLBACK_PROFESSIONS;
   const [profession, setProfession] = useState<string>(INVITE_PROFESSIONS[3]);
   const shown = shownProfession(profession, professions);
@@ -133,9 +138,13 @@ export function AdminVillageListings() {
 
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={`${id}-category`}>విభాగం · Category</Label>
-      <select id={`${id}-category`} value={category} onChange={e => setCategory(e.target.value as ContactCategory)} className={selectClass}>
-        {CONTACT_CATEGORIES.map(option => <option key={option.key} value={option.key}>{option.label}</option>)}
+      <select id={`${id}-category`} value={shownCategory} onChange={e => setCategory(e.target.value)} className={selectClass}>
+        {contactCategories.map(option => <option key={option.key} value={option.key}>{option.label}</option>)}
       </select>
+      <Button type="button" variant="outline" size="sm" className="min-h-10 self-start" aria-expanded={editingCategories} onClick={() => setEditingCategories(open => !open)}>
+        <Pencil aria-hidden="true" />{editingCategories ? 'విభాగాల లిస్ట్ మూసివేయండి' : 'విభాగాల లిస్ట్ మార్చండి · Add / Edit / Delete'}
+      </Button>
+      {editingCategories && <AdminContactCategories />}
     </div>
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={`${id}-profession`}>వృత్తి · Profession</Label>

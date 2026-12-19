@@ -728,6 +728,13 @@ export type Database = {
         }
         Relationships: []
       }
+      contact_categories: {
+        Row: { builtin: boolean; created_at: string; key: string; kind: string; label_en: string; label_te: string; sort_order: number; visible: boolean }
+        ComputedFields: never
+        Insert: { builtin?: boolean; created_at?: string; key: string; kind?: string; label_en?: string; label_te: string; sort_order?: number; visible?: boolean }
+        Update: { builtin?: boolean; created_at?: string; key?: string; kind?: string; label_en?: string; label_te?: string; sort_order?: number; visible?: boolean }
+        Relationships: []
+      }
       directory_professions: {
         Row: { created_at: string; id: string; name_en: string; name_te: string; sort_order: number }
         ComputedFields: never

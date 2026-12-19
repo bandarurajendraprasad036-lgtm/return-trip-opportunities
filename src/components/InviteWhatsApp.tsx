@@ -14,6 +14,7 @@ import { useMe } from '@/lib/session';
 import { INVITE_PROFESSIONS, contactsFromFile, inviteErrorMessage, inviteMessage, inviteMessageWithoutCode, mobilesFromText, whatsappUrl } from '@/lib/invites';
 import { duplicateSummary } from '@/lib/phone-dedupe';
 import { FALLBACK_PROFESSIONS, shownProfession, useProfessions, type Profession } from '@/lib/professions';
+import { shownContactCategory, useVisibleContactCategories } from '@/lib/contact-categories';
 import { CONTACT_CATEGORIES, saveCategoryContacts, saveDirectoryContacts, type ContactCategory, type ContactSource } from '@/lib/whatsapp-settings';
 import { IndiaPlaceInput } from '@/components/IndiaPlaceInput';
 
@@ -75,7 +76,9 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
   const [picking, setPicking] = useState(false);
   const [autoSending, setAutoSending] = useState(false);
   const [customMessage, setCustomMessage] = useState<string | null>(null);
-  const [category, setCategory] = useState<ContactCategory>('service_providers');
+  const contactCategories = useVisibleContactCategories();
+  const [pickedCategory, setCategory] = useState<ContactCategory>('service_providers');
+  const category = shownContactCategory(pickedCategory, contactCategories);
   const [village, setVillage] = useState('');
   const [district, setDistrict] = useState('');
   if (!me) return null;
@@ -224,7 +227,7 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
       <Label htmlFor={`${id}-category`}>ఈ నంబర్లు ఏ విభాగం? · Category</Label>
       <select id={`${id}-category`} value={category} onChange={event => setCategory(event.target.value as ContactCategory)}
         className="mb-2 h-12 rounded-md border border-input bg-background px-3 text-base text-foreground">
-        {CONTACT_CATEGORIES.map(option => <option key={option.key} value={option.key}>{option.label}</option>)}
+        {contactCategories.map(option => <option key={option.key} value={option.key}>{option.label}</option>)}
       </select>
       {directory && <>
         <Label htmlFor={`${id}-village`}>ఊరు / Village (తప్పనిసరి)</Label>
