@@ -4193,6 +4193,23 @@ export type Database = {
       admin_broadcast: { Args: { _message: string }; Returns: number }
       admin_evidence_sender: { Args: { _id: string }; Returns: string }
       admin_login_email_for_phone: { Args: { _phone: string }; Returns: string }
+      admin_new_members: {
+        Args: { _days?: number }
+        Returns: {
+          user_id: string | null
+          full_name: string
+          email: string | null
+          phone: string
+          town: string
+          joined_at: string
+          method: string
+          bell: boolean
+          stage: string
+          last_update_day: string | null
+          last_update_kind: string | null
+          opted_out: boolean
+        }[]
+      }
       admin_manage_account: {
         Args: { _action: string; _user: string }
         Returns: string
