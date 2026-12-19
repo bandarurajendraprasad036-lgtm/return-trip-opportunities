@@ -451,6 +451,7 @@ export type Database = {
       }
       account_programs: {
         Row: {
+          categories: string[]
           category: string
           completed_at: string
           member_kind: string
@@ -465,6 +466,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          categories?: string[]
           category: string
           completed_at?: string
           member_kind: string
@@ -478,6 +480,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          categories?: string[]
           category?: string
           completed_at?: string
           member_kind?: string
@@ -723,6 +726,20 @@ export type Database = {
           id?: string
           video?: boolean
         }
+        Relationships: []
+      }
+      profile_roles: {
+        Row: { builtin: boolean; created_at: string; id: string; kind: string; name_en: string; name_te: string; sort_order: number; value: string }
+        ComputedFields: never
+        Insert: { builtin?: boolean; created_at?: string; id?: string; kind: string; name_en?: string; name_te: string; sort_order?: number; value: string }
+        Update: { builtin?: boolean; created_at?: string; id?: string; kind?: string; name_en?: string; name_te?: string; sort_order?: number; value?: string }
+        Relationships: []
+      }
+      profile_categories: {
+        Row: { category_group: string; created_at: string; id: string; name_en: string; name_te: string; sort_order: number; value: string }
+        ComputedFields: never
+        Insert: { category_group: string; created_at?: string; id?: string; name_en?: string; name_te: string; sort_order?: number; value: string }
+        Update: { category_group?: string; created_at?: string; id?: string; name_en?: string; name_te?: string; sort_order?: number; value?: string }
         Relationships: []
       }
       app_categories: {
@@ -4325,6 +4342,7 @@ export type Database = {
       }
       complete_account_profile: {
         Args: {
+          _categories?: string[]
           _category: string
           _kind: string
           _location: string

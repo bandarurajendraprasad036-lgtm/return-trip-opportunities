@@ -22,6 +22,7 @@ import { AdminHelpVideo } from "@/components/AdminHelpVideo";
 import { AdminWhatsAppTemplates } from "@/components/AdminWhatsAppTemplates";
 import { AdminPlansEditor } from "@/components/AdminPlansEditor";
 import { AdminCategoriesManager } from "@/components/AdminCategoriesManager";
+import { AdminProfileOptions } from "@/components/AdminProfileOptions";
 import { AdminVillageListings } from "@/components/AdminVillageListings";
 import { AdminBulkContactsSwitch } from "@/components/AdminBulkContactsSwitch";
 import { AdminCompetitionSwitch } from "@/components/AdminCompetitionSwitch";
@@ -239,6 +240,7 @@ function Admin() {
       <AdminFold title="హోమ్ ప్రకటనలు · Home announcements" keywords="home హోమ్ announcement"><AdminHomeAnnouncements /></AdminFold>
       <AdminFold title="ప్లాన్లు · Plans" keywords="plan price ధర 749 349 membership"><AdminPlansEditor /></AdminFold>
       <AdminFold title="కేటగిరీలు · Categories" keywords="category కేటగిరీ"><AdminCategoriesManager /></AdminFold>
+      <AdminFold title="ప్రొఫైల్ పాత్ర & విభాగం · Profile roles & categories" keywords="role పాత్ర category విభాగం కేటగిరీ profile ప్రొఫైల్ add edit delete"><AdminProfileOptions /></AdminFold>
       <AdminFold title="అవార్డ్ కేటగిరీలు · Award categories" keywords="award అవార్డు competition"><AdminAwardCategories /></AdminFold>
       <AdminFold title="ఊరి నంబర్లు · Village listings" keywords="village ఊరు listings numbers నంబర్లు"><AdminVillageListings /></AdminFold>
       <AdminFold title="ప్లాన్ / అడ్మిన్ పవర్ ఇవ్వండి · Plan grant" keywords="prime ప్రైమ్ permanent 749 admin అడ్మిన్ grant"><AdminPlanGrant /></AdminFold>

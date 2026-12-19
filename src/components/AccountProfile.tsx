@@ -12,18 +12,22 @@ import { parseVehicleCategory, vehicleCategory } from '@/lib/profile-vehicle';
 import { markAccountBellActivated } from '@/lib/bell-activation';
 import { FINAL_PROFILE_PARAGRAPHS } from '@/lib/november-profile';
 import {
-  ACCOUNT_ROLES,
-  BUSINESS_CATEGORIES,
   LEGACY_SEEKER_ROLE,
-  SERVICE_CATEGORIES,
   findExistingCategory,
-  isVehicleRole,
   normalizeCategory,
-  roleToStorage,
-  storageToRole,
-  type AccountRole,
   type CategoryOption,
 } from '@/lib/account-roles';
+import {
+  FALLBACK_CATEGORIES,
+  FALLBACK_ROLES,
+  MAX_PROFILE_CATEGORIES,
+  categoryGroupFor,
+  roleFromStorage,
+  roleKind,
+  roleStorage,
+  useProfileCategories,
+  useProfileRoles,
+} from '@/lib/profile-options';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -39,11 +43,15 @@ import { SavedVehicleRoutes } from '@/components/SavedVehicleRoutes';
 import { MyDirectoryListings } from '@/components/MyDirectoryListings';
 import { ProviderContacts } from '@/components/ProviderContacts';
 import { SubscribeAfterProfile } from '@/components/SubscribeAfterProfile';
+import { ExtraCategories } from '@/components/ExtraCategories';
 import { useAddedCategories } from '@/components/AddCategoryBox';
 import { safeSession } from '@/lib/safe-storage';
 import { blockProfanity, PROFANITY_MESSAGE } from '@/lib/profanity';
 
 const AUTOSAVE_DELAY_MS = 1200;
+const SAVE_RETRY_DELAYS_MS = [800, 2000, 4000];
+const BACKGROUND_RETRY_MS = 15_000;
+const PERMANENT_SAVE_ERROR = /SIGN_IN_REQUIRED|PROFILE_REQUIRED|permission denied|violates/i;
 type SaveStatus = 'idle' | 'saving' | 'saved';
 
 export function AccountProfile({ completionOnly = false }: { completionOnly?: boolean }) {
@@ -54,8 +62,13 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
 
   const [name, setName] = useState('');
   const [location, setLocation] = useState('');
-  const [role, setRole] = useState<AccountRole>('service');
+  const rolesQuery = useProfileRoles();
+  const roles = rolesQuery.data ?? FALLBACK_ROLES;
+  const rolesReady = !rolesQuery.isPlaceholderData || rolesQuery.isError;
+  const { data: categoryLists = FALLBACK_CATEGORIES } = useProfileCategories();
+  const [role, setRole] = useState('service');
   const [category, setCategory] = useState('');
+  const [extraCategories, setExtraCategories] = useState<string[]>([]);
   const [legacyOccupation, setLegacyOccupation] = useState('');
   const [vehicleType, setVehicleType] = useState('');
   const [tons, setTons] = useState('');
@@ -71,6 +84,9 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
   const loadedAsSeeker = useRef(false);
   const dirty = useRef(false);
   const saveSeq = useRef(0);
+  const retryWhenOnline = useRef(false);
+  const backgroundRetry = useRef<number | undefined>(undefined);
+  const persistRef = useRef<() => Promise<boolean>>(() => Promise.resolve(true));
 
   // Arriving from "ప్రొఫైల్ (మీ వివరాలు) నింపండి" (/dashboard#account-profile): go to the first empty field.
   const ready = !!me && !isLoading;
@@ -79,30 +95,39 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
   }, [ready]);
 
   useEffect(() => {
-    if (!me || isLoading || hydratedFor.current === me.id) return;
+    if (!me || isLoading || !rolesReady || hydratedFor.current === me.id) return;
     hydratedFor.current = me.id;
     setName(me.profile?.full_name || '');
     setLocation(me.profile?.location || '');
     if (program) {
-      const loadedRole = storageToRole(program.member_kind, program.occupation);
+      const loadedRole = roleFromStorage(program.member_kind, program.occupation, roles);
+      const loadedKind = roleKind(loadedRole, roles);
       loadedAsSeeker.current = loadedRole === 'seeker';
       setRole(loadedRole);
       setLegacyOccupation(program.occupation);
-      if (isVehicleRole(loadedRole)) {
+      if (loadedKind === 'owner') {
         const vehicle = parseVehicleCategory(program.category);
         setVehicleType(vehicle.vehicleType);
         setTons(vehicle.tons);
         setCustomVehicle(Boolean(vehicle.vehicleType) && !VEHICLE_TYPES.some(type => type.value === vehicle.vehicleType));
       } else {
         // Use the dropdown's own spelling (e.g. saved "mason" -> option "Mason") so the shown option is the saved one.
-        const base = loadedRole === 'business' ? BUSINESS_CATEGORIES : SERVICE_CATEGORIES;
-        const key = normalizeCategory(program.category ?? '');
-        setCategory(base.find(option => key && normalizeCategory(option.value) === key)?.value ?? program.category ?? '');
+        const base = categoryLists[categoryGroupFor(loadedKind)];
+        const canonical = (raw: string) => {
+          const key = normalizeCategory(raw);
+          return base.find(option => key && normalizeCategory(option.value) === key)?.value ?? raw;
+        };
+        const main = canonical(program.category ?? '');
+        setCategory(main);
+        const saved = (program.categories ?? []).map(item => canonical(item.trim())).filter(Boolean);
+        setExtraCategories([...new Set(saved.filter(item => normalizeCategory(item) !== normalizeCategory(main)))].slice(0, MAX_PROFILE_CATEGORIES - 1));
       }
     } else if (['cars', 'goods', 'return'].includes(safeSession.getItem('gayatri-interest') || '')) {
-      setRole('business');
+      setRole(roles.find(item => item.kind === 'business')?.value ?? 'business');
     }
-  }, [me, program, isLoading]);
+    // Category lists are only read once, when the saved profile first loads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me, program, isLoading, rolesReady, roles]);
 
   useEffect(() => {
     if (!me || window.location.hash !== '#account-profile') return;
@@ -110,9 +135,11 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
     return () => window.clearTimeout(timer);
   }, [me, program]);
 
-  const vehicleProfile = isVehicleRole(role);
+  const kind = roleKind(role, roles);
+  const vehicleProfile = kind === 'owner';
+  const group = categoryGroupFor(kind);
   const categoryOptions = useMemo<CategoryOption[]>(() => {
-    const base = role === 'business' ? BUSINESS_CATEGORIES : SERVICE_CATEGORIES;
+    const base = categoryLists[group];
     const seen = new Set(base.map(item => normalizeCategory(item.value)));
     const extras: CategoryOption[] = [];
     const add = (raw: string | undefined, skipSimilar: boolean) => {
@@ -123,10 +150,11 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
       seen.add(key);
       extras.push({ value, te: value, en: value });
     };
-    if (role !== 'business') addedServiceRows.forEach(row => add(row.name, true));
+    if (group === 'service') addedServiceRows.forEach(row => add(row.name, true));
     add(category, false);
+    extraCategories.forEach(item => add(item, false));
     return [...base, ...extras];
-  }, [role, category, addedServiceRows]);
+  }, [group, categoryLists, category, extraCategories, addedServiceRows]);
 
   const edit = <T,>(setter: (value: T) => void) => (value: T) => {
     dirty.current = true;
@@ -134,18 +162,23 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
     setter(value);
   };
 
-  type Choice = { role: AccountRole; category: string };
+  type Choice = { role: string; category: string };
   const buildPayload = (choice: Choice = { role, category }) => {
-    const savedCategory = isVehicleRole(choice.role) ? vehicleCategory(vehicleType, isCar(vehicleType) ? '' : tons) : choice.category.trim();
+    const choiceKind = roleKind(choice.role, roles);
+    const vehicle = choiceKind === 'owner';
+    const savedCategory = vehicle ? vehicleCategory(vehicleType, isCar(vehicleType) ? '' : tons) : choice.category.trim();
     if (!name.trim() || !location.trim() || !savedCategory) return null;
     if (!completionOnly && !hasValidMobile(me?.profile?.phone)) return null;
-    const { kind, occupation } = roleToStorage(choice.role, savedCategory, legacyOccupation);
+    const { kind: storedKind, occupation } = roleStorage(choice.role, roles, savedCategory, legacyOccupation);
+    // Extra categories belong to the list shown now; a role from another list starts with only its main category.
+    const extras = !vehicle && categoryGroupFor(choiceKind) === group ? extraCategories : [];
     return {
       _name: name.trim().slice(0, 80),
       _location: location.trim().slice(0, 80),
       _occupation: occupation.slice(0, 100),
       _category: savedCategory.slice(0, 100),
-      _kind: kind,
+      _kind: storedKind,
+      ...(vehicle ? {} : { _categories: [savedCategory, ...extras].map(item => item.slice(0, 100)).slice(0, MAX_PROFILE_CATEGORIES) }),
     };
   };
 
@@ -154,12 +187,30 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
     if (!payload || !me) return false;
     const seq = ++saveSeq.current;
     setStatus('saving');
-    const saved = await supabase.rpc('complete_account_profile', payload);
-    if (seq !== saveSeq.current) return !saved.error;
-    if (saved.error) {
-      setStatus('idle');
-      return false;
+    window.clearTimeout(backgroundRetry.current);
+    // Slow or dropped connections: retry quietly before telling the member anything.
+    for (let attempt = 0; ; attempt++) {
+      let failure: string | null;
+      try {
+        const saved = await supabase.rpc('complete_account_profile', payload);
+        failure = saved.error ? saved.error.message || 'error' : null;
+      } catch (error) {
+        failure = error instanceof Error ? error.message : 'network';
+      }
+      if (seq !== saveSeq.current) return failure === null;
+      if (failure === null) break;
+      if (attempt >= SAVE_RETRY_DELAYS_MS.length || PERMANENT_SAVE_ERROR.test(failure)) {
+        setStatus('idle');
+        if (!PERMANENT_SAVE_ERROR.test(failure)) {
+          retryWhenOnline.current = true;
+          backgroundRetry.current = window.setTimeout(() => void persistRef.current(), BACKGROUND_RETRY_MS);
+        }
+        return false;
+      }
+      await new Promise(resolve => window.setTimeout(resolve, SAVE_RETRY_DELAYS_MS[attempt]));
+      if (seq !== saveSeq.current) return true;
     }
+    retryWhenOnline.current = false;
     dirty.current = false;
     setStatus('saved');
     await Promise.all([
@@ -168,6 +219,18 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
     ]);
     return true;
   };
+  persistRef.current = () => (dirty.current ? persist() : Promise.resolve(true));
+
+  useEffect(() => {
+    const onOnline = () => {
+      if (retryWhenOnline.current) void persistRef.current();
+    };
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.clearTimeout(backgroundRetry.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!dirty.current) return;
@@ -175,7 +238,7 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
     return () => window.clearTimeout(timer);
     // persist reads the latest state on each render; only field changes should restart the timer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, location, role, category, vehicleType, tons]);
+  }, [name, location, role, category, extraCategories, vehicleType, tons]);
 
   const addCustomCategory = () => {
     const text = customCategoryText.trim().replace(/\s+/g, ' ');
@@ -197,7 +260,7 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
     if (busy || !me) return;
     // Save exactly what the dropdowns show, even if the browser filled them without a change event.
     const form = event.currentTarget as HTMLFormElement;
-    const shownRole = (form.elements.namedItem('account-kind') as HTMLSelectElement | null)?.value as AccountRole | undefined;
+    const shownRole = (form.elements.namedItem('account-kind') as HTMLSelectElement | null)?.value;
     const shownCategory = (form.elements.namedItem('account-category') as HTMLSelectElement | null)?.value;
     const choice: Choice = { role: shownRole || role, category: shownCategory ?? category };
     if (choice.role !== role) setRole(choice.role);
@@ -208,7 +271,7 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
       return;
     }
     if (!buildPayload(choice)) {
-      toast.info(isVehicleRole(choice.role) ? 'పేరు, ఊరు, వాహనం, సరైన టన్నులు నింపండి' : 'పేరు, ఊరు, విభాగం నింపండి');
+      toast.info(roleKind(choice.role, roles) === 'owner' ? 'పేరు, ఊరు, వాహనం, సరైన టన్నులు నింపండి' : 'పేరు, ఊరు, విభాగం నింపండి');
       return;
     }
     setBusy(true);
@@ -216,10 +279,10 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
       dirty.current = true;
       const ok = await persist(choice);
       if (!ok) {
-        toast.info('కొద్దిసేపటి తర్వాత మళ్లీ నొక్కండి');
+        toast.info('నెట్ నెమ్మదిగా ఉంది. నెట్ రాగానే మీ వివరాలు ఆటోమేటిక్‌గా భద్రపడతాయి.');
         return;
       }
-      if (choice.role === 'service' && publicService) {
+      if (roleKind(choice.role, roles) === 'service' && publicService) {
         await supabase.rpc('save_service_listing', {
           _name: '',
           _service: choice.category.trim(),
@@ -259,9 +322,9 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
   };
 
   const categoryHeading =
-    role === 'customer'
+    kind === 'employer'
       ? { te: 'మీకు ఏ సేవ కావాలి?', en: 'Which Service Do You Need?' }
-      : role === 'business'
+      : kind === 'business'
         ? { te: 'మీ వ్యాపార విభాగం', en: 'Your Business Category' }
         : { te: 'మీ పని విభాగం', en: 'Your Work Category' };
 
@@ -317,17 +380,25 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
                 className="h-12 w-full rounded-md border bg-card px-3"
                 value={role}
                 onChange={event => {
-                  const next = event.target.value as AccountRole;
-                  const changesGroup = (next === 'business') !== (role === 'business');
+                  const next = event.target.value;
+                  const nextKind = roleKind(next, roles);
                   edit(setRole)(next);
-                  if (changesGroup && !isVehicleRole(next)) setCategory('');
+                  if (nextKind !== 'owner' && categoryGroupFor(nextKind) !== group) {
+                    setCategory('');
+                    setExtraCategories([]);
+                  }
                 }}
               >
-                {ACCOUNT_ROLES.map(item => (
+                {roles.map(item => (
                   <option translate="no" key={item.value} value={item.value}>
-                    {item.te} / {item.en}
+                    {item.en && item.en !== item.te ? `${item.te} / ${item.en}` : item.te}
                   </option>
                 ))}
+                {role !== 'driver' && role !== 'seeker' && !roles.some(item => item.value === role) && (
+                  <option translate="no" value={role}>
+                    {legacyOccupation || role}
+                  </option>
+                )}
                 {role === 'driver' && (
                   <option translate="no" value="driver">
                     డ్రైవర్ / Driver
@@ -351,7 +422,11 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
                     id="account-category"
                     name="account-category"
                     value={category}
-                    onChange={event => edit(setCategory)(event.target.value)}
+                    onChange={event => {
+                      const next = event.target.value;
+                      edit(setCategory)(next);
+                      setExtraCategories(current => current.filter(item => normalizeCategory(item) !== normalizeCategory(next)));
+                    }}
                     required
                     className="h-12 min-w-0 flex-1 rounded-md border bg-card px-3"
                   >
@@ -395,6 +470,12 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
                     </Button>
                   </div>
                 )}
+                <ExtraCategories
+                  options={categoryOptions}
+                  main={category}
+                  selected={extraCategories}
+                  onChange={edit(setExtraCategories)}
+                />
               </div>
             )}
           </div>
@@ -471,13 +552,13 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
             </div>
           )}
 
-          {role === 'service' && (
+          {kind === 'service' && (
             <label className="profile-copy flex items-start gap-2 rounded-xl border p-3 text-sm">
               <input type="checkbox" className="mt-1" checked={publicService} onChange={event => setPublicService(event.target.checked)} />
               నా పని, ఊరు, వర్గం సేవల జాబితాలో అందరికీ చూపించండి; వ్యక్తిగత పేరు, నంబరు, ఫోటో జోడించవద్దు · Publish my service, town and category only
             </label>
           )}
-          {role === 'service' && (
+          {kind === 'service' && (
             <Button
               type="button"
               variant="outline"
@@ -501,7 +582,7 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
         </div>
       </section>
       {!completionOnly && <MyDirectoryListings />}
-      {vehicleProfile && <SavedVehicleRoutes owner={role === 'owner'} />}
+      {vehicleProfile && <SavedVehicleRoutes owner={role !== 'driver'} />}
       {!completionOnly && <ProviderContacts />}
     </>
   );
