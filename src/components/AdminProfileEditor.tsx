@@ -5,25 +5,26 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ACCOUNT_ROLES, LEGACY_SEEKER_ROLE, storageToRole } from '@/lib/account-roles';
+import { FALLBACK_ROLES, roleFromStorage, roleLabel as roleName, useProfileRoles, type ProfileRole } from '@/lib/profile-options';
 
 type FoundUser = {
   id: string;
   full_name: string;
   location: string;
   phone: string;
-  program: { member_kind: string; occupation: string; category: string } | null;
+  program: { member_kind: string; occupation: string; category: string; categories: string[] } | null;
 };
 
-function roleLabel(user: FoundUser) {
+function describeRole(user: FoundUser, roles: readonly ProfileRole[]) {
   if (!user.program) return 'వివరాలు ఇంకా ఇవ్వలేదు';
-  const role = storageToRole(user.program.member_kind, user.program.occupation);
-  const item = role === 'seeker' ? LEGACY_SEEKER_ROLE : ACCOUNT_ROLES.find(r => r.value === role);
-  return `${item?.te ?? role} • ${user.program.category}`;
+  const role = roleFromStorage(user.program.member_kind, user.program.occupation, roles);
+  const categories = user.program.categories?.length ? user.program.categories.join(', ') : user.program.category;
+  return `${roleName(role, roles)} • ${categories}`;
 }
 
 /** Admin-only search and edit for any user's name and place. Access is enforced by the admin RLS policy on profiles. */
 export function AdminProfileEditor() {
+  const roles = useProfileRoles().data ?? FALLBACK_ROLES;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<FoundUser[]>([]);
@@ -48,8 +49,8 @@ export function AdminProfileEditor() {
       }
       const ids = found.data.map(row => row.id);
       const programs = ids.length
-        ? await supabase.from('account_programs').select('user_id,member_kind,occupation,category').in('user_id', ids)
-        : { data: [] as { user_id: string; member_kind: string; occupation: string; category: string }[] };
+        ? await supabase.from('account_programs').select('user_id,member_kind,occupation,category,categories').in('user_id', ids)
+        : { data: [] as { user_id: string; member_kind: string; occupation: string; category: string; categories: string[] }[] };
       const byUser = new Map((programs.data ?? []).map(row => [row.user_id, row]));
       setResults(found.data.map(row => ({ ...row, program: byUser.get(row.id) ?? null })));
     } finally {
@@ -119,7 +120,7 @@ export function AdminProfileEditor() {
                 <li key={user.id} className="flex items-center justify-between gap-2 rounded-lg border bg-card p-2 text-sm">
                   <div className="min-w-0" translate="no">
                     <p className="truncate font-bold">{user.full_name || 'పేరు లేదు'} · {user.phone || 'ఫోన్ లేదు'}</p>
-                    <p className="truncate text-muted-foreground">{user.location || '-'} • {roleLabel(user)}</p>
+                    <p className="truncate text-muted-foreground">{user.location || '-'} • {describeRole(user, roles)}</p>
                   </div>
                   <Button type="button" size="sm" variant="outline" onClick={() => setEditing({ ...user })}>
                     ఎడిట్
@@ -141,7 +142,7 @@ export function AdminProfileEditor() {
               <Input id="admin-edit-name" translate="no" value={editing.full_name} maxLength={80} onChange={event => setEditing({ ...editing, full_name: event.target.value })} />
               <Label htmlFor="admin-edit-place">ఊరు / ప్రాంతం</Label>
               <Input id="admin-edit-place" translate="no" value={editing.location} maxLength={80} onChange={event => setEditing({ ...editing, location: event.target.value })} />
-              <p className="text-muted-foreground">విభాగం: {roleLabel(editing)}</p>
+              <p className="text-muted-foreground">విభాగం: {describeRole(editing, roles)}</p>
               <Button type="button" className="min-h-11" disabled={saving} onClick={() => void save()}>
                 భద్రపరచండి · Save
               </Button>
