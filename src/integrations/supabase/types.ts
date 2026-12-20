@@ -4121,6 +4121,19 @@ export type Database = {
       admin_saved_contact_counts: { Args: never; Returns: { category: string; total: number }[] }
       admin_delete_bells: { Args: { _items: Json }; Returns: number }
       admin_delete_all_bells: { Args: never; Returns: number }
+      competition_board: { Args: never; Returns: Json }
+      cast_competition_vote: { Args: { _option: string; _device: string }; Returns: undefined }
+      suggest_competition_option: { Args: { _box: string; _label: string }; Returns: undefined }
+      record_my_bell: { Args: { _mobile?: string }; Returns: Json }
+      admin_competition_boxes: { Args: never; Returns: Json }
+      admin_save_competition_box: {
+        Args: { _id: string | null; _title: string; _note: string; _sort: number; _active: boolean; _allow_suggestions: boolean }
+        Returns: string
+      }
+      admin_delete_competition_box: { Args: { _id: string }; Returns: undefined }
+      admin_save_competition_option: { Args: { _id: string | null; _box: string; _label: string; _sort: number }; Returns: string }
+      admin_review_competition_option: { Args: { _id: string; _approve: boolean }; Returns: undefined }
+      admin_delete_competition_option: { Args: { _id: string }; Returns: undefined }
       claim_whatsapp_campaign_batch: {
         Args: { _size: number }
         Returns: { campaign_id: string; message: string; phones: string[]; first_index: number; total: number }[]
@@ -4241,6 +4254,9 @@ export type Database = {
           last_update_day: string | null
           last_update_kind: string | null
           opted_out: boolean
+          bell_at: string | null
+          push: boolean
+          mobile_verified: boolean
         }[]
       }
       admin_manage_account: {

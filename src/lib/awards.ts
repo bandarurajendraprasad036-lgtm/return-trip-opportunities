@@ -45,6 +45,7 @@ export type AwardProfile = {
 const VOTE_ERRORS: Record<string, string> = {
   SIGN_IN_REQUIRED: 'ముందుగా పైన గంట కొట్టి లాగిన్ అవ్వండి',
   MOBILE_REQUIRED: 'ముందుగా మీ 10 అంకెల మొబైల్ నంబర్ నింపండి',
+  MOBILE_INVALID: '6, 7, 8 లేదా 9 తో మొదలయ్యే 10 అంకెల నంబర్ ఇవ్వండి',
   MOBILE_NOT_VERIFIED: 'ఓటు వేయడానికి మీ మొబైల్ నంబర్‌ను SMS కోడ్‌తో ధృవీకరించండి',
   CATEGORY_REQUIRED: 'కేటగిరీ ఎంచుకోండి',
   CONTEST_CLOSED: 'మార్చ్ 31, 2027 గడువు ముగిసింది',

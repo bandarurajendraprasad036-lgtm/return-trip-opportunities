@@ -63,8 +63,10 @@ export function AdminNewMembers() {
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="flex items-center gap-1 rounded-full border px-2 py-0.5"><method.Icon className="size-3.5" aria-hidden="true" />{method.label}</span>
             {row.bell
-              ? <span className="flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 font-bold text-primary-foreground"><Bell className="size-3.5" aria-hidden="true" />సెటప్ పూర్తి</span>
-              : <span className="flex items-center gap-1 rounded-full bg-destructive px-2 py-0.5 font-bold text-destructive-foreground"><BellOff className="size-3.5" aria-hidden="true" />{unfinished ? 'రిజిస్ట్రేషన్ పూర్తి కాలేదు' : 'గంట Allow కాలేదు'}</span>}
+              ? <span className="flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 font-bold text-primary-foreground"><Bell className="size-3.5" aria-hidden="true" />గంట కొట్టారు{row.bell_at ? ` · ${joinedText(row.bell_at)}` : ''}</span>
+              : <span className="flex items-center gap-1 rounded-full bg-destructive px-2 py-0.5 font-bold text-destructive-foreground"><BellOff className="size-3.5" aria-hidden="true" />{unfinished ? 'రిజిస్ట్రేషన్ పూర్తి కాలేదు' : 'గంట కొట్టలేదు'}</span>}
+            {!unfinished && row.bell && !row.push && <span className="rounded-full border px-2 py-0.5">నోటిఫికేషన్ Allow కాలేదు</span>}
+            {!unfinished && row.phone && !row.mobile_verified && <span className="rounded-full border px-2 py-0.5">నంబర్ (OTP లేకుండా)</span>}
             {row.opted_out && <span className="rounded-full border border-destructive px-2 py-0.5 text-destructive">NO చెప్పారు</span>}
           </div>
           {row.email && <p className="break-all text-sm" translate="no">{row.email}</p>}

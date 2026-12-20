@@ -8,6 +8,7 @@ import { getAwardLeaders, getAwardOverallLeader } from '@/lib/awards.functions';
 import { categoryLabel, useAwardCategories } from '@/lib/use-award-categories';
 import { AwardCategoryDialog } from '@/components/AwardCategoryDialog';
 import { AwardEntryDialog } from '@/components/AwardEntryDialog';
+import { CompetitionBoxes } from '@/components/CompetitionBoxes';
 import { useCompetitionEnabled } from '@/lib/use-public-settings';
 
 const daysLeft = (now: number) => Math.max(0, Math.ceil((AWARD_DEADLINE - now) / 86_400_000));
@@ -31,7 +32,8 @@ export function AwardsBox() {
   // Admin switched the competition OFF: no winners, voting or banners on the home page.
   if (!competitionOn) return null;
 
-  return <section id="awards" aria-labelledby="victory-title">
+  return <section id="awards" aria-labelledby="victory-title" className="flex flex-col gap-3">
+    <CompetitionBoxes />
     <button type="button" onClick={() => setOpen(true)}
       className="flex w-full flex-col gap-2 rounded-xl border-2 border-gold bg-royal p-3 text-left text-foreground focus-visible:outline-2 focus-visible:outline-gold">
       <span className="flex items-center justify-between gap-2">
@@ -79,7 +81,7 @@ function AwardsFull({ open, onOpenChange }: { open: boolean; onOpenChange: (open
             <p>మీ రిఫరల్ కోడ్ ద్వారా 20,000 మంది దాటి (బెల్ కొట్టి, మొబైల్ ధృవీకరించి జాయిన్ అయినవారు) మొత్తం మీద మొదటి స్థానంలో నిలిచిన విజేతకు <strong className="text-gold">₹1,00,000</strong>.</p>
             <p>10,000 నుండి 20,000 రిఫరల్స్ మధ్య ఉన్నవారిలో ప్రతి కేటగిరీలో మొదటి స్థానం పొందినవారికి <strong className="text-gold">₹30,000</strong>.</p>
           </div>
-          <p className="text-sm">గంట కొట్టి, మొబైల్ నంబర్ SMS కోడ్‌తో ధృవీకరించిన వారి ఓట్లు మాత్రమే లెక్కలోకి వస్తాయి (1 మొబైల్ + 1 ఫోన్ = ఒక్కో కేటగిరీకి 1 ఓటు).</p>
+          <p className="text-sm">గంట కొట్టి, మీ మొబైల్ నంబర్ ఇచ్చిన వారి ఓట్లు లెక్కలోకి వస్తాయి (1 మొబైల్ + 1 ఫోన్ = ఒక్కో కేటగిరీకి 1 ఓటు).</p>
         </div>
         <Button type="button" className="h-auto min-h-12 whitespace-normal text-base" onClick={() => setEntryOpen(true)}>నేను పోటీలో పాల్గొంటాను · Join the contest</Button>
         <div role="tablist" aria-label="రాష్ట్రం ఎంచుకోండి" className="grid grid-cols-3 gap-2">

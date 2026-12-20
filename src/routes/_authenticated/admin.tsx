@@ -12,6 +12,7 @@ import { AdminTextEditor } from "@/components/AdminTextEditor";
 import { AdminDashboardNotices } from "@/components/AdminDashboardNotices";
 import { AdminAlertBell } from "@/components/AdminAlertBell";
 import { AdminAwardCategories } from "@/components/AdminAwardCategories";
+import { AdminCompetitionBoxes } from "@/components/AdminCompetitionBoxes";
 import { AdminHomeAnnouncements } from "@/components/AdminHomeAnnouncements";
 import { AdminMemberContacts } from "@/components/AdminMemberContacts";
 import { AdminNewMembers } from "@/components/AdminNewMembers";
@@ -245,7 +246,7 @@ function Admin() {
       <AdminFold title="ప్లాన్లు · Plans" keywords="plan price ధర 749 349 membership"><AdminPlansEditor /></AdminFold>
       <AdminFold title="కేటగిరీలు · Categories" keywords="category కేటగిరీ"><AdminCategoriesManager /></AdminFold>
       <AdminFold title="ప్రొఫైల్ పాత్ర & విభాగం · Profile roles & categories" keywords="role పాత్ర category విభాగం కేటగిరీ profile ప్రొఫైల్ add edit delete"><AdminProfileOptions /></AdminFold>
-      <AdminFold title="అవార్డ్ కేటగిరీలు · Award categories" keywords="award అవార్డు competition"><AdminAwardCategories /></AdminFold>
+      <AdminFold title="అవార్డులు & ఓటింగ్ · Awards & Voting (పోటీ బాక్స్‌లు + 12 కేటగిరీలు)" keywords="award అవార్డు competition కాంపిటీషన్ పోటీ voting ఓటింగ్ ipl box బాక్స్ victory కేటగిరీలు categories"><div className="flex flex-col gap-4"><AdminCompetitionBoxes /><AdminAwardCategories /></div></AdminFold>
       <AdminFold title="ఊరి నంబర్లు · Village listings" keywords="village ఊరు listings numbers నంబర్లు"><AdminVillageListings /></AdminFold>
       <AdminFold title="ప్లాన్ / అడ్మిన్ పవర్ ఇవ్వండి · Plan grant" keywords="prime ప్రైమ్ permanent 749 admin అడ్మిన్ grant"><AdminPlanGrant /></AdminFold>
       <AdminFold title="వాట్సాప్ మెసేజ్ (WaSender) · డైరెక్టరీ సెర్చ్" keywords="whatsapp invite ఆహ్వానం bulk directory డైరెక్టరీ telephone search wasender">
