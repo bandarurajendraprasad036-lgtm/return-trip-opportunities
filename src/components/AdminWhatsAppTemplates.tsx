@@ -62,13 +62,21 @@ export function AdminWhatsAppTemplates() {
   const save = async () => {
     const links = [...Object.values(form.menu ?? {}), form.vehicleGuideVideo ?? '', ...Object.values(form.categories ?? {}).map(entry => entry?.video ?? '')];
     if (links.some(link => link && !isHttpsUrl(link))) { toast.error('వీడియో లింక్ https:// తో మొదలవ్వాలి'); return; }
-    const texts = [form.hiReply ?? '', ...Object.values(form.categories ?? {}).map(entry => entry?.template ?? '')];
+    const texts = Object.values(form.categories ?? {}).map(entry => entry?.template ?? '');
     if (texts.some(text => text.length > WHATSAPP_MAX_MESSAGE)) { toast.error(`మెసేజ్ ${WHATSAPP_MAX_MESSAGE} అక్షరాల లోపు ఉండాలి`); return; }
     setBusy(true);
-    const { error } = await supabase.from('app_settings').upsert({ key: TEMPLATES_KEY, value: JSON.stringify(form), updated_at: new Date().toISOString() }, { onConflict: 'key' });
+    // The Hi text and the OTP-menu switch belong to the Welcome Menu manager: keep whatever it saved last.
+    const latest = await supabase.from('app_settings').select('value').eq('key', TEMPLATES_KEY).maybeSingle();
+    if (latest.error) { setBusy(false); toast.error('సేవ్ కాలేదు. మళ్ళీ ప్రయత్నించండి'); return; }
+    const stored = parseJson<WhatsAppTemplates>(latest.data?.value, {});
+    const next: WhatsAppTemplates = { ...stored };
+    if (form.menu) next.menu = form.menu;
+    if (form.vehicleGuideVideo !== undefined) next.vehicleGuideVideo = form.vehicleGuideVideo;
+    if (form.categories) next.categories = form.categories;
+    const { error } = await supabase.from('app_settings').upsert({ key: TEMPLATES_KEY, value: JSON.stringify(next), updated_at: new Date().toISOString() }, { onConflict: 'key' });
     setBusy(false);
     if (error) { toast.error('సేవ్ కాలేదు. మళ్ళీ ప్రయత్నించండి'); return; }
-    qc.setQueryData(QUERY, form);
+    qc.setQueryData(QUERY, next);
     toast.success('వాట్సాప్ మెసేజ్‌లు సేవ్ అయ్యాయి');
   };
 
@@ -94,9 +102,8 @@ export function AdminWhatsAppTemplates() {
     <h3 id={`${id}-title`} className="text-xl font-bold">వాట్సాప్ మెసేజ్‌లు & వీడియోలు · Templates</h3>
     <form className="flex flex-col gap-4" onSubmit={event => { event.preventDefault(); void save(); }}>
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 font-bold">మెయిన్ SIM ఆటో-రిప్లై (&quot;Hi&quot; / మొదటి మెసేజ్)</legend>
-        <Label htmlFor={`${id}-hi`} className="text-sm font-normal text-muted-foreground">ఖాళీగా ఉంచితే డిఫాల్ట్ స్వాగత మెసేజ్ (1 నుండి 8 ఆప్షన్ల మెనూతో) వెళ్తుంది. యూజర్ ఏ నంబర్ రిప్లై ఇస్తే ఆ Option వీడియో లింక్ + gayatrione.com వెళ్ళి, ఊరు అడిగి రిజిస్టర్ చేస్తుంది (8 అయితే గైడ్ మాత్రమే). లింక్ ఖాళీగా ఉంటే 1 నిమిషం మెయిన్ వీడియో వెళ్తుంది.</Label>
-        <Textarea id={`${id}-hi`} rows={6} value={form.hiReply ?? ''} onChange={event => setForm({ ...form, hiReply: event.target.value.slice(0, WHATSAPP_MAX_MESSAGE) })} className="text-base" />
+        <legend className="mb-1 font-bold">1-8 మెనూ వీడియోలు (&quot;Hi&quot; మెసేజ్ పైన ఉన్న Welcome Menu మేనేజర్‌లో)</legend>
+        <p className="text-sm text-muted-foreground">యూజర్ ఏ నంబర్ రిప్లై ఇస్తే ఆ Option వీడియో లింక్ + gayatrione.com వెళ్ళి, ఊరు అడిగి రిజిస్టర్ చేస్తుంది (8 అయితే గైడ్ మాత్రమే). లింక్ ఖాళీగా ఉంటే 1 నిమిషం మెయిన్ వీడియో వెళ్తుంది.</p>
         {MENU_CHOICES.map(choice => <div key={choice.key} className="flex flex-col gap-1">
           <Label htmlFor={`${id}-menu-${choice.key}`}>{choice.label} · ఇక్కడ YouTube లింక్ పేస్ట్ చేయండి</Label>
           <Input id={`${id}-menu-${choice.key}`} type="url" inputMode="url" placeholder="https://youtube.com/shorts/…" value={form.menu?.[choice.key] ?? ''}

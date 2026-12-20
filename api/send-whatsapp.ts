@@ -1,7 +1,7 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 // The `.js` extension is required: Vercel runs these functions as plain ES modules.
-import { ADMIN_ALERT_PHONE, bulkKeys, mainThenBulkKeys, sendAllRotating, sendWithFailover } from './_whatsapp-config.js';
+import { ADMIN_ALERT_PHONE, bulkKeys, hiReplyText, mainThenBulkKeys, readTemplates, sendAllRotating, sendWithFailover, type Templates } from './_whatsapp-config.js';
 
 const WASENDER_ENDPOINT = 'https://www.wasenderapi.com' + '/api/send-message';
 // Each request sends a small chunk so it finishes well inside the function timeout; clients loop for more.
@@ -40,8 +40,11 @@ export const WELCOME_MESSAGE = [
 const CONTACT_MESSAGE =
   'నమస్కారం! మీకు తెలిసిన వారు మీ నంబర్‌ను గాయత్రి వన్‌లో సర్వీస్ ప్రొవైడర్‌గా సిఫార్సు చేశారు. పని అవకాశాల కోసం ఉచితంగా చేరండి.\nHello! Someone you know recommended you as a service provider on Gayatri One. Join free to get work opportunities.\nhttps://www.gayatrione.com';
 
-const otpMessage = (code: string) =>
-  `గాయత్రి వన్ లాగిన్ కోడ్: ${code}\nYour Gayatri One login code is ${code}. It expires in 5 minutes. Do not share it with anyone.`;
+export const OTP_HI_HINT = 'వివరాల కోసం Hi అని రిప్లై ఇవ్వండి.';
+
+/** The code first; below it the full Welcome Menu when the admin switched it on, otherwise just "reply Hi". */
+export const otpMessage = (code: string, templates: Templates = {}) =>
+  `గాయత్రి వన్ లాగిన్ కోడ్: ${code}\nYour Gayatri One login code is ${code}. It expires in 5 minutes. Do not share it with anyone.\n\n${templates.otpWithMenu ? hiReplyText(templates) : OTP_HI_HINT}`;
 
 type SendResult = { phone: string; ok: boolean; error?: string };
 
@@ -199,7 +202,7 @@ async function sendLoginOtp(db: SupabaseClient, body: Record<string, unknown>, r
   const next: OtpRecord = { hash: otpHash(mobile, code), expiresAt: now + OTP_TTL_MS, attempts: 0, sentAt: now, windowStart: sameWindow ? record.windowStart : now, sends };
   if (!(await replaceOtp(db, mobile, previous, next))) return res.status(409).json({ error: 'OTP_BUSY' });
   // Main SIM first; if it is blocked or fails, SIM 2-10 in turn.
-  const result = await sendWithFailover(await mainThenBulkKeys(db), mobile, otpMessage(code));
+  const result = await sendWithFailover(await mainThenBulkKeys(db), mobile, otpMessage(code, await readTemplates(db)));
   if (!result?.ok) {
     // 401/402/403/423 from WaSender: every SIM is expired (trial/plan), logged out or blocked, not the number.
     const senderDown = /^(NO_SENDER|HTTP_(401|402|403|423))$/.test(result?.error ?? '');

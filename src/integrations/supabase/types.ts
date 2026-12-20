@@ -4119,6 +4119,8 @@ export type Database = {
         Returns: Json
       }
       admin_saved_contact_counts: { Args: never; Returns: { category: string; total: number }[] }
+      admin_delete_bells: { Args: { _items: Json }; Returns: number }
+      admin_delete_all_bells: { Args: never; Returns: number }
       claim_whatsapp_campaign_batch: {
         Args: { _size: number }
         Returns: { campaign_id: string; message: string; phones: string[]; first_index: number; total: number }[]

@@ -6,18 +6,19 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { ContactCallRow } from '@/components/ContactCallRow';
 import { useMe } from '@/lib/session';
-import { APP_LINK, appShareUrl, type ContactEntry } from '@/lib/village-contacts';
+import sharingImage from '@/assets/gayatri-one-sharing-clean.jpg';
+import { appShareUrl, type ContactEntry } from '@/lib/village-contacts';
 import { SHARE_POSTER_MESSAGE } from '@/lib/wrong-question';
 
 type RequestedResult = { contacts: ContactEntry[]; total: number; paid: boolean; unlocked: boolean; signed_in: boolean };
-const POSTER_URL = '/gayatri-one-poster.png';
-const POSTER_TEXT = `గాయత్రి వన్ (Gayatri One) — మన ఊరి ప్లంబర్, ఎలక్ట్రీషియన్, వాహనాలు అందరి నంబర్లు ఒకేచోట: ${APP_LINK}`;
+const SITE_LINK = 'https://www.gayatrione.com';
+const POSTER_TEXT = `గాయత్రి వన్ (Gayatri One) — మన ఊరి ప్లంబర్, ఎలక్ట్రీషియన్, వాహనాలు అందరి నంబర్లు ఒకేచోట: ${SITE_LINK}`;
 
-/** Phones send the poster image itself; anywhere else WhatsApp opens with the app link. */
+/** Phones send the poster photo itself with the site link; anywhere else WhatsApp opens with the app link. */
 async function sharePoster() {
   try {
-    const blob = await (await fetch(POSTER_URL)).blob();
-    const file = new File([blob], 'gayatri-one.png', { type: 'image/png' });
+    const blob = await (await fetch(sharingImage)).blob();
+    const file = new File([blob], 'gayatri-one.jpg', { type: blob.type || 'image/jpeg' });
     if (navigator.canShare?.({ files: [file] })) {
       await navigator.share({ files: [file], text: POSTER_TEXT });
       return true;
@@ -84,9 +85,11 @@ export function RequestedNumbers({ area, category, label }: { area: string; cate
 
       {contacts.length > 0 && !open && <div className="flex flex-col gap-3">
         <div role="region" aria-label="నంబర్లు చూడటానికి షేర్ చేయండి" className="flex flex-col gap-3 rounded-lg border border-gold bg-background p-3">
+          <img src={sharingImage} alt="గాయత్రి వన్ పోస్టర్ — మీరు షేర్ చేసే ఫోటో" width={640} height={640} loading="lazy"
+            className="mx-auto aspect-square w-full max-w-64 rounded-lg border object-cover" />
           <p className="text-pretty text-sm font-bold leading-relaxed">{SHARE_POSTER_MESSAGE}</p>
           <Button type="button" className="min-h-12 gap-2 whitespace-normal text-base" aria-busy={sharing} disabled={sharing} onClick={() => void share()}>
-            <Share2 aria-hidden="true" className="size-5 shrink-0" />📲 WhatsApp లో పోస్టర్ షేర్ చేయండి
+            <Share2 aria-hidden="true" className="size-5 shrink-0" />📲 ఫోటో షేర్ చేసి 3 నంబర్లు చూడండి
           </Button>
           {sharedAsGuest && <Button asChild variant="outline" className="min-h-12 whitespace-normal"><Link to="/auth">షేర్ చేశారు — లాగిన్ అయ్యి నంబర్లు చూడండి</Link></Button>}
         </div>
