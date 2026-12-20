@@ -5,8 +5,9 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
+import { AdminPrizeEditor } from '@/components/AdminPrizeEditor';
 
-type Category = { key: string; label: string; note: string | null; sort: number; active: boolean };
+type Category = { key: string; label: string; note: string | null; sort: number; active: boolean; prize_enabled: boolean; prize_text: string | null };
 const EMPTY = { key: '', label: '', note: '', sort: 100 };
 
 /** Award categories: a plain list with + Add Category, Edit and Delete. */
@@ -15,7 +16,7 @@ export function AdminAwardCategories() {
   const { data: rows = [] } = useQuery({
     queryKey: ['admin-award-categories'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('award_categories').select('key,label,note,sort,active').order('sort');
+      const { data, error } = await supabase.from('award_categories').select('key,label,note,sort,active,prize_enabled,prize_text').order('sort');
       if (error) throw error;
       return data as Category[];
     },
@@ -61,6 +62,10 @@ export function AdminAwardCategories() {
             <Button type="button" size="icon" variant="ghost" aria-label={`${row.label} Edit`} onClick={() => setForm({ key: row.key, label: row.label, note: row.note ?? '', sort: row.sort })}><Pencil /></Button>
             <Button type="button" size="icon" variant="ghost" aria-label={`${row.label} Delete`} onClick={() => void remove(row)}><Trash2 /></Button>
           </div>
+        </div>}
+        {form?.key !== row.key && <div className="mt-2">
+          <AdminPrizeEditor key={`${row.key}-${row.prize_enabled}-${row.prize_text ?? ''}`} kind="category" id={row.key} name={row.label}
+            enabled={row.prize_enabled} text={row.prize_text} onSaved={refresh} />
         </div>}
       </li>)}
     </ul>

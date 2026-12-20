@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useId, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Bell } from 'lucide-react';
 import { InstallButton } from '@/components/AppHelpers';
 import { promptInstall, useInstallPrompt } from '@/lib/install-prompt';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useMe } from '@/lib/session';
-import { LoginChoices, type LoginMethod } from '@/components/LoginChoices';
-import { MyPhoneVerification, useMyMobileVerified } from '@/components/MyPhoneVerification';
+import { LoginChoices } from '@/components/LoginChoices';
+import { CompetitionBoxes } from '@/components/CompetitionBoxes';
 import { FoundingOfferBanner } from '@/components/FreeOffers';
 import { markAccountBellActivated } from '@/lib/bell-activation';
 import { enablePush, pushDeviceId, deviceSound } from '@/lib/firebase-push';
@@ -21,30 +23,34 @@ import { BellLiveBadge } from '@/components/BellLiveBadge';
 import { playTapBell } from '@/lib/bell';
 import { safeLocal } from '@/lib/safe-storage';
 import { useCompetitionEnabled } from '@/lib/use-public-settings';
+import { awardErrorMessage } from '@/lib/awards';
+import { BELL_VOTE_NOTICE, COMPETITION_BOARD_QUERY, RING_BELL_EVENT } from '@/lib/competition-boxes';
 
-type Stage = 'login' | 'verify' | 'vote';
-const LOGIN_PROMPT = 'గంట కొట్టడానికి మరియు ఓటు వేయడానికి Google తో లేదా మొబైల్ నంబర్ + SMS OTP తో లాగిన్ అవ్వండి.';
+type Stage = 'login' | 'phone' | 'vote';
+type BellRecord = { mobile: string | null; verified: boolean };
+const LOGIN_PROMPT = 'గంట కొట్టడానికి మరియు ఓటు వేయడానికి Google తో లేదా మొబైల్ నంబర్ + WhatsApp OTP తో లాగిన్ అవ్వండి.';
+
+/** Saves the ring for the signed-in account on the server; with `mobile`, also saves that number when none is saved yet. */
+async function recordBell(mobile?: string): Promise<BellRecord> {
+  const { data, error } = await supabase.rpc('record_my_bell', mobile ? { _mobile: mobile } : {});
+  if (error) throw error;
+  return (data as unknown as BellRecord | null) ?? { mobile: null, verified: false };
+}
 
 /**
- * Bell → mobile number + SMS OTP → bell counted → vote → profile details.
- * The neighbourhood broadcast itself needs a complete profile, so it runs once the details are filled.
+ * Bell → sign in (Gmail or WhatsApp OTP) → ring saved → mobile number (typed number counts straight away,
+ * no waiting for an OTP) → voting popup with every competition box.
  */
 export function BellJoin({ children }: { children?: React.ReactNode }) {
   const { data: me } = useMe();
   const qc = useQueryClient();
-  const verified = useMyMobileVerified();
-  const voted = useQuery({
-    queryKey: ['award-has-voted', me?.id],
-    enabled: !!me,
-    queryFn: async () => ((await supabase.from('award_votes').select('category').eq('voter_id', me!.id).limit(1)).data ?? []).length > 0,
-  });
   const install = useInstallPrompt();
   const [installed, setInstalled] = useState(false);
   const [stage, setStage] = useState<Stage | null>(null);
   const [touched, setTouched] = useState(false);
   const activating = useRef(false);
   const homeRung = useHomeBellRung();
-  // Competition OFF (admin): no "vote now / later" popup and no voting text anywhere.
+  // Competition OFF (admin): no voting popup and no voting text anywhere.
   const competitionOn = useCompetitionEnabled('votePopup');
 
   useEffect(() => {
@@ -64,7 +70,7 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
     }
   }, [me]);
 
-  /** Notifications on + bell counted for the account; background registration problems never block the flow. */
+  /** Notifications on for the account; background registration problems never block the flow. */
   const activate = async () => {
     if (activating.current) return;
     activating.current = true;
@@ -92,41 +98,48 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
     }
   };
 
-  /** Verified mobile: count the ring, then vote (first time) or confirm the ring. */
-  const afterVerified = async (firstVote: boolean) => {
-    void activate();
+  /** Mobile saved: neighbourhood ring (needs a complete profile; skipped quietly otherwise), then the voting popup. */
+  const finish = async () => {
     try { await retryBell(() => supabase.rpc('ring_my_main_bell')); }
     catch (error) { if (!isProfileRequired(error)) toast.error(bellErrorMessage(error)); }
-    if (firstVote && competitionOn) {
-      toast.success('మీ గంట నమోదైంది!');
-      setStage('vote');
-    } else {
-      setStage(null);
-      toast.success('మీ గంట నమోదైంది! మీ రిఫరల్ కోడ్ "మీ వివరాలు" పేజీలో ఉంది.');
+    await Promise.all([qc.invalidateQueries({ queryKey: ['me'] }), qc.invalidateQueries({ queryKey: COMPETITION_BOARD_QUERY })]);
+    toast.success('మీ గంట నమోదైంది!');
+    setStage(competitionOn ? 'vote' : null);
+  };
+
+  /** Signed in: save the ring on the server first, then ask for the mobile only if the account has none. */
+  const proceed = async () => {
+    try {
+      const saved = await recordBell();
+      if (!saved.mobile) { setStage('phone'); return; }
+      await finish();
+    } catch (error) {
+      toast.error(awardErrorMessage(error));
     }
   };
 
   const click = async () => {
     markHomeBellRung(me?.id); setTouched(true); playTapBell();
+    if (competitionOn) toast.info(BELL_VOTE_NOTICE, { id: 'bell-vote-notice', duration: 6000 });
     // Notifications switch on with this one tap (the browser only allows asking during a tap).
     void activate();
     if (!installed && install) await promptInstall();
     if (!me) { setStage('login'); return; }
-    if (!verified.data) { setStage('verify'); return; }
-    await afterVerified(!voted.data);
+    await proceed();
   };
 
-  const onLoggedIn = async (method: LoginMethod) => {
-    // A Google number is not SMS-verified yet: the member is signed in now, and the next ring asks for the code.
-    if (method === 'google') {
-      const userId = (await supabase.auth.getSession()).data.session?.user.id;
-      const hasVote = userId ? ((await supabase.from('award_votes').select('category').eq('voter_id', userId).limit(1)).data ?? []).length > 0 : true;
-      setStage(hasVote || !competitionOn ? null : 'vote');
-      return;
-    }
-    const userId = (await supabase.auth.getSession()).data.session?.user.id;
-    const hasVote = userId ? ((await supabase.from('award_votes').select('category').eq('voter_id', userId).limit(1)).data ?? []).length > 0 : false;
-    await afterVerified(!hasVote);
+  const latestClick = useRef(click);
+  latestClick.current = click;
+  // A vote button tapped by someone not yet signed in / without a mobile starts this same flow.
+  useEffect(() => {
+    const onRing = () => { void latestClick.current(); };
+    window.addEventListener(RING_BELL_EVENT, onRing);
+    return () => window.removeEventListener(RING_BELL_EVENT, onRing);
+  }, []);
+
+  const onLoggedIn = async () => {
+    void activate();
+    await proceed();
   };
 
   return <>
@@ -136,7 +149,7 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
     </Button>
     <p className="flex justify-center"><BellLiveBadge /></p>
     <p className="text-center text-2xl font-extrabold text-gold">ఏది కావాలన్నా గంట కొట్టు</p>
-    {competitionOn && <p className="text-pretty px-2 text-center text-base font-bold leading-relaxed">మీరు ఓటు వేయాలన్నా ముందు గంట కొట్టండి — ఆ తర్వాత మీ మొబైల్ నంబర్ & OTP తో ఎంటర్ అయి ఓటు వేయండి.</p>}
+    {competitionOn && <p className="text-pretty px-2 text-center text-base font-bold leading-relaxed">{BELL_VOTE_NOTICE}</p>}
     <div className="home-action-row" aria-label="గంట కింద ఎంపికలు">
       <Button variant="outline" className={`home-action ${touched || homeRung ? '' : 'homeRow-reminder'}`} onClick={() => void click()}><Bell className="size-5" /><span>గంట కొట్టండి</span></Button>
       <InstallButton homeRow remind />
@@ -147,20 +160,52 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
       <DialogContent className="top-2 max-h-[min(85svh,calc(var(--keyboard-safe-height,100svh)-1rem))] translate-y-0 overflow-y-auto overscroll-contain pb-40 sm:top-[50%] sm:translate-y-[-50%]">
         {stage === 'vote' ? <>
           <DialogTitle className="text-pretty text-2xl leading-snug text-gold">ఓటింగ్ · Voting</DialogTitle>
-          <DialogDescription className="text-lg leading-relaxed text-foreground">మీరు ఇప్పుడే ఓటు వేయవచ్చు లేదా తర్వాత కూడా ఓటేయవచ్చు.</DialogDescription>
-          <div className="flex flex-col gap-3">
-            <Button className="min-h-14 text-lg" onClick={() => { setStage(null); window.location.hash = 'awards'; }}>ఇప్పుడే ఓటు వేయండి · Vote Now</Button>
-            <Button variant="outline" className="min-h-14 text-lg" onClick={() => { setStage(null); toast.info('సరే! హోమ్ పేజీలో ఎప్పుడైనా ఓటు వేయవచ్చు'); }}>తర్వాత ఓటు వేస్తాను · Vote Later</Button>
+          <DialogDescription className="text-base leading-relaxed text-foreground">మీ గంట నమోదైంది. మీకు నచ్చినదాన్ని టచ్ చేసి ఇప్పుడే ఓటు వేయండి — ఓట్లు లైవ్‌లో కనిపిస్తాయి.</DialogDescription>
+          <CompetitionBoxes />
+          <div className="flex flex-col gap-2">
+            <Button variant="outline" className="min-h-12 whitespace-normal text-base" onClick={() => { setStage(null); window.location.hash = 'awards'; }}>అవార్డుల కేటగిరీల్లో ఓటు వేయండి</Button>
+            <Button variant="ghost" className="min-h-12 text-base" onClick={() => { setStage(null); toast.info('సరే! హోమ్ పేజీలో ఎప్పుడైనా ఓటు వేయవచ్చు'); }}>తర్వాత ఓటు వేస్తాను · Vote Later</Button>
           </div>
+        </> : stage === 'phone' ? <>
+          <DialogTitle className="text-pretty leading-snug text-gold">{BELL_VOTE_NOTICE}</DialogTitle>
+          <DialogDescription>మీ 10 అంకెల మొబైల్ నంబర్ టైప్ చేయండి — వెంటనే మీ గంట & ఓటు కౌంట్ అవుతాయి (1 మొబైల్ నంబర్ = 1 ఓటు).</DialogDescription>
+          <MobileFallbackForm onSaved={() => void finish()} />
         </> : <>
-          <DialogTitle className="text-pretty leading-snug text-gold">{competitionOn ? LOGIN_PROMPT : LOGIN_PROMPT.replace(' మరియు ఓటు వేయడానికి', '')}</DialogTitle>
-          <DialogDescription>{stage === 'login' ? 'Gmail తో ఒక్క టచ్‌లో, లేదా 10 అంకెల మొబైల్ నంబర్ + 6 అంకెల SMS కోడ్‌తో.' : '10 అంకెల మొబైల్ నంబర్ ఇవ్వండి, మీ ఫోన్‌కు వచ్చే 6 అంకెల SMS కోడ్ టైప్ చేయండి.'}</DialogDescription>
+          <p role="status" className="rounded-lg border-2 border-gold p-3 text-pretty text-lg font-extrabold leading-snug text-gold">{competitionOn ? BELL_VOTE_NOTICE : 'మీ గంట నమోదు కావడానికి లాగిన్ అవ్వండి.'}</p>
+          <DialogTitle className="text-pretty leading-snug">{competitionOn ? LOGIN_PROMPT : LOGIN_PROMPT.replace(' మరియు ఓటు వేయడానికి', '')}</DialogTitle>
+          <DialogDescription>Gmail తో ఒక్క టచ్‌లో, లేదా 10 అంకెల మొబైల్ నంబర్ + WhatsApp కోడ్‌తో. WhatsApp కోడ్ రాకపోతే Gmail తో లాగిన్ అయి మీ నంబర్ టైప్ చేయండి — మీ గంట & ఓటు వెంటనే కౌంట్ అవుతాయి.</DialogDescription>
           <FoundingOfferBanner />
-          {stage === 'login'
-            ? <LoginChoices purpose="register" onDone={method => void onLoggedIn(method)} />
-            : <MyPhoneVerification purpose="vote" onDone={() => void afterVerified(!voted.data)} />}
+          <LoginChoices purpose="register" onDone={() => void onLoggedIn()} />
         </>}
       </DialogContent>
     </Dialog>
   </>;
+}
+
+/** The typed number is saved directly (no OTP wait); it never replaces a saved number or takes another account's. */
+function MobileFallbackForm({ onSaved }: { onSaved: () => void }) {
+  const id = useId();
+  const [mobile, setMobile] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const valid = /^[6-9][0-9]{9}$/.test(mobile);
+  const submit = async () => {
+    if (!valid) { setError('6, 7, 8 లేదా 9 తో మొదలయ్యే 10 అంకెల నంబర్ ఇవ్వండి'); return; }
+    setBusy(true); setError('');
+    try {
+      const saved = await recordBell(mobile);
+      if (!saved.mobile) throw new Error('MOBILE_REQUIRED');
+      onSaved();
+    } catch (failure) {
+      setError(awardErrorMessage(failure));
+    } finally { setBusy(false); }
+  };
+  return <form className="flex flex-col gap-2" onSubmit={event => { event.preventDefault(); void submit(); }}>
+    <Label htmlFor={`${id}-mobile`} className="text-base font-bold">మొబైల్ నంబర్</Label>
+    <Input id={`${id}-mobile`} type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={mobile}
+      aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined}
+      onChange={event => setMobile(event.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="9876543210" className="min-h-12 text-lg" />
+    {error && <p id={`${id}-error`} role="alert" className="text-sm font-bold text-destructive">{error}</p>}
+    <Button type="submit" className="min-h-12 text-base" disabled={busy || mobile.length !== 10}>{busy ? 'సేవ్ చేస్తున్నాం…' : 'నంబర్ సేవ్ చేసి ఓటు వేయండి'}</Button>
+  </form>;
 }
