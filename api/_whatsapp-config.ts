@@ -56,7 +56,7 @@ ${APP_GUIDE_STEPS}
 🎥 1 నిమిషం వీడియో: ${DEFAULT_VIDEO}
 🌐 ${SITE}`;
 
-type Templates = { hiReply?: string; menu?: Partial<Record<MenuChoice, string>>; vehicleGuideVideo?: string; categories?: Record<string, { template?: string; video?: string }> };
+export type Templates = { hiReply?: string; otpWithMenu?: boolean; menu?: Partial<Record<MenuChoice, string>>; vehicleGuideVideo?: string; categories?: Record<string, { template?: string; video?: string }> };
 
 async function readSetting(db: SupabaseClient, key: string): Promise<unknown> {
   const { data, error } = await db.from('app_settings').select('value').eq('key', key).maybeSingle();

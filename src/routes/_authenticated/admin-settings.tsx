@@ -14,6 +14,8 @@ import { AdminRazorpaySwitch } from '@/components/AdminRazorpaySwitch';
 import { AdminWhatsAppMainSims } from '@/components/AdminWhatsAppMainSims';
 import { AdminWhatsAppSims } from '@/components/AdminWhatsAppSims';
 import { AdminWhatsAppTemplates } from '@/components/AdminWhatsAppTemplates';
+import { AdminWhatsAppWelcomeMenu } from '@/components/AdminWhatsAppWelcomeMenu';
+import { AdminServiceNumbersSwitch } from '@/components/AdminServiceNumbersSwitch';
 
 export const Route = createFileRoute('/_authenticated/admin-settings')({
   beforeLoad: async () => {
@@ -65,11 +67,13 @@ function AdminSettings() {
   return <div className="space-y-4 p-4">
     <div className="flex items-center justify-between gap-3"><h2 className="text-2xl font-bold">అడ్మిన్ సెట్టింగులు · Settings</h2><Button asChild variant="outline"><Link to="/admin">డాష్‌బోర్డు · Dashboard</Link></Button></div>
     <AdminLoginMethods />
+    <AdminServiceNumbersSwitch />
     <AdminBulkContactsSwitch />
     <AdminCompetitionSwitch />
     <AdminRazorpaySwitch />
     <AdminWhatsAppMainSims />
     <AdminWhatsAppSims />
+    <AdminWhatsAppWelcomeMenu />
     <AdminWhatsAppTemplates />
     {isPending && <p role="status">సెట్టింగులు వస్తున్నాయి · Loading</p>}
     {isError && <p role="alert">సెట్టింగులు రాలేదు · Could not load settings</p>}

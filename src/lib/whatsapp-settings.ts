@@ -36,8 +36,29 @@ export const DEFAULT_SECOND_SIM_PHONE = '7995799088';
 export const SECOND_SIM_WEBHOOK_URL = 'https://www.gayatrione.com/api/whatsapp-webhook?sim=2';
 export type MenuKey = typeof MENU_CHOICES[number]['key'];
 
+const DEFAULT_MENU_TITLES = [
+  'రిటర్న్ వెహికల్స్ / కార్లు & గూడ్స్ ఆటోలు (Up to 70% Discount)',
+  'లోకల్ గూడ్స్ వెహికల్స్',
+  'వెహికల్ డ్రైవర్లు & లారీ యజమానులు',
+  'పని కావాలి (Jobs)',
+  'పని ఇస్తాను (Hire)',
+  'సర్వీస్ ప్రొవైడర్లు (ఎలక్ట్రీషియన్ / ప్లంబర్ / మెకానిక్)',
+  'వ్యాపారస్తులు & షాపులు',
+  'యాప్ ఎలా వాడాలి & పూర్తి వివరాలు',
+];
+const DEFAULT_KEYCAPS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣'];
+
+/** Must stay identical to DEFAULT_HI_REPLY in api/_whatsapp-config.ts (checked by a test): sent when no custom text is saved. */
+export const DEFAULT_HI_REPLY = `నమస్కారం! 🙏 గాయత్రి వన్ (Gayatri One) కి స్వాగతం!
+
+${DEFAULT_MENU_TITLES.map((title, i) => `${DEFAULT_KEYCAPS[i]} ${title}`).join('\n')}
+
+👇 మీకు ఏ వివరాలు కావాలి? ఈ పై వాటిలో నంబర్ (1 నుండి 8) టైప్ చేసి పంపండి:`;
+
 export type WhatsAppTemplates = {
   hiReply?: string;
+  /** ON: the full Welcome Menu goes below every WhatsApp OTP; OFF: only the code + "reply Hi". */
+  otpWithMenu?: boolean;
   menu?: Partial<Record<MenuKey, string>>;
   vehicleGuideVideo?: string;
   categories?: Partial<Record<ContactCategory, { template?: string; video?: string }>>;
