@@ -63,6 +63,8 @@ export type Database = {
           key: string
           label: string
           note: string | null
+          prize_enabled: boolean
+          prize_text: string | null
           sort: number
         }
         Insert: {
@@ -71,6 +73,8 @@ export type Database = {
           key: string
           label: string
           note?: string | null
+          prize_enabled?: boolean
+          prize_text?: string | null
           sort?: number
         }
         Update: {
@@ -79,6 +83,8 @@ export type Database = {
           key?: string
           label?: string
           note?: string | null
+          prize_enabled?: boolean
+          prize_text?: string | null
           sort?: number
         }
         Relationships: []
@@ -4134,6 +4140,7 @@ export type Database = {
       admin_save_competition_option: { Args: { _id: string | null; _box: string; _label: string; _sort: number }; Returns: string }
       admin_review_competition_option: { Args: { _id: string; _approve: boolean }; Returns: undefined }
       admin_delete_competition_option: { Args: { _id: string }; Returns: undefined }
+      admin_set_competition_prize: { Args: { _kind: string; _id: string; _enabled: boolean; _text: string }; Returns: undefined }
       claim_whatsapp_campaign_batch: {
         Args: { _size: number }
         Returns: { campaign_id: string; message: string; phones: string[]; first_index: number; total: number }[]

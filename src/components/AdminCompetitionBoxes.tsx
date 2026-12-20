@@ -12,6 +12,7 @@ import {
   AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { supabase } from '@/integrations/supabase/client';
+import { AdminPrizeEditor } from '@/components/AdminPrizeEditor';
 import { awardErrorMessage } from '@/lib/awards';
 import {
   ADMIN_COMPETITION_QUERY, COMPETITION_BOARD_QUERY, competitionErrorMessage, type AdminCompetitionBox, type AdminCompetitionOption,
@@ -92,6 +93,8 @@ export function AdminCompetitionBoxes() {
             onClick={() => setPending({ kind: 'box', id: box.id, name: box.title })}><Trash2 /></Button>
         </div>
       </div>}
+      <AdminPrizeEditor key={`${box.id}-${box.prize_enabled}-${box.prize_text ?? ''}`} kind="box" id={box.id} name={box.title}
+        enabled={box.prize_enabled} text={box.prize_text} onSaved={refresh} />
       <OptionList box={box} onDelete={option => setPending({ kind: 'option', id: option.id, name: option.label })} onChanged={refresh} />
     </article>)}
 
@@ -174,7 +177,7 @@ function OptionList({ box, onDelete, onChanged }: { box: AdminCompetitionBox; on
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-sm font-bold">ఆప్షన్లు ({approved.length})</p>
       <Button type="button" size="sm" variant="outline" className="min-h-10" onClick={() => setForm({ id: null, boxId: box.id, label: '', sort: approved.length + 1 })}>
-        <Plus aria-hidden="true" />కొత్త వ్యక్తి / ఆప్షన్ యాడ్ చేయండి
+        <Plus aria-hidden="true" />కొత్త మెంబర్ / ఆప్షన్ యాడ్ చేయండి (Add Member)
       </Button>
     </div>
     {form && !form.id && editor}
@@ -183,8 +186,8 @@ function OptionList({ box, onDelete, onChanged }: { box: AdminCompetitionBox; on
         {form?.id === option.id ? editor : <div className="flex items-center justify-between gap-2 rounded-md border px-2 py-1">
           <span className="min-w-0 break-words text-sm" translate="no">{option.sort}. {option.label} <span className="text-muted-foreground">· {option.votes} ఓట్లు</span></span>
           <span className="flex shrink-0 gap-1">
-            <Button type="button" size="icon" variant="ghost" className="size-10" aria-label={`${option.label} Edit`} onClick={() => setForm({ id: option.id, boxId: box.id, label: option.label, sort: option.sort })}><Pencil /></Button>
-            <Button type="button" size="icon" variant="ghost" className="size-10" aria-label={`${option.label} Delete`} onClick={() => onDelete(option)}><Trash2 /></Button>
+            <Button type="button" size="sm" variant="ghost" className="min-h-10 gap-1 px-2" aria-label={`${option.label} Edit`} onClick={() => setForm({ id: option.id, boxId: box.id, label: option.label, sort: option.sort })}><Pencil aria-hidden="true" />Edit</Button>
+            <Button type="button" size="sm" variant="ghost" className="min-h-10 gap-1 px-2 text-destructive" aria-label={`${option.label} Remove`} onClick={() => onDelete(option)}><Trash2 aria-hidden="true" />Remove</Button>
           </span>
         </div>}
       </li>)}

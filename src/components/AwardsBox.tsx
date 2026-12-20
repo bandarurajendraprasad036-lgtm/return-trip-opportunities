@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { AWARD_DEADLINE, AWARD_STATES, type AwardState } from '@/lib/awards';
 import { getAwardLeaders, getAwardOverallLeader } from '@/lib/awards.functions';
-import { categoryLabel, useAwardCategories } from '@/lib/use-award-categories';
+import { categoryLabel, categoryPrize, useAwardCategories } from '@/lib/use-award-categories';
 import { AwardCategoryDialog } from '@/components/AwardCategoryDialog';
 import { AwardEntryDialog } from '@/components/AwardEntryDialog';
 import { CompetitionBoxes } from '@/components/CompetitionBoxes';
@@ -68,6 +68,7 @@ function AwardsFull({ open, onOpenChange }: { open: boolean; onOpenChange: (open
   const leaders = useQuery({ queryKey: ['award-leaders'], queryFn: () => getAwardLeaders(), refetchInterval: 30_000, enabled: open });
   const { data: categories = [] } = useAwardCategories();
   const leaderOf = (key: string) => leaders.data?.find(l => l.state === state && l.category === key);
+  const prizes = categories.flatMap(c => { const prize = categoryPrize(c); return prize ? [{ key: c.key, label: c.label, prize }] : []; });
 
   return <>
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -76,11 +77,12 @@ function AwardsFull({ open, onOpenChange }: { open: boolean; onOpenChange: (open
         <DialogDescription>మీకు నచ్చిన కేటగిరీ టచ్ చేసి టాప్ 20, మీ ర్యాంక్ చూడండి.</DialogDescription>
         <div className="flex flex-col gap-3 text-pretty text-base leading-relaxed">
           <p>సినీ ప్రముఖుల సమక్షంలో గ్రాండ్ అవార్డు ఫంక్షన్ నిర్వహించడం జరుగుతుంది. ఎలాంటి పెట్టుబడి లేకుండా మీ సత్తా నిరూపించుకునే సువర్ణావకాశం! ఫైనల్ గడువు: మార్చ్ 31, 2027.</p>
-          <div className="flex flex-col gap-2 rounded-lg border border-gold p-3">
-            <p className="font-bold text-gold">ప్రైజ్ మనీ నియమం</p>
-            <p>మీ రిఫరల్ కోడ్ ద్వారా 20,000 మంది దాటి (బెల్ కొట్టి, మొబైల్ ధృవీకరించి జాయిన్ అయినవారు) మొత్తం మీద మొదటి స్థానంలో నిలిచిన విజేతకు <strong className="text-gold">₹1,00,000</strong>.</p>
-            <p>10,000 నుండి 20,000 రిఫరల్స్ మధ్య ఉన్నవారిలో ప్రతి కేటగిరీలో మొదటి స్థానం పొందినవారికి <strong className="text-gold">₹30,000</strong>.</p>
-          </div>
+          {prizes.length > 0 && <div className="flex flex-col gap-2 rounded-lg border border-gold p-3">
+            <p className="font-bold text-gold">ప్రైజ్ మనీ</p>
+            <ul className="flex flex-col gap-1">
+              {prizes.map(p => <li key={p.key}><span translate="no">{p.label}</span>: <strong className="text-gold">{p.prize}</strong></li>)}
+            </ul>
+          </div>}
           <p className="text-sm">గంట కొట్టి, మీ మొబైల్ నంబర్ ఇచ్చిన వారి ఓట్లు లెక్కలోకి వస్తాయి (1 మొబైల్ + 1 ఫోన్ = ఒక్కో కేటగిరీకి 1 ఓటు).</p>
         </div>
         <Button type="button" className="h-auto min-h-12 whitespace-normal text-base" onClick={() => setEntryOpen(true)}>నేను పోటీలో పాల్గొంటాను · Join the contest</Button>
@@ -96,6 +98,7 @@ function AwardsFull({ open, onOpenChange }: { open: boolean; onOpenChange: (open
                 className="flex h-full min-h-24 w-full flex-col items-start gap-1 rounded-lg border border-gold p-2.5 text-left transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-2 focus-visible:outline-gold">
                 <span className="text-sm font-extrabold leading-tight text-gold" translate="no">{index + 1}. {c.label}</span>
                 {c.note && <span className="text-xs leading-tight" translate="no">{c.note}</span>}
+                {categoryPrize(c) && <span className="text-xs font-bold leading-tight text-gold">ప్రైజ్: {categoryPrize(c)}</span>}
                 <span className="mt-auto text-sm leading-snug">
                   {leaders.isPending ? 'చూస్తున్నాం…' : leader && leader.score > 0 ? <>1st: <strong>{leader.name}</strong> · {leader.score}</> : leader ? `${leader.entries} మంది పోటీలో` : 'ఇంకా ఎవరూ లేరు'}
                 </span>

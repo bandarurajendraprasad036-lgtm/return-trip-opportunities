@@ -4,13 +4,31 @@ import { supabase } from '@/integrations/supabase/client';
 export type CompetitionOption = { id: string; label: string; votes: number; pct: number };
 export type CompetitionBox = {
   id: string; title: string; note: string | null; allow_suggestions: boolean; total: number; my_vote: string | null;
+  /** Only present while the admin's prize money switch is ON. */
+  prize: string | null;
   options: CompetitionOption[];
 };
 export type AdminCompetitionOption = { id: string; label: string; sort: number; status: 'approved' | 'pending'; suggested_by: string; votes: number };
 export type AdminCompetitionBox = {
   id: string; title: string; note: string | null; sort: number; active: boolean; allow_suggestions: boolean;
+  prize_enabled: boolean; prize_text: string | null;
   total: number; unverified: number; options: AdminCompetitionOption[];
 };
+
+export const SITE_LINK = 'https://www.gayatrione.com';
+export const SHARE_BUTTON_LABEL = '📲 WhatsApp లో షేర్ చేయండి — మీ ఫ్రెండ్స్ కూడా ఓటు వేస్తారు!';
+const plainTitle = (title: string) => title.replace(/\s*\((?:Fan Voting)\)\s*$/i, '').trim();
+
+/** Message friends receive: who the member voted for (when known), the contest, and the site link. */
+export function voteShareText(boxTitle: string, votedFor?: string | null) {
+  const contest = plainTitle(boxTitle);
+  const opening = votedFor
+    ? `🗳️ నేను "${contest}" పోటీలో *${votedFor}* కి ఓటు వేశాను! 🔥`
+    : `🗳️ "${contest}" — లైవ్ ఓటింగ్ జరుగుతోంది! 🔥`;
+  return `${opening}\n\nమీ ఫేవరెట్ ఎవరు? ఇప్పుడే గంట కొట్టి, మీ మొబైల్ నంబర్ ఇచ్చి మీ ఓటు వేయండి — ఎవరు ముందంజలో ఉన్నారో లైవ్ స్కోర్ చూడండి! 🏆\n\n👉 ${SITE_LINK}\n\n— గాయత్రి వన్ (Gayatri One)`;
+}
+
+export const whatsappShareUrl = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
 
 export const COMPETITION_BOARD_QUERY = ['competition-board'] as const;
 export const ADMIN_COMPETITION_QUERY = ['admin-competition-boxes'] as const;
