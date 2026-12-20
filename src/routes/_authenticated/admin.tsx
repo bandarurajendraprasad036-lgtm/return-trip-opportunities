@@ -20,6 +20,8 @@ import { AdminInbox } from "@/components/AdminInbox";
 import { AdminAboutVideos } from "@/components/AdminAboutVideos";
 import { AdminHelpVideo } from "@/components/AdminHelpVideo";
 import { AdminWhatsAppTemplates } from "@/components/AdminWhatsAppTemplates";
+import { AdminWhatsAppWelcomeMenu } from "@/components/AdminWhatsAppWelcomeMenu";
+import { AdminServiceNumbersSwitch } from "@/components/AdminServiceNumbersSwitch";
 import { AdminPlansEditor } from "@/components/AdminPlansEditor";
 import { AdminCategoriesManager } from "@/components/AdminCategoriesManager";
 import { AdminProfileOptions } from "@/components/AdminProfileOptions";
@@ -227,6 +229,8 @@ function Admin() {
       <AdminTestBell />
 
       <AdminFoldSearch>
+      <AdminFold title="వాట్సాప్ వెల్‌కమ్ మెనూ ('Hi' ఆటో-రిప్లై) · WhatsApp Welcome Menu" keywords="whatsapp వాట్సాప్ hi హాయ్ welcome వెల్కమ్ వేణు menu మెనూ otp ఓటీపీ auto reply ఆటో రిప్లై"><AdminWhatsAppWelcomeMenu /></AdminFold>
+      <AdminFold title="3 సర్వీస్ నంబర్లు ON/OFF · Show 3 numbers to free users" keywords="free ఫ్రీ paid పేడ్ service సర్వీస్ numbers నంబర్లు blur share షేర్ switch"><AdminServiceNumbersSwitch /></AdminFold>
       <AdminFold title="బల్క్ కాంటాక్ట్స్ ON/OFF · Bulk contacts" keywords="numbers నంబర్లు switch"><AdminBulkContactsSwitch /></AdminFold>
       <AdminFold title="కాంపిటీషన్ ON/OFF · Competition" keywords="awards voting ఓటింగ్ అవార్డులు reels popup"><AdminCompetitionSwitch /></AdminFold>
 
