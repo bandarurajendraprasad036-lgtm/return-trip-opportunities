@@ -278,7 +278,21 @@ export default async function handler(req: any, res: any) {
   // The New SIM may have its own webhook secret in WaSender; without one it uses the main secret.
   const secret = sim?.webhookSecret || process.env['WASENDER_WEBHOOK_SECRET'];
   if (!secret) return res.status(500).json({ error: 'WEBHOOK_NOT_CONFIGURED' });
-  if (!verified(req.headers?.['x-webhook-signature'], secret)) return res.status(401).json({ error: 'Invalid signature' });
+  if (!verified(req.headers?.['x-webhook-signature'], secret)) {
+    // A signed call that does not match means WaSender's webhook secret no longer matches ours: every "Hi" goes
+    // unanswered until it is fixed, so ring the admin bell (one deduplicated alert; unsigned probes stay silent).
+    if (req.headers?.['x-webhook-signature']) {
+      const which = sim ? 'SIM 2' : 'Main SIM';
+      console.error('[whatsapp-webhook] signature mismatch', which);
+      await db.rpc('raise_admin_alert', {
+        _kind: 'whatsapp', _key: `whatsapp:webhook-signature:${sim ? 'second' : 'main'}`,
+        _te: `🚨 WhatsApp రిప్లైలు ఆగిపోయాయి (${which}): WaSender webhook secret సరిపోలడం లేదు`,
+        _en: `WhatsApp replies stopped (${which}): WaSender webhook secret does not match WASENDER_WEBHOOK_SECRET`,
+        _details: 'WaSender dashboard → Session → Webhook Secret must equal the app\'s WASENDER_WEBHOOK_SECRET (or the SIM 2 secret in Admin Settings).',
+      }).then(() => {}, () => {});
+    }
+    return res.status(401).json({ error: 'Invalid signature' });
+  }
 
   const body = typeof req.body === 'string' ? (() => { try { return JSON.parse(req.body); } catch { return null; } })() : req.body;
   const handled: Reply[] = [];
