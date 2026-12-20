@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Brand } from '@/components/Brand';
 import { GoogleSignIn } from '@/components/GoogleSignIn';
-import { PhoneOtp } from '@/components/PhoneOtp';
+import { WhatsAppOtp } from '@/components/WhatsAppOtp';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
 import { inviteErrorMessage } from '@/lib/invites';
@@ -81,7 +81,7 @@ function JoinPage() {
           </Button>
           : <>
             {joinError && <p role="alert" className="leading-relaxed">{joinError}. మీ మొబైల్ నంబర్‌తో లాగిన్ అవ్వండి:</p>}
-            <PhoneOtp mode="login" purpose="login" title="మొబైల్ నంబర్ + SMS కోడ్" />
+            <WhatsAppOtp title="మొబైల్ నంబర్ + WhatsApp కోడ్" />
             <p className="text-center text-sm">లేదా</p>
             <GoogleSignIn returnTo={`/join/${code}`} />
           </>}

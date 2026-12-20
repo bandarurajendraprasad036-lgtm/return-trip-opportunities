@@ -8,12 +8,18 @@ export function pushDeviceId() {
   if (!id) { id = crypto.randomUUID(); safeLocal.setItem('gayatri-push-device', id); }
   return id;
 }
-/** The owner's own Firebase web app (gayatrione-49e05); these values are public by design. */
+/**
+ * The owner's own Firebase web app (gayatrione-49e05); these values are public by design.
+ * `authDomain` is what Google sign-in popups open on; gayatrione.com and www.gayatrione.com are both
+ * in the project's Authorized domains list, so the popup works on either address.
+ */
 export function firebaseWebConfig() {
   const appId = import.meta.env['VITE_FIREBASE_APP_ID'] ?? '';
+  const projectId = import.meta.env['VITE_FIREBASE_PROJECT_ID'] ?? '';
   return {
     apiKey: import.meta.env['VITE_FIREBASE_API_KEY'] ?? '',
-    projectId: import.meta.env['VITE_FIREBASE_PROJECT_ID'] ?? '',
+    authDomain: import.meta.env['VITE_FIREBASE_AUTH_DOMAIN'] || (projectId ? `${projectId}.firebaseapp.com` : ''),
+    projectId,
     appId,
     messagingSenderId: import.meta.env['VITE_FIREBASE_MESSAGING_SENDER_ID'] || (appId.split(':')[1] ?? ''),
   };

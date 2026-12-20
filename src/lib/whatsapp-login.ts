@@ -1,9 +1,13 @@
 type OtpResponse = { success?: boolean; tokenHash?: string; error?: string; retryAfter?: number; attemptsLeft?: number };
 
-async function postLoginOtp(payload: { type: 'login_otp_send'; phone: string } | { type: 'login_otp_verify'; phone: string; code: string }) {
+type OtpPayload =
+  | { type: 'login_otp_send' | 'verify_otp_send'; phone: string }
+  | { type: 'login_otp_verify' | 'verify_otp_verify'; phone: string; code: string };
+
+async function postLoginOtp(payload: OtpPayload, accessToken?: string) {
   const response = await fetch('/api/send-whatsapp', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
     body: JSON.stringify(payload),
   });
   const body = (await response.json().catch(() => null)) as OtpResponse | null;
@@ -27,9 +31,30 @@ export async function verifyWhatsAppLoginCode(phone: string, code: string) {
   return tokenHash;
 }
 
+async function memberToken() {
+  const { supabase } = await import('@/integrations/supabase/client');
+  const token = (await supabase.auth.getSession()).data.session?.access_token;
+  if (!token) throw new WhatsAppOtpError('UNAUTHORIZED', null);
+  return token;
+}
+
+/** Signed-in member: send a 6-digit WhatsApp code to confirm their own mobile. */
+export async function sendWhatsAppVerifyCode(phone: string) {
+  return postLoginOtp({ type: 'verify_otp_send', phone }, await memberToken());
+}
+
+/** Signed-in member: check the code; the number is saved as their verified mobile. */
+export async function verifyWhatsAppVerifyCode(phone: string, code: string) {
+  return postLoginOtp({ type: 'verify_otp_verify', phone, code }, await memberToken());
+}
+
 export function whatsAppOtpMessage(failure: unknown): string {
   const error = failure instanceof WhatsAppOtpError ? failure : null;
   switch (error?.code) {
+    case 'MOBILE_ALREADY_REGISTERED': return 'ఈ నంబర్ ఇప్పటికే వేరే ఖాతాలో ఉంది. ఒక నంబర్‌కు ఒక్క ఖాతా మాత్రమే.';
+    case 'PHONE_CHANGE_ALREADY_USED': return 'మీ నంబర్‌ను ఇప్పటికే ఒకసారి మార్చారు.';
+    case 'UNAUTHORIZED': return 'మళ్లీ లాగిన్ అయ్యి ప్రయత్నించండి';
+    case 'INVALID_CODE': return '6 అంకెల కోడ్ ఇవ్వండి';
     case 'VALID_MOBILE_REQUIRED': return 'సరైన 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి';
     case 'OTP_RESEND_TOO_SOON': return `${error.detail?.retryAfter ?? 60} సెకన్ల తర్వాత మళ్ళీ కోడ్ అడగండి`;
     case 'OTP_TOO_MANY_REQUESTS': return 'చాలా సార్లు కోడ్ అడిగారు. ఒక గంట తర్వాత ప్రయత్నించండి';
