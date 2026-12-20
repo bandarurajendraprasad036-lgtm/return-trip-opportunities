@@ -54,7 +54,6 @@ function AuthPage() {
 function loginIntro(login: LoginConfig) {
   const methods = [
     login.enable_google_login && 'Google',
-    login.enable_otp_login && 'మొబైల్ నంబర్ (SMS కోడ్)',
     login.enable_whatsapp_otp_login && 'WhatsApp కోడ్',
   ].filter((method): method is string => !!method);
   return `${methods.join(' లేదా ')} తో లాగిన్ అవ్వండి`;

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { BadgeCheck } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
-import { PhoneOtp } from '@/components/PhoneOtp';
+import { WhatsAppOtp } from '@/components/WhatsAppOtp';
 import type { OtpPurpose } from '@/lib/firebase-phone';
 
 export function useMyMobileVerified() {
@@ -23,6 +23,6 @@ export function MyPhoneVerification({ purpose = 'register', onDone }: { purpose?
   if (verified.data) return <p className="flex items-center gap-2 rounded-lg border border-live p-3 font-bold text-live">
     <BadgeCheck className="size-5" aria-hidden="true" />+91 {phone.slice(-10)} ధృవీకరించబడింది · Verified
   </p>;
-  return <PhoneOtp mode="verify" purpose={purpose} initialPhone={phone} onDone={onDone}
-    title={phone ? 'మీ మొబైల్ నంబర్‌ను SMS కోడ్‌తో ధృవీకరించండి' : 'మీ మొబైల్ నంబర్ ఇవ్వండి (SMS కోడ్‌తో ధృవీకరణ)'} />;
+  return <WhatsAppOtp mode="verify" initialPhone={phone} onDone={onDone}
+    title={phone ? 'మీ మొబైల్ నంబర్‌ను WhatsApp కోడ్‌తో ధృవీకరించండి' : 'మీ మొబైల్ నంబర్ ఇవ్వండి (WhatsApp కోడ్‌తో ధృవీకరణ)'} />;
 }

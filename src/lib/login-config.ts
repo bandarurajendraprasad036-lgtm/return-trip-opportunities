@@ -14,10 +14,11 @@ export function parseLoginConfig(value: string | null | undefined): LoginConfig 
     enable_otp_login: record['enable_otp_login'] !== false,
     enable_whatsapp_otp_login: record['enable_whatsapp_otp_login'] !== false,
   };
-  // Never leave members with no way in: with every method switched off, mobile login stays available.
-  return config.enable_google_login || config.enable_otp_login || config.enable_whatsapp_otp_login ? config : { ...config, enable_otp_login: true };
+  // Firebase SMS codes are retired; mobile login is always the WhatsApp code.
+  // Never leave members with no way in: with Google and WhatsApp both off, WhatsApp login stays available.
+  return config.enable_google_login || config.enable_whatsapp_otp_login ? config : { ...config, enable_whatsapp_otp_login: true };
 }
 
 export function anyLoginEnabled(config: LoginConfig) {
-  return config.enable_google_login || config.enable_otp_login || config.enable_whatsapp_otp_login;
+  return config.enable_google_login || config.enable_whatsapp_otp_login;
 }

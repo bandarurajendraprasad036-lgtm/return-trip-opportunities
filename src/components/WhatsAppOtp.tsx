@@ -7,15 +7,20 @@ import { Label } from '@/components/ui/label';
 import { supabase } from '@/integrations/supabase/client';
 import { rememberMobile } from '@/lib/phone';
 import { savedSetupPhone } from '@/lib/setup-link';
-import { sendWhatsAppLoginCode, verifyWhatsAppLoginCode, whatsAppOtpMessage } from '@/lib/whatsapp-login';
+import { sendWhatsAppLoginCode, sendWhatsAppVerifyCode, verifyWhatsAppLoginCode, verifyWhatsAppVerifyCode, whatsAppOtpMessage } from '@/lib/whatsapp-login';
 
-/** Mobile number → 6-digit code sent on WhatsApp (WasenderAPI) → signed in. */
-export function WhatsAppOtp({ onDone }: { onDone: (phone: string) => void }) {
+/**
+ * Mobile number → 6-digit code sent on WhatsApp (WasenderAPI, Main SIM first) → signed in.
+ * `mode="verify"`: a signed-in member confirms their own mobile with the same code instead.
+ */
+export function WhatsAppOtp({ onDone, mode = 'login', initialPhone = '', title }: {
+  onDone?: ((phone: string) => void) | undefined; mode?: 'login' | 'verify'; initialPhone?: string; title?: string;
+}) {
   const qc = useQueryClient();
   const id = `wa${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  const [phone, setPhone] = useState('');
+  const [phone, setPhone] = useState(() => initialPhone.replace(/\D/g, '').slice(-10));
   // Opened from a WhatsApp setup link: the number is filled in (after hydration); the code still proves it.
-  useEffect(() => { setPhone(current => current || savedSetupPhone()); }, []);
+  useEffect(() => { if (mode === 'login') setPhone(current => current || savedSetupPhone()); }, [mode]);
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -25,7 +30,7 @@ export function WhatsAppOtp({ onDone }: { onDone: (phone: string) => void }) {
     if (!/^[6-9]\d{9}$/.test(phone)) { setError('సరైన 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి'); return; }
     setBusy(true); setError('');
     try {
-      await sendWhatsAppLoginCode(phone);
+      await (mode === 'verify' ? sendWhatsAppVerifyCode(phone) : sendWhatsAppLoginCode(phone));
       setSent(true);
       toast.success(`+91 ${phone} WhatsApp కు 6 అంకెల కోడ్ పంపాం`);
     } catch (failure) { setError(whatsAppOtpMessage(failure)); }
@@ -37,19 +42,23 @@ export function WhatsAppOtp({ onDone }: { onDone: (phone: string) => void }) {
     if (!/^\d{6}$/.test(typed)) { setError('6 అంకెల కోడ్ ఇవ్వండి'); return; }
     setBusy(true); setError('');
     try {
-      const tokenHash = await verifyWhatsAppLoginCode(phone, typed);
-      const { error: sessionError } = await supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash });
-      if (sessionError) throw sessionError;
+      if (mode === 'verify') {
+        await verifyWhatsAppVerifyCode(phone, typed);
+      } else {
+        const tokenHash = await verifyWhatsAppLoginCode(phone, typed);
+        const { error: sessionError } = await supabase.auth.verifyOtp({ type: 'magiclink', token_hash: tokenHash });
+        if (sessionError) throw sessionError;
+      }
       rememberMobile(phone);
       await qc.invalidateQueries();
-      toast.success('లాగిన్ అయ్యారు');
-      onDone(phone);
+      toast.success(mode === 'verify' ? `+91 ${phone} ధృవీకరించబడింది` : 'లాగిన్ అయ్యారు');
+      onDone?.(phone);
     } catch (failure) { setError(whatsAppOtpMessage(failure)); setCode(''); }
     finally { setBusy(false); }
   };
 
   return <form className="flex flex-col gap-3 rounded-lg border p-3" onSubmit={event => { event.preventDefault(); void (sent ? confirm() : send()); }}>
-    <p className="font-bold text-gold">WhatsApp కోడ్‌తో లాగిన్ · WhatsApp OTP</p>
+    <p className="font-bold text-gold">{title ?? (mode === 'verify' ? 'WhatsApp కోడ్‌తో మీ నంబర్ ధృవీకరించండి · Verify on WhatsApp' : 'WhatsApp కోడ్‌తో లాగిన్ · WhatsApp OTP')}</p>
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={`${id}-phone`}>WhatsApp నంబర్ · WhatsApp number</Label>
       <div className="flex items-center gap-2">

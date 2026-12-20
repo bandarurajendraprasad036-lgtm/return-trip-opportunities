@@ -209,23 +209,56 @@ async function sendLoginOtp(db: SupabaseClient, body: Record<string, unknown>, r
   return res.status(200).json({ success: true, expiresIn: OTP_TTL_MS / 1000 });
 }
 
-async function verifyLoginOtp(db: SupabaseClient, body: Record<string, unknown>, res: any) {
+type OtpCheck = { mobile: string } | { status: number; payload: Record<string, unknown> };
+
+/** Checks a typed 6-digit code once; a correct code is used up so it cannot be replayed. */
+async function checkOtpCode(db: SupabaseClient, body: Record<string, unknown>): Promise<OtpCheck> {
   const mobile = toIndianMobile(body['phone']);
   const code = typeof body['code'] === 'string' ? body['code'] : '';
-  if (!mobile || !/^\d{6}$/.test(code)) return res.status(400).json({ error: 'INVALID_CODE' });
+  if (!mobile || !/^\d{6}$/.test(code)) return { status: 400, payload: { error: 'INVALID_CODE' } };
   const { data: row } = await db.from('app_settings').select('value').eq('key', otpKey(mobile)).maybeSingle();
   const previous = row?.value ?? null;
   const record = parseOtpRecord(previous);
-  if (!record || !record.hash || Date.now() > record.expiresAt) return res.status(400).json({ error: 'OTP_EXPIRED' });
-  if (record.attempts >= OTP_MAX_ATTEMPTS) return res.status(429).json({ error: 'OTP_TOO_MANY_ATTEMPTS' });
+  if (!record || !record.hash || Date.now() > record.expiresAt) return { status: 400, payload: { error: 'OTP_EXPIRED' } };
+  if (record.attempts >= OTP_MAX_ATTEMPTS) return { status: 429, payload: { error: 'OTP_TOO_MANY_ATTEMPTS' } };
 
   const expected = Buffer.from(record.hash, 'hex');
   const actual = Buffer.from(otpHash(mobile, code), 'hex');
   const matches = expected.length === actual.length && timingSafeEqual(expected, actual);
   // Every guess is recorded first; a correct code also replaces its hash so it works only once.
   const next: OtpRecord = { ...record, hash: matches ? 'used' : record.hash, attempts: record.attempts + 1 };
-  if (!(await replaceOtp(db, mobile, previous, next))) return res.status(409).json({ error: 'OTP_BUSY' });
-  if (!matches) return res.status(400).json({ error: 'OTP_INCORRECT', attemptsLeft: Math.max(0, OTP_MAX_ATTEMPTS - next.attempts) });
+  if (!(await replaceOtp(db, mobile, previous, next))) return { status: 409, payload: { error: 'OTP_BUSY' } };
+  if (!matches) return { status: 400, payload: { error: 'OTP_INCORRECT', attemptsLeft: Math.max(0, OTP_MAX_ATTEMPTS - next.attempts) } };
+  return { mobile };
+}
+
+/**
+ * Signed-in member proved this number on WhatsApp: it becomes their verified mobile. Same rules as the old SMS
+ * verification (src/lib/phone-auth.functions.ts attachVerifiedPhone): one number per account, one change allowed.
+ */
+async function attachVerifiedPhone(db: SupabaseClient, userId: string, phone: string) {
+  const other = await db.from('profiles').select('id').neq('id', userId).like('phone', `%${phone}`).limit(5);
+  if (other.error) throw new Error('DATABASE_ERROR');
+  if ((other.data ?? []).length > 0) throw new Error('MOBILE_ALREADY_REGISTERED');
+  const claimed = await db.from('phone_verifications').select('user_id').eq('phone', phone).neq('user_id', userId).maybeSingle();
+  if (claimed.error) throw new Error('DATABASE_ERROR');
+  if (claimed.data) throw new Error('MOBILE_ALREADY_REGISTERED');
+  const existing = await db.from('phone_verifications').select('phone').eq('user_id', userId).maybeSingle();
+  if (existing.data && existing.data.phone !== phone) {
+    const used = await db.from('profile_phone_changes').select('user_id').eq('user_id', userId).maybeSingle();
+    if (used.data) throw new Error('PHONE_CHANGE_ALREADY_USED');
+    await db.from('profile_phone_changes').insert({ user_id: userId });
+  }
+  const saved = await db.from('profiles').update({ phone }).eq('id', userId);
+  if (saved.error) throw new Error(saved.error.message.includes('MOBILE_ALREADY_REGISTERED') ? 'MOBILE_ALREADY_REGISTERED' : 'DATABASE_ERROR');
+  const verified = await db.from('phone_verifications').upsert({ user_id: userId, phone, provider: 'whatsapp', verified_at: new Date().toISOString() });
+  if (verified.error) throw new Error(verified.error.code === '23505' ? 'MOBILE_ALREADY_REGISTERED' : 'DATABASE_ERROR');
+}
+
+async function verifyLoginOtp(db: SupabaseClient, body: Record<string, unknown>, res: any) {
+  const checked = await checkOtpCode(db, body);
+  if ('status' in checked) return res.status(checked.status).json(checked.payload);
+  const mobile = checked.mobile;
 
   const userId = await accountForMobile(db, mobile);
   const blocked = await db.from('account_blocks').select('user_id').eq('user_id', userId).maybeSingle();
@@ -270,6 +303,20 @@ export default async function handler(req: any, res: any) {
 
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const type = body.type;
+
+    // Signed-in member verifying their own mobile: same WhatsApp code, then saved as their verified number.
+    if (type === 'verify_otp_send') return await sendLoginOtp(db, body, res);
+    if (type === 'verify_otp_verify') {
+      const checked = await checkOtpCode(db, body);
+      if ('status' in checked) return res.status(checked.status).json(checked.payload);
+      try { await attachVerifiedPhone(db, user.id, checked.mobile); }
+      catch (error) {
+        const code = error instanceof Error ? error.message : '';
+        if (code === 'MOBILE_ALREADY_REGISTERED' || code === 'PHONE_CHANGE_ALREADY_USED') return res.status(409).json({ error: code });
+        throw error;
+      }
+      return res.status(200).json({ success: true, phone: checked.mobile });
+    }
 
     if (type === 'welcome') {
       const { data: profile } = await db.from('profiles').select('phone, created_at').eq('id', user.id).maybeSingle();

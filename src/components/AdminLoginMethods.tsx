@@ -10,7 +10,6 @@ import { useMe } from '@/lib/session';
 
 const METHODS: { key: keyof LoginConfig; label: string; hint: string }[] = [
   { key: 'enable_google_login', label: 'Google Login', hint: 'Continue with Google · గూగుల్‌తో లాగిన్' },
-  { key: 'enable_otp_login', label: 'Mobile SMS OTP Login', hint: 'మొబైల్ నంబర్ + SMS కోడ్' },
   { key: 'enable_whatsapp_otp_login', label: 'WasenderAPI WhatsApp OTP Login', hint: 'WhatsApp కు 6 అంకెల కోడ్' },
 ];
 
