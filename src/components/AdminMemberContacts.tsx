@@ -13,6 +13,20 @@ import { useMe } from '@/lib/session';
 type Contact = { id: string; full_name: string; email: string | null; phone: string; created_at: string; smsVerified: boolean; blocked: boolean };
 type BlockTarget = { id: string; name: string; blocked: boolean };
 
+/** Case-insensitive; every typed word must match; a typed number matches any part of the mobile (+91/spaces ignored). */
+export function matchesContact(filter: string, row: { full_name: string; email: string | null; phone: string }) {
+  const query = filter.trim().toLowerCase();
+  if (!query) return true;
+  const mobile = row.phone.replace(/\D/g, '').slice(-10);
+  const digits = query.replace(/[\s+()-]/g, '');
+  if (/^\d+$/.test(digits)) {
+    const bare = digits.length > 10 && digits.startsWith('91') ? digits.slice(2) : digits.length > 10 && digits.startsWith('0') ? digits.slice(1) : digits;
+    return mobile.includes(bare);
+  }
+  const haystack = `${row.full_name} ${row.email ?? ''} ${mobile}`.toLowerCase();
+  return query.split(/\s+/).every(word => haystack.includes(word));
+}
+
 /** Gmail sign-ins with the mobile number each member saved; closed by default, opens on tap. */
 export function AdminMemberContacts() {
   const { data: me } = useMe();
@@ -37,8 +51,7 @@ export function AdminMemberContacts() {
       return people.data.map(row => ({ ...row, full_name: row.full_name ?? '', phone: row.phone ?? '', smsVerified: smsVerified.has(row.id), blocked: blocked.has(row.id) }));
     },
   });
-  const query = filter.trim().toLowerCase();
-  const rows = (contacts.data ?? []).filter(row => !query || row.email?.includes(query) || row.phone.includes(query) || row.full_name.toLowerCase().includes(query));
+  const rows = (contacts.data ?? []).filter(row => matchesContact(filter, row));
 
   async function confirmBlock() {
     if (!target || busy) return;

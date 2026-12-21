@@ -13,6 +13,8 @@ import { AdminDashboardNotices } from "@/components/AdminDashboardNotices";
 import { AdminAlertBell } from "@/components/AdminAlertBell";
 import { AdminAwardCategories } from "@/components/AdminAwardCategories";
 import { AdminCompetitionBoxes } from "@/components/AdminCompetitionBoxes";
+import { AdminCompetitionPromo } from "@/components/AdminCompetitionPromo";
+import { AdminContactSearch } from "@/components/AdminContactSearch";
 import { AdminHomeAnnouncements } from "@/components/AdminHomeAnnouncements";
 import { AdminMemberContacts } from "@/components/AdminMemberContacts";
 import { AdminNewMembers } from "@/components/AdminNewMembers";
@@ -238,6 +240,7 @@ function Admin() {
       <AdminFold title="కొత్త సభ్యుల వివరాలు · New members" keywords="new members కొత్త సభ్యులు login లాగిన్ gmail whatsapp వాట్సాప్ signup joined"><AdminNewMembers /></AdminFold>
       <AdminFold title="ఇన్‌బాక్స్ · Inbox" keywords="messages మెసేజ్ chat చాట్"><AdminInbox /></AdminFold>
       <AdminFold title="గంట నోటిఫికేషన్లు · Bell notifications" keywords="bell గంట notice"><AdminBellNotifications /></AdminFold>
+      <AdminFold title="సభ్యులు & డైరెక్టరీ సెర్చ్ · Members & Directory Search" keywords="search సెర్చ్ వెతకండి directory డైరెక్టరీ telephone టెలిఫోన్ numbers నంబర్లు members సభ్యులు mobile"><AdminContactSearch /></AdminFold>
       <AdminFold title="సభ్యుల నంబర్లు · Member contacts" keywords="members phone ఫోన్"><AdminMemberContacts /></AdminFold>
       <AdminFold title="About వీడియోలు · About videos" keywords="video వీడియో"><AdminAboutVideos /></AdminFold>
       <AdminFold title="వాట్సాప్ వీడియో లింక్‌లు (YouTube) · WhatsApp video links" keywords="video వీడియో youtube యూట్యూబ్ link లింక్ whatsapp వాట్సాప్ wasender hi menu మెనూ template రిటర్న్ login లాగిన్"><AdminWhatsAppTemplates /></AdminFold>
@@ -246,6 +249,7 @@ function Admin() {
       <AdminFold title="ప్లాన్లు · Plans" keywords="plan price ధర 749 349 membership"><AdminPlansEditor /></AdminFold>
       <AdminFold title="కేటగిరీలు · Categories" keywords="category కేటగిరీ"><AdminCategoriesManager /></AdminFold>
       <AdminFold title="ప్రొఫైల్ పాత్ర & విభాగం · Profile roles & categories" keywords="role పాత్ర category విభాగం కేటగిరీ profile ప్రొఫైల్ add edit delete"><AdminProfileOptions /></AdminFold>
+      <AdminFold title="WhatsApp Share Poster & Matter · పోటీ బ్యానర్" keywords="poster పోస్టర్ banner బ్యానర్ whatsapp వాట్సాప్ share షేర్ matter మ్యాటర్ ipl image ఫోటో competition"><AdminCompetitionPromo /></AdminFold>
       <AdminFold title="అవార్డులు & ఓటింగ్ · Awards & Voting (పోటీ బాక్స్‌లు + 12 కేటగిరీలు)" keywords="award అవార్డు competition కాంపిటీషన్ పోటీ voting ఓటింగ్ ipl box బాక్స్ victory కేటగిరీలు categories"><div className="flex flex-col gap-4"><AdminCompetitionBoxes /><AdminAwardCategories /></div></AdminFold>
       <AdminFold title="ఊరి నంబర్లు · Village listings" keywords="village ఊరు listings numbers నంబర్లు"><AdminVillageListings /></AdminFold>
       <AdminFold title="ప్లాన్ / అడ్మిన్ పవర్ ఇవ్వండి · Plan grant" keywords="prime ప్రైమ్ permanent 749 admin అడ్మిన్ grant"><AdminPlanGrant /></AdminFold>
