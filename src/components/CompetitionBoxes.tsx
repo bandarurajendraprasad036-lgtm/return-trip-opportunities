@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, Crown, Send, Share2, Trophy } from 'lucide-react';
+import { Check, Crown, Send, Trophy } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,9 +8,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { supabase } from '@/integrations/supabase/client';
 import { awardDeviceId, awardErrorMessage } from '@/lib/awards';
 import {
-  BELL_VOTE_NOTICE, COMPETITION_BOARD_QUERY, RING_BELL_EVENT, SHARE_BUTTON_LABEL, competitionErrorMessage, useCompetitionBoard,
-  voteShareText, whatsappShareUrl, type CompetitionBox,
+  BELL_VOTE_NOTICE, COMPETITION_BOARD_QUERY, RING_BELL_EVENT, competitionErrorMessage, useCompetitionBoard, type CompetitionBox,
 } from '@/lib/competition-boxes';
+import { ShareWhatsAppButton } from '@/components/ShareWhatsAppButton';
 import { useMe } from '@/lib/session';
 
 const needsBell = (error: unknown) => /SIGN_IN_REQUIRED|MOBILE_REQUIRED/.test(typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '');
@@ -84,7 +84,7 @@ function CompetitionBoxCard({ box, rank, onVoted }: { box: CompetitionBox; rank:
       })}
     </ul>
     {!voted && <p className="text-xs text-muted-foreground">మీకు నచ్చినదాన్ని టచ్ చేసి ఓటు వేయండి · 1 మొబైల్ నంబర్ = 1 ఓటు</p>}
-    <ShareVoteButton text={voteShareText(box.title, myChoice)} />
+    <ShareWhatsAppButton votedFor={myChoice} />
     {box.allow_suggestions && <SuggestOption boxId={box.id} />}
     <Dialog open={justVoted !== null} onOpenChange={open => { if (!open) setJustVoted(null); }}>
       <DialogContent>
@@ -92,20 +92,11 @@ function CompetitionBoxCard({ box, rank, onVoted }: { box: CompetitionBox; rank:
         <DialogDescription className="text-pretty text-base leading-relaxed text-foreground">
           {justVoted ? <>మీరు <strong translate="no">{justVoted}</strong> కి ఓటు వేశారు. </> : null}మీ ఫ్రెండ్స్‌కి షేర్ చేయండి — వాళ్ళు కూడా ఓటు వేస్తే మీ ఫేవరెట్ ఇంకా ముందుకు వెళ్తుంది!
         </DialogDescription>
-        <ShareVoteButton text={voteShareText(box.title, justVoted)} onShared={() => setJustVoted(null)} />
+        <ShareWhatsAppButton votedFor={justVoted || null} onShared={() => setJustVoted(null)} />
         <Button type="button" variant="ghost" className="min-h-11" onClick={() => setJustVoted(null)}>తర్వాత</Button>
       </DialogContent>
     </Dialog>
   </article>;
-}
-
-/** Opens WhatsApp with the contest, the member's choice and the site link. */
-function ShareVoteButton({ text, onShared }: { text: string; onShared?: () => void }) {
-  return <Button asChild className="h-auto min-h-12 gap-2 whitespace-normal text-base">
-    <a href={whatsappShareUrl(text)} target="_blank" rel="noopener noreferrer" onClick={() => onShared?.()}>
-      <Share2 aria-hidden="true" className="size-5 shrink-0" />{SHARE_BUTTON_LABEL}
-    </a>
-  </Button>;
 }
 
 function SuggestOption({ boxId }: { boxId: string }) {

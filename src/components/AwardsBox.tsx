@@ -9,6 +9,7 @@ import { categoryLabel, categoryPrize, useAwardCategories } from '@/lib/use-awar
 import { AwardCategoryDialog } from '@/components/AwardCategoryDialog';
 import { AwardEntryDialog } from '@/components/AwardEntryDialog';
 import { CompetitionBoxes } from '@/components/CompetitionBoxes';
+import { CompetitionPromoBanner } from '@/components/CompetitionPromoBanner';
 import { useCompetitionEnabled } from '@/lib/use-public-settings';
 
 const daysLeft = (now: number) => Math.max(0, Math.ceil((AWARD_DEADLINE - now) / 86_400_000));
@@ -33,6 +34,7 @@ export function AwardsBox() {
   if (!competitionOn) return null;
 
   return <section id="awards" aria-labelledby="victory-title" className="flex flex-col gap-3">
+    <CompetitionPromoBanner />
     <CompetitionBoxes />
     <button type="button" onClick={() => setOpen(true)}
       className="flex w-full flex-col gap-2 rounded-xl border-2 border-gold bg-royal p-3 text-left text-foreground focus-visible:outline-2 focus-visible:outline-gold">

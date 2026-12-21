@@ -4141,6 +4141,13 @@ export type Database = {
       admin_review_competition_option: { Args: { _id: string; _approve: boolean }; Returns: undefined }
       admin_delete_competition_option: { Args: { _id: string }; Returns: undefined }
       admin_set_competition_prize: { Args: { _kind: string; _id: string; _enabled: boolean; _text: string }; Returns: undefined }
+      admin_search_contacts: {
+        Args: { _q: string; _limit?: number }
+        Returns: {
+          name: string; phone: string; category: string | null; town: string | null; detail: string | null
+          email: string | null; source: string; user_id: string | null; total: number
+        }[]
+      }
       claim_whatsapp_campaign_batch: {
         Args: { _size: number }
         Returns: { campaign_id: string; message: string; phones: string[]; first_index: number; total: number }[]

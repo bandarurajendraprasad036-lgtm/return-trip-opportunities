@@ -1,6 +1,7 @@
 import { createContext, useContext, useId, useState, type ReactNode } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { AdminContactSearch } from '@/components/AdminContactSearch';
 
 const AdminSearch = createContext('');
 
@@ -18,8 +19,9 @@ export function AdminFoldSearch({ children }: { children: ReactNode }) {
     <div className="sticky top-0 z-10 flex items-center gap-2 rounded-lg border bg-background px-2">
       <Search aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
       <label htmlFor={id} className="sr-only">అడ్మిన్ విభాగాలు వెతకండి</label>
-      <Input id={id} type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="వెతకండి · Search (ఉదా: గంట, ప్లాన్, వాట్సాప్)" className="h-10 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0" />
+      <Input id={id} type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="వెతకండి · Search (విభాగం, పేరు, నంబర్, ఊరు, Lorry…)" className="h-10 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0" />
     </div>
+    <AdminContactSearch query={query} />
     <div className="flex flex-col gap-2">{children}</div>
   </AdminSearch.Provider>;
 }
