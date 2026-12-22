@@ -17,7 +17,16 @@ export function Referral() {
   useEffect(() => {
     if (!me?.id) return;
     void supabase.rpc('ensure_my_referral_code');
-    // Joins count only after code + own mobile + OK in the referral form.
   }, [me?.id]);
+  // A link's referral counts once the new member is signed in with a saved mobile; retried when the mobile arrives.
+  const phone = me?.profile?.phone ?? '';
+  useEffect(() => {
+    const code = safeLocal.getItem(REF_KEY);
+    if (!me?.id || !code || !phone) return;
+    void supabase.rpc('claim_my_referral', { _code: code }).then(({ data, error }) => {
+      if (error || data === 'MOBILE_REQUIRED' || data === 'SIGN_IN_REQUIRED') return;
+      safeLocal.removeItem(REF_KEY);
+    });
+  }, [me?.id, phone]);
   return null;
 }

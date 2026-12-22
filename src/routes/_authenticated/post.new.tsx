@@ -1,6 +1,6 @@
 import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { JOB_CATEGORIES } from "@/lib/jobs";
 import { z } from "zod";
@@ -35,6 +35,24 @@ import { PostSubmissionNotice } from '@/components/PostSubmissionNotice';
 import { postingLimit } from '@/lib/bell-details';
 import { PostingLimitShare } from '@/components/PostingLimitShare';
 import { blockProfanity, PROFANITY_MESSAGE } from '@/lib/profanity';
+
+/** Employers see how many of their 3 free job ads are left (first 6 months after joining). */
+function EmployerFreeJobsNote() {
+  const { data } = useQuery({
+    queryKey: ['my-job-allowance'],
+    queryFn: async () => {
+      const { data: allowance, error } = await supabase.rpc('my_job_allowance');
+      if (error) throw error;
+      return allowance as unknown as { employer_free_left: number; employer_free_until: string } | null;
+    },
+  });
+  if (!data) return null;
+  return <p role="status" className="rounded-lg border border-gold p-2 text-sm font-bold">
+    {data.employer_free_left > 0
+      ? `మీకు ఇంకా ${data.employer_free_left} ఉచిత జాబ్ ప్రకటనలు ఉన్నాయి (₹2,000 విలువైన ప్రతి ప్రకటన — పూర్తిగా ఉచితం).`
+      : 'మీ ఉచిత జాబ్ ప్రకటనలు పూర్తయ్యాయి; ఇంకా ప్రకటనలకు జాబ్ ప్లాన్ తీసుకోండి.'}
+  </p>;
+}
 
 function AiJobAd({ kind, onDraft, work }: { kind: "seeker" | "employer"; onDraft: (d: JobAdDraft) => void; work: string }) {
   const run = useServerFn(draftJobAd);
@@ -240,6 +258,8 @@ function NewPost() {
       if (limit) setLimitReached(true);
       if (limit === 1) toast.info('ఉచిత వాహన ప్రకటన పరిమితి పూర్తయింది; చిత్రం పంచుకోండి');
       else if (limit) toast.info(limit === 10 ? 'ఈ నెల పది ప్రకటనలు పూర్తయ్యాయి. వచ్చే నెల మళ్లీ పెట్టవచ్చు' : 'ఈ నెల ఐదు ప్రకటనలు పూర్తయ్యాయి. వచ్చే నెల మళ్లీ పెట్టవచ్చు');
+      else if (error.message.includes('EMPLOYER_FREE_JOBS_USED')) toast.info('మీ ఉచిత జాబ్ ప్రకటనలు (3) పూర్తయ్యాయి. ఇంకా ప్రకటనలు ఇవ్వడానికి జాబ్ ప్లాన్ తీసుకోండి.', { duration: 9000, action: { label: 'ప్లాన్లు', onClick: () => { window.location.href = '/subscribe'; } } });
+      else if (error.message.includes('SEEKER_PLAN_REQUIRED')) toast.info('జాబ్ పోస్ట్ చేయడానికి మెంబర్‌షిప్ ప్లాన్ తీసుకోండి.', { duration: 9000, action: { label: 'ప్లాన్లు', onClick: () => { window.location.href = '/subscribe'; } } });
       else toast.error(error.message.includes("MOBILE_REQUIRED") ? "ప్రకటనకు ముందు మొబైల్ నంబరు ఇవ్వండి" : error.message.includes("BAD_CONTENT") ? PROFANITY_MESSAGE : error.message);
       return;
     }
@@ -281,6 +301,7 @@ function NewPost() {
               {JOB_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.te} · {c.en}</option>)}
             </select>
           </div>
+          {!isService && kind === "employer" && <EmployerFreeJobsNote />}
           {!isService && kind === "employer" && field("company_name", "కంపెనీ పేరు", "Company name", { maxLength: 80 })}
           {!isService && kind === "employer" && field("vacancies", "ఖాళీల సంఖ్య", "Vacancies", { type: "number", min: "1", max: "999", inputMode: "numeric", placeholder: "1, 2, 5" })}
           {field("salary", isService ? 'సేవ రుసుము' : kind === "seeker" ? "ఆశించే జీతం" : "జీతం", isService ? 'Service rate' : kind === "seeker" ? "Expected salary" : "Salary", { placeholder: "e.g. 15000/month or 600/day" })}
