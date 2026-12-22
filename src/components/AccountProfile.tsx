@@ -35,6 +35,7 @@ import { BilingualLabel } from '@/components/BilingualLabel';
 import { IndiaPlaceInput } from '@/components/IndiaPlaceInput';
 import { MyPhoneVerification } from '@/components/MyPhoneVerification';
 import { ProfilePhotoBox } from '@/components/ProfilePhotoBox';
+import { PublicPlaceBox } from '@/components/PublicPlaceBox';
 import { AadhaarBox } from '@/components/AadhaarBox';
 import { PrivacyToggles } from '@/components/PrivacyToggles';
 import { AdminChatButton } from '@/components/AdminChatButton';
@@ -334,6 +335,7 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
       <section id="account-profile" className="profile-panel flex flex-col gap-4 border-y px-3 py-5">
         <div className="flex flex-col gap-2">
           <ProfilePhotoBox />
+          <PublicPlaceBox />
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-xl font-bold">నా వివరాలు · My profile</h2>
             <p className="flex min-h-5 items-center gap-1 text-xs text-muted-foreground" aria-live="polite">

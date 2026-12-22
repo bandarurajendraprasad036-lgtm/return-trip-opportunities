@@ -15,6 +15,7 @@ import { AdminAwardCategories } from "@/components/AdminAwardCategories";
 import { AdminCompetitionBoxes } from "@/components/AdminCompetitionBoxes";
 import { AdminCompetitionPromo } from "@/components/AdminCompetitionPromo";
 import { AdminContactSearch } from "@/components/AdminContactSearch";
+import { AdminGrowthOffers, AdminJobSeekerAlert, AdminJobSeekerAnniversaries } from "@/components/AdminGrowthOffers";
 import { AdminHomeAnnouncements } from "@/components/AdminHomeAnnouncements";
 import { AdminMemberContacts } from "@/components/AdminMemberContacts";
 import { AdminNewMembers } from "@/components/AdminNewMembers";
@@ -231,6 +232,8 @@ function Admin() {
 
       <AdminTestBell />
 
+      <AdminJobSeekerAlert />
+
       <AdminFoldSearch>
       <AdminFold title="వాట్సాప్ వెల్‌కమ్ మెనూ ('Hi' ఆటో-రిప్లై) · WhatsApp Welcome Menu" keywords="whatsapp వాట్సాప్ hi హాయ్ welcome వెల్కమ్ వేణు menu మెనూ otp ఓటీపీ auto reply ఆటో రిప్లై"><AdminWhatsAppWelcomeMenu /></AdminFold>
       <AdminFold title="3 సర్వీస్ నంబర్లు ON/OFF · Show 3 numbers to free users" keywords="free ఫ్రీ paid పేడ్ service సర్వీస్ numbers నంబర్లు blur share షేర్ switch"><AdminServiceNumbersSwitch /></AdminFold>
@@ -249,6 +252,8 @@ function Admin() {
       <AdminFold title="ప్లాన్లు · Plans" keywords="plan price ధర 749 349 membership"><AdminPlansEditor /></AdminFold>
       <AdminFold title="కేటగిరీలు · Categories" keywords="category కేటగిరీ"><AdminCategoriesManager /></AdminFold>
       <AdminFold title="ప్రొఫైల్ పాత్ర & విభాగం · Profile roles & categories" keywords="role పాత్ర category విభాగం కేటగిరీ profile ప్రొఫైల్ add edit delete"><AdminProfileOptions /></AdminFold>
+      <AdminFold title="రిఫరల్ ధమాకా & ఉచిత ఆఫర్లు · Referral Dhamaka & Free Offers" keywords="referral రిఫరల్ leaderboard స్కోర్‌బోర్డ్ prize ప్రైజ్ lifetime లైఫ్‌టైమ్ free ఉచితం offer ఆఫర్ jobs జాబ్స్ top 3 broadcast బ్రాడ్‌కాస్ట్"><AdminGrowthOffers /></AdminFold>
+      <AdminFold title="ఉద్యోగార్థులు 1 సంవత్సరం · Job seekers after a year" keywords="jobs జాబ్ seeker ఉద్యోగార్థులు charge ఛార్జీ year సంవత్సరం free ఫ్రీ"><AdminJobSeekerAnniversaries /></AdminFold>
       <AdminFold title="WhatsApp Share Poster & Matter · పోటీ బ్యానర్" keywords="poster పోస్టర్ banner బ్యానర్ whatsapp వాట్సాప్ share షేర్ matter మ్యాటర్ ipl image ఫోటో competition"><AdminCompetitionPromo /></AdminFold>
       <AdminFold title="అవార్డులు & ఓటింగ్ · Awards & Voting (పోటీ బాక్స్‌లు + 12 కేటగిరీలు)" keywords="award అవార్డు competition కాంపిటీషన్ పోటీ voting ఓటింగ్ ipl box బాక్స్ victory కేటగిరీలు categories"><div className="flex flex-col gap-4"><AdminCompetitionBoxes /><AdminAwardCategories /></div></AdminFold>
       <AdminFold title="ఊరి నంబర్లు · Village listings" keywords="village ఊరు listings numbers నంబర్లు"><AdminVillageListings /></AdminFold>

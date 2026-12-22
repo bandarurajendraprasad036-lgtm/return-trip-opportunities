@@ -2615,6 +2615,7 @@ export type Database = {
           public_bell_consent: boolean
           public_brand: string
           public_photo: string
+          public_place: string | null
           referral_code: string | null
           referred_at: string | null
           referred_by: string | null
@@ -4141,6 +4142,20 @@ export type Database = {
       admin_review_competition_option: { Args: { _id: string; _approve: boolean }; Returns: undefined }
       admin_delete_competition_option: { Args: { _id: string }; Returns: undefined }
       admin_set_competition_prize: { Args: { _kind: string; _id: string; _enabled: boolean; _text: string }; Returns: undefined }
+      set_my_public_place: { Args: { _place: string }; Returns: string | null }
+      claim_my_referral: { Args: { _code: string }; Returns: string }
+      referral_dhamaka_board: { Args: Record<PropertyKey, never>; Returns: Json }
+      my_referral_standing: { Args: Record<PropertyKey, never>; Returns: Json }
+      my_voter_lifetime: { Args: Record<PropertyKey, never>; Returns: Json }
+      my_job_allowance: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_job_seeker_anniversaries: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          user_id: string; full_name: string; phone: string; joined_at: string
+          seeker_posts: number; charge: boolean | null; decided_at: string | null
+        }[]
+      }
+      admin_set_job_seeker_billing: { Args: { _user: string; _charge: boolean }; Returns: undefined }
       admin_search_contacts: {
         Args: { _q: string; _limit?: number }
         Returns: {

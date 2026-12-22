@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { JobsOfferBanner } from '@/components/OfferBanners';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -43,6 +44,7 @@ function WorkPage() {
   });
   const rows = workListings(posts, area, kind).filter(post => !area.trim() || matchesArea(post.location, area)).filter(post => !selected || (post.skill ?? '').trim().toLowerCase() === selected.toLowerCase());
   return <section className="space-y-4 py-3">
+    <JobsOfferBanner withActions />
     <h1 className="text-2xl font-bold">{TITLE[kind]}</h1>
     <WorkAreaInput id="work-page-area" value={area} onChange={setArea} />
     <div className="flex flex-wrap gap-2"><Button variant={selected ? 'outline' : 'default'} onClick={() => setSelected('')}>అన్ని పనులు</Button>{categoryNames([], categories).map(name => <Button key={name} variant={selected === name ? 'default' : 'outline'} className="h-auto min-h-12 whitespace-normal" onClick={() => setSelected(name)}><span>{name}</span></Button>)}</div>

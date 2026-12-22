@@ -12,16 +12,26 @@ import {
 } from '@/lib/competition-boxes';
 import { ShareWhatsAppButton } from '@/components/ShareWhatsAppButton';
 import { useMe } from '@/lib/session';
+import { VoterLifetimeBanner } from '@/components/OfferBanners';
 
 const needsBell = (error: unknown) => /SIGN_IN_REQUIRED|MOBILE_REQUIRED/.test(typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '');
 
 /** Every live competition box (IPL first): tap an option to vote; counts and % update live for everyone. */
+/** After a vote: tells regular members their lifetime membership is active (providers/vehicle owners are excluded). */
+async function announceLifetime() {
+  const { data } = await supabase.rpc('my_voter_lifetime');
+  const state = data as unknown as { granted: boolean; active: boolean; excluded: boolean } | null;
+  if (state?.active) toast.success('🎁 మీ LIFETIME మెంబర్‌షిప్ FREE గా యాక్టివేట్ అయింది!', { duration: 8000 });
+  else if (state?.excluded) toast.info('సర్వీస్ ప్రొవైడర్లు & వెహికల్ ఓనర్లకు ఉచిత మెంబర్‌షిప్ వర్తించదు; సాధారణ ప్లాన్ తీసుకోండి.', { duration: 8000 });
+}
+
 export function CompetitionBoxes({ onVoted }: { onVoted?: () => void }) {
   const board = useCompetitionBoard();
   if (board.isPending) return <p role="status" className="text-sm">పోటీలు వస్తున్నాయి…</p>;
   if (board.isError) return <p role="alert" className="text-sm">పోటీలు రాలేదు; కొద్దిసేపటి తర్వాత చూడండి.</p>;
   if (!board.data.length) return null;
   return <div className="flex flex-col gap-3">
+    <VoterLifetimeBanner />
     {board.data.map((box, index) => <CompetitionBoxCard key={box.id} box={box} rank={index + 1} onVoted={onVoted} />)}
   </div>;
 }
@@ -47,6 +57,7 @@ function CompetitionBoxCard({ box, rank, onVoted }: { box: CompetitionBox; rank:
         throw error;
       }
       setJustVoted(box.options.find(option => option.id === optionId)?.label ?? '');
+      void announceLifetime();
       await qc.invalidateQueries({ queryKey: COMPETITION_BOARD_QUERY });
       onVoted?.();
     } catch (error) {

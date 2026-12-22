@@ -24,6 +24,9 @@ import { AwardsBox } from '@/components/AwardsBox';
 import { SafeSection } from '@/components/SafeSection';
 import { HomeAnnouncements } from '@/components/HomeAnnouncements';
 import { SetupGuide } from '@/components/SetupGuide';
+import { ReferralDhamaka } from '@/components/ReferralDhamaka';
+import { ReferralTop3Ticker } from '@/components/ReferralTop3Ticker';
+import { JobsOfferBanner } from '@/components/OfferBanners';
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -85,13 +88,18 @@ function Index() {
           </BellJoin> : <img src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత బంగారు గంట" className="home-engraved-bell" width={768} height={768} />}
         </div>
 
+        <div className="pt-3 empty:hidden"><SafeSection name="referral-ticker"><ReferralTop3Ticker /></SafeSection></div>
+
         <div className="pt-3"><SafeSection name="awards"><AwardsBox /></SafeSection></div>
+
+        <div className="pt-3 empty:hidden"><SafeSection name="referral-dhamaka"><ReferralDhamaka /></SafeSection></div>
 
         <div className="pt-3"><SafeSection name="top-profile"><TopProfileBox compact /></SafeSection></div>
 
         <SafeSection name="daily-welcome"><DailyWelcome /></SafeSection>
       </section>
       <section className="space-y-2 px-4 pb-6 pt-0">
+        <SafeSection name="jobs-offer"><JobsOfferBanner withActions /></SafeSection>
         <SafeSection name="listings">{profileReady ? <HomeListings today={day} settings={homeSettings} /> : <GuestCategories />}</SafeSection>
         <SafeSection name="about-videos"><AboutVideos /></SafeSection>
         <SafeSection name="reels"><ReelsFeed preview /></SafeSection>
