@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { toast } from 'sonner';
+import { Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -16,14 +17,19 @@ export function AdminPrizeEditor({ kind, id, name, enabled, text, onSaved }: {
   const [busy, setBusy] = useState(false);
   const dirty = on !== enabled || amount.trim() !== (text ?? '').trim();
 
-  const save = async (nextOn = on) => {
-    if (nextOn && !amount.trim()) { toast.error('ప్రైజ్ మనీ అమౌంట్ / వివరాలు టైప్ చేయండి'); return; }
+  const save = async (nextOn = on, nextText = amount) => {
+    if (nextOn && !nextText.trim()) { toast.error('ప్రైజ్ మనీ అమౌంట్ / వివరాలు టైప్ చేయండి'); return; }
     setBusy(true);
-    const { error } = await supabase.rpc('admin_set_competition_prize', { _kind: kind, _id: id, _enabled: nextOn, _text: amount });
+    const { error } = await supabase.rpc('admin_set_competition_prize', { _kind: kind, _id: id, _enabled: nextOn, _text: nextText });
     setBusy(false);
     if (error) { toast.error('ప్రైజ్ మనీ సేవ్ కాలేదు'); setOn(enabled); return; }
-    toast.success(nextOn ? 'ప్రైజ్ మనీ ON — యూజర్లకు కనిపిస్తుంది' : 'ప్రైజ్ మనీ OFF — ఎక్కడా కనిపించదు');
+    toast.success(!nextText.trim() ? 'ప్రైజ్ మనీ డిలీట్ అయింది' : nextOn ? 'ప్రైజ్ మనీ ON — యూజర్లకు కనిపిస్తుంది' : 'ప్రైజ్ మనీ OFF — ఎక్కడా కనిపించదు');
     await onSaved();
+  };
+  const remove = () => {
+    if (!window.confirm(`${name}: ప్రైజ్ మనీ డిలీట్ చేయాలా?`)) return;
+    setOn(false); setAmount('');
+    void save(false, '');
   };
 
   return <div className="flex flex-col gap-2 rounded-md border border-dashed p-2">
@@ -37,5 +43,8 @@ export function AdminPrizeEditor({ kind, id, name, enabled, text, onSaved }: {
         onChange={event => setAmount(event.target.value)} className="min-h-10" />
       <Button type="submit" size="sm" className="min-h-10 shrink-0" disabled={busy || !dirty}>సేవ్</Button>
     </form>}
+    {(text ?? '').trim() && <Button type="button" size="sm" variant="ghost" className="min-h-10 gap-1 self-start text-destructive" disabled={busy} onClick={remove}>
+      <Trash2 aria-hidden="true" />ప్రైజ్ మనీ డిలీట్
+    </Button>}
   </div>;
 }

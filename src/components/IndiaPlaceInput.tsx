@@ -5,6 +5,7 @@ import { normalizePlace, type PlaceRow, type Coordinates } from '@/lib/india-pla
 import { searchPlaces } from '@/lib/place-points';
 import { useAdminLists } from '@/lib/admin-lists';
 import { parsePlaceItem } from '@/lib/admin-lists-schema';
+import { useDirectoryTowns } from '@/lib/directory-towns';
 
 export function IndiaPlaceInput({
   id,
@@ -29,17 +30,24 @@ export function IndiaPlaceInput({
   const listId = `${id ?? generated}-options`;
   const [foundRows, setRows] = useState<PlaceRow[]>([]);
   const { data: adminLists } = useAdminLists();
-  // Admin-added towns come first; admin-hidden names are dropped from the bundled list.
+  const { data: directoryTowns = [] } = useDirectoryTowns();
+  // Admin-added towns and villages already in the directory (e.g. "CCC Naspur") come first; admin-hidden names are dropped.
   const rows = useMemo(() => {
     const hidden = new Set((adminLists?.places?.removed ?? []).map(normalizePlace));
     const query = normalizePlace(value);
-    const extra: PlaceRow[] = Array.from(query).length < 2 ? [] : (adminLists?.places?.added ?? [])
+    const short = Array.from(query).length < 2;
+    const extra: PlaceRow[] = short ? [] : (adminLists?.places?.added ?? [])
       .map(parsePlaceItem)
       .filter(place => place !== null && normalizePlace(place.name).startsWith(query) && !hidden.has(normalizePlace(place.name)))
       .map(place => [`admin:${place!.name}`, place!.name, '', '', place!.latitude, place!.longitude, [], 0]);
     const extraNames = new Set(extra.map(row => normalizePlace(row[1])));
-    return [...extra, ...foundRows.filter(row => !hidden.has(normalizePlace(row[1])) && !extraNames.has(normalizePlace(row[1])))];
-  }, [adminLists, foundRows, value]);
+    const directory: PlaceRow[] = short ? [] : directoryTowns
+      .filter(place => normalizePlace(place.town).includes(query) && !hidden.has(normalizePlace(place.town)) && !extraNames.has(normalizePlace(place.town)))
+      .slice(0, 20)
+      .map(place => [`directory:${place.town}`, place.town, place.district, 'డైరెక్టరీ', 0, 0, [], 0]);
+    for (const row of directory) extraNames.add(normalizePlace(row[1]));
+    return [...extra, ...directory, ...foundRows.filter(row => !hidden.has(normalizePlace(row[1])) && !extraNames.has(normalizePlace(row[1])))];
+  }, [adminLists, directoryTowns, foundRows, value]);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -124,7 +132,8 @@ export function IndiaPlaceInput({
                 onClick={() => {
                   const chosen = selectedValue ? selectedValue(row[1]) : row[1];
                   onChange(chosen);
-                  onSelect?.({
+                  // Directory villages have no map point; only real places report coordinates.
+                  if (!row[0].startsWith('directory:')) onSelect?.({
                     latitude: row[4],
                     longitude: row[5],
                     label: row[2] ? `${row[1]} · ${row[2]}` : row[1],
@@ -141,6 +150,20 @@ export function IndiaPlaceInput({
               </Button>
             ))}
           </div>
+          {!loading && rows.length > 0 && !rows.some(row => normalizePlace(row[1]) === normalizePlace(value)) && (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="m-2 w-[calc(100%-1rem)] justify-start whitespace-normal text-left"
+              onClick={() => {
+                onChange(value.trim());
+                setOpen(false);
+              }}
+            >
+              &ldquo;{value.trim()}&rdquo; లొకేషన్ వాడండి · Use custom place
+            </Button>
+          )}
           {loading && <p role="status" className="p-2 text-sm">వస్తున్నాయి · Loading</p>}
           {!loading && !rows.length && (
             <div className="p-2 text-sm space-y-1.5">

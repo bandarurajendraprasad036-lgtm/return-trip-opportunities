@@ -45,6 +45,16 @@ export function inviteErrorMessage(error: unknown) {
   return key ? ERRORS[key]! : 'ఇప్పుడు కుదరలేదు. మళ్లీ ప్రయత్నించండి.';
 }
 
+/** Admin screens: the friendly message plus the server's own reason when it is not a known code. */
+export function adminSaveErrorMessage(error: unknown) {
+  const text = typeof error === 'string' ? error : error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '';
+  const known = Object.keys(ERRORS).some(k => text.includes(k));
+  return known || !text ? inviteErrorMessage(error) : `${inviteErrorMessage(error)} (${text.slice(0, 160)})`;
+}
+
+/** Query keys refreshed after admin directory saves, so the new village shows everywhere at once. */
+export const DIRECTORY_QUERY_KEYS = [['admin-village-listings'], ['village-top'], ['village-contacts'], ['directory-towns']] as const;
+
 /** Every distinct Indian mobile (10 digits starting 6-9) in pasted text or contact numbers, e.g. "+91 98480 12345". */
 export function mobilesFromText(text: string): string[] {
   const found = new Set<string>();

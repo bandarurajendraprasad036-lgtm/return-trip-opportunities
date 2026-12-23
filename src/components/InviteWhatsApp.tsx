@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
-import { INVITE_PROFESSIONS, contactsFromFile, inviteErrorMessage, inviteMessage, inviteMessageWithoutCode, mobilesFromText, whatsappUrl } from '@/lib/invites';
+import { DIRECTORY_QUERY_KEYS, INVITE_PROFESSIONS, adminSaveErrorMessage, contactsFromFile, inviteErrorMessage, inviteMessage, inviteMessageWithoutCode, mobilesFromText, whatsappUrl } from '@/lib/invites';
 import { duplicateSummary } from '@/lib/phone-dedupe';
 import { FALLBACK_PROFESSIONS, shownProfession, useProfessions, type Profession } from '@/lib/professions';
 import { shownContactCategory, useVisibleContactCategories } from '@/lib/contact-categories';
@@ -100,10 +100,11 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
     if (directory && rows.length) {
       if (villageName.length < 2) { toast.error(inviteErrorMessage('VILLAGE_REQUIRED')); document.getElementById(`${id}-village`)?.focus(); return false; }
       if (chosen.length < 2) { toast.error(inviteErrorMessage('PROFESSION_REQUIRED')); return false; }
-      const place = { town: villageName, district: district.trim() };
+      const place = { town: villageName, district: district.trim() || 'Mancherial' };
       void saveDirectoryContacts(rows, place, category, professionName(chosen)).then(totals => {
-        if ('error' in totals) { toast.error(`డైరెక్టరీలో సేవ్ కాలేదు: ${inviteErrorMessage(totals.error)}`); return; }
-        const where = place.district ? `${place.town} (${place.district})` : place.town;
+        if ('error' in totals) { toast.error(`డైరెక్టరీలో సేవ్ కాలేదు: ${adminSaveErrorMessage(totals.error)}`); return; }
+        for (const queryKey of DIRECTORY_QUERY_KEYS) void qc.invalidateQueries({ queryKey });
+        const where = `${place.town} (${place.district})`;
         (totals.saved ? toast.success : toast.info)(`${where} డైరెక్టరీలో ${totals.saved} కొత్తవి సేవ్ అయ్యాయి` + (totals.duplicates ? ` · ${totals.duplicates} ఇప్పటికే ఉన్నాయి` : ''));
         if (totals.saved) sendWelcomeGuideWhatsApp(rows.map(row => row.phone));
       });

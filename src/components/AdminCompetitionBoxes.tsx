@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,7 +21,7 @@ import { useMe } from '@/lib/session';
 
 type BoxForm = { id: string | null; title: string; note: string; sort: number; active: boolean; allow_suggestions: boolean };
 type OptionForm = { id: string | null; boxId: string; label: string; sort: number };
-type Pending = { kind: 'box'; id: string; name: string } | { kind: 'option'; id: string; name: string } | null;
+type Pending = { kind: 'box' | 'option' | 'votes'; id: string; name: string } | null;
 const errorText = (error: unknown) => competitionErrorMessage(error, awardErrorMessage);
 
 /** Admin: any number of competition boxes, each with any number of options (+ member suggestions to approve). */
@@ -58,10 +58,12 @@ export function AdminCompetitionBoxes() {
     setBusy(true);
     const { error } = pending.kind === 'box'
       ? await supabase.rpc('admin_delete_competition_box', { _id: pending.id })
-      : await supabase.rpc('admin_delete_competition_option', { _id: pending.id });
+      : pending.kind === 'votes'
+        ? await supabase.rpc('admin_reset_competition_votes', { _box: pending.id })
+        : await supabase.rpc('admin_delete_competition_option', { _id: pending.id });
     setBusy(false);
     if (error) { toast.error(errorText(error)); return; }
-    toast.success('డిలీట్ అయింది'); setPending(null); await refresh();
+    toast.success(pending.kind === 'votes' ? 'ఓట్లు రీసెట్ అయ్యాయి — మళ్లీ 0 నుండి మొదలు' : 'డిలీట్ అయింది'); setPending(null); await refresh();
   };
 
   if (!me?.isAdmin) return null;
@@ -89,6 +91,8 @@ export function AdminCompetitionBoxes() {
         <div className="flex shrink-0 gap-1">
           <Button type="button" size="icon" variant="ghost" className="size-11" aria-label={`${box.title} Edit`}
             onClick={() => setBoxForm({ id: box.id, title: box.title, note: box.note ?? '', sort: box.sort, active: box.active, allow_suggestions: box.allow_suggestions })}><Pencil /></Button>
+          <Button type="button" size="icon" variant="ghost" className="size-11" aria-label={`${box.title} ఓట్లు రీసెట్`} disabled={!box.total}
+            onClick={() => setPending({ kind: 'votes', id: box.id, name: box.title })}><RotateCcw /></Button>
           <Button type="button" size="icon" variant="ghost" className="size-11" aria-label={`${box.title} Delete`}
             onClick={() => setPending({ kind: 'box', id: box.id, name: box.title })}><Trash2 /></Button>
         </div>
@@ -101,8 +105,8 @@ export function AdminCompetitionBoxes() {
     <AlertDialog open={pending !== null} onOpenChange={open => { if (!open && !busy) setPending(null); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle className="text-pretty">&quot;{pending?.name}&quot; డిలీట్ చేయాలా?</AlertDialogTitle>
-          <AlertDialogDescription>{pending?.kind === 'box' ? 'ఈ పోటీ బాక్స్, దాని ఆప్షన్లు, ఓట్లు అన్నీ శాశ్వతంగా తొలగిపోతాయి.' : 'ఈ ఆప్షన్, దానికి పడిన ఓట్లు శాశ్వతంగా తొలగిపోతాయి.'}</AlertDialogDescription>
+          <AlertDialogTitle className="text-pretty">&quot;{pending?.name}&quot; {pending?.kind === 'votes' ? 'ఓట్లు రీసెట్ చేయాలా?' : 'డిలీట్ చేయాలా?'}</AlertDialogTitle>
+          <AlertDialogDescription>{pending?.kind === 'box' ? 'ఈ పోటీ బాక్స్, దాని ఆప్షన్లు, ఓట్లు అన్నీ శాశ్వతంగా తొలగిపోతాయి.' : pending?.kind === 'votes' ? 'ఈ బాక్స్‌లో పడిన ఓట్లు అన్నీ శాశ్వతంగా తొలగిపోతాయి; ఆప్షన్లు అలాగే ఉంటాయి, అందరూ మళ్లీ ఓటు వేయవచ్చు.' : 'ఈ ఆప్షన్, దానికి పడిన ఓట్లు శాశ్వతంగా తొలగిపోతాయి.'}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>వద్దు</AlertDialogCancel>

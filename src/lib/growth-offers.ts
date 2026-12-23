@@ -17,6 +17,8 @@ export const growthSchema = z.object({
   referral: part({ title: z.string().max(200), prizes: z.array(z.string().max(80)).max(5), rule: z.string().max(600) }),
   voterLifetime: part({ text: z.string().max(400) }),
   jobs: part({ text: z.string().max(1200) }),
+  // Saved settings from before the ticker had its own switch have no entry; that means ON.
+  ticker: z.object({ enabled: z.boolean() }).optional(),
 });
 export type GrowthOffers = z.infer<typeof growthSchema>;
 
@@ -24,6 +26,7 @@ export const DEFAULT_GROWTH: GrowthOffers = {
   referral: { enabled: true, title: DEFAULT_REFERRAL_TITLE, prizes: DEFAULT_REFERRAL_PRIZES, rule: DEFAULT_REFERRAL_RULE },
   voterLifetime: { enabled: true, text: DEFAULT_VOTER_OFFER },
   jobs: { enabled: true, text: DEFAULT_JOBS_OFFER },
+  ticker: { enabled: true },
 };
 
 export const useGrowthOffers = () => useJsonSetting(GROWTH_OFFERS_KEY, growthSchema, DEFAULT_GROWTH);

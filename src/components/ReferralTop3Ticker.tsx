@@ -17,7 +17,7 @@ const openBoard = () => document.getElementById('referral-dhamaka')?.scrollIntoV
  */
 export function ReferralTop3Ticker() {
   const { data: offers } = useGrowthOffers();
-  const on = offers?.referral.enabled ?? false;
+  const on = (offers?.referral.enabled ?? false) && offers?.ticker?.enabled !== false;
   const board = useReferralBoard(on);
   const top = (board.data?.rows ?? []).slice(0, 3);
   const summary = top.map(label).join('  ·  ');
