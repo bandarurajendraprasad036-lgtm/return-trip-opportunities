@@ -88,11 +88,11 @@ function Index() {
           </BellJoin> : <img src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత బంగారు గంట" className="home-engraved-bell" width={768} height={768} />}
         </div>
 
+        <div className="pt-3 empty:hidden"><SafeSection name="referral-dhamaka"><ReferralDhamaka /></SafeSection></div>
+
         <div className="pt-3 empty:hidden"><SafeSection name="referral-ticker"><ReferralTop3Ticker /></SafeSection></div>
 
         <div className="pt-3"><SafeSection name="awards"><AwardsBox /></SafeSection></div>
-
-        <div className="pt-3 empty:hidden"><SafeSection name="referral-dhamaka"><ReferralDhamaka /></SafeSection></div>
 
         <div className="pt-3"><SafeSection name="top-profile"><TopProfileBox compact /></SafeSection></div>
 

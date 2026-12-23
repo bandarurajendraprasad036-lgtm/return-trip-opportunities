@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { IndiaPlaceInput } from '@/components/IndiaPlaceInput';
 import { supabase } from '@/integrations/supabase/client';
-import { INVITE_PROFESSIONS, contactsFromFile, contactsFromPaste, inviteErrorMessage } from '@/lib/invites';
+import { DIRECTORY_QUERY_KEYS, INVITE_PROFESSIONS, adminSaveErrorMessage, contactsFromFile, contactsFromPaste, inviteErrorMessage } from '@/lib/invites';
 import { useBulkContactsEnabled } from '@/lib/use-public-settings';
 import { CONTACT_CATEGORIES, saveDirectoryContacts, type ContactCategory } from '@/lib/whatsapp-settings';
 import { sendWelcomeGuideWhatsApp } from '@/lib/whatsapp-notify';
@@ -106,22 +106,22 @@ export function AdminVillageListings() {
       const key = r.profession.trim() || defaultProfession;
       groups.set(key, [...(groups.get(key) ?? []), { phone: r.phone, name: r.name.trim() }]);
     }
-    const place = { town: village, district: district.trim() };
+    const place = { town: village, district: district.trim() || 'Mancherial' };
     let saved = 0, duplicates = 0;
     for (const [name, group] of groups) {
       const result = await saveDirectoryContacts(group, place, category, name);
-      if ('error' in result) { setBusy(false); toast.error(`సేవ్ కాలేదు: ${inviteErrorMessage(result.error)}`); return; }
+      if ('error' in result) { setBusy(false); toast.error(`సేవ్ కాలేదు: ${adminSaveErrorMessage(result.error)}`); return; }
       saved += result.saved; duplicates += result.duplicates;
     }
     setBusy(false);
-    const where = place.district ? `${place.town} (${place.district})` : place.town;
+    const where = `${place.town} (${place.district})`;
     (saved ? toast.success : toast.info)(`${where} డైరెక్టరీలో ${saved} మంది సేవ్ అయ్యారు` + (duplicates ? ` · ${duplicates} ఇప్పటికే ఉన్నారు` : ''));
     if (saved) {
       sendWelcomeGuideWhatsApp(filled.map(r => r.phone));
       toast.info('కొత్త నంబర్లకు వాట్సాప్‌లో A-to-Z గైడ్ వెళ్తోంది');
     }
     setRows(Array.from({ length: 3 }, blank)); setConsent(false);
-    await Promise.all([qc.invalidateQueries({ queryKey: ['admin-village-listings'] }), qc.invalidateQueries({ queryKey: ['village-top'] })]);
+    await Promise.all(DIRECTORY_QUERY_KEYS.map(queryKey => qc.invalidateQueries({ queryKey })));
   };
 
   const remove = async (listingId: string) => {
@@ -164,7 +164,7 @@ export function AdminVillageListings() {
         onChange={value => { setTown(value); setDistrict(''); }}
         onSelect={point => setDistrict(point.label?.split(' · ')[1]?.trim() ?? '')} />
       <p className="text-xs leading-relaxed text-muted-foreground">
-        {town.trim().length >= 2 ? `${town.trim()}${district ? ` · జిల్లా: ${district}` : ''}` : 'లిస్ట్ నుండి ఊరు ఎంచుకోండి — జిల్లా ఆటోమేటిక్‌గా వస్తుంది'}
+        {town.trim().length >= 2 ? `${town.trim()} · జిల్లా: ${district || 'Mancherial'}` : 'లిస్ట్ నుండి ఎంచుకోండి లేదా ఏ ఊరు / ఏరియా పేరైనా టైప్ చేయండి (ఉదా: CCC Naspur)'}
       </p>
     </div>
 

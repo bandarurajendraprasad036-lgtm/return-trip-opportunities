@@ -4142,6 +4142,8 @@ export type Database = {
       admin_review_competition_option: { Args: { _id: string; _approve: boolean }; Returns: undefined }
       admin_delete_competition_option: { Args: { _id: string }; Returns: undefined }
       admin_set_competition_prize: { Args: { _kind: string; _id: string; _enabled: boolean; _text: string }; Returns: undefined }
+      admin_reset_competition_votes: { Args: { _box: string }; Returns: number }
+      directory_towns: { Args: Record<PropertyKey, never>; Returns: { town: string; district: string; listings: number }[] }
       set_my_public_place: { Args: { _place: string }; Returns: string | null }
       claim_my_referral: { Args: { _code: string }; Returns: string }
       referral_dhamaka_board: { Args: Record<PropertyKey, never>; Returns: Json }

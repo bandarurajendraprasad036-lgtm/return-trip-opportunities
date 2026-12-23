@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlarmClock, Copy, RotateCcw, Send } from 'lucide-react';
+import { AlarmClock, Copy, Plus, RotateCcw, Send, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,10 +32,23 @@ export function AdminGrowthOffers() {
     <OfferCard title="రిఫరల్ ధమాకా స్కోర్‌బోర్డ్" enabled={form.referral.enabled} busy={busy}
       onToggle={enabled => void persist({ ...form, referral: { ...form.referral, enabled } }, enabled ? 'స్కోర్‌బోర్డ్ ON' : 'స్కోర్‌బోర్డ్ OFF')}>
       <Field label="టైటిల్" value={form.referral.title} max={200} onChange={title => setForm({ ...form, referral: { ...form.referral, title } })} />
-      {form.referral.prizes.map((prize, index) => <Field key={index} label={`ప్రైజ్ ${index + 1}`} value={prize} max={80}
-        onChange={value => setForm({ ...form, referral: { ...form.referral, prizes: form.referral.prizes.map((p, i) => (i === index ? value : p)) } })} />)}
+      {form.referral.prizes.map((prize, index) => <div key={index} className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Field label={`ప్రైజ్ ${index + 1}`} value={prize} max={80}
+            onChange={value => setForm({ ...form, referral: { ...form.referral, prizes: form.referral.prizes.map((p, i) => (i === index ? value : p)) } })} />
+        </div>
+        <Button type="button" size="icon" variant="ghost" className="size-11 shrink-0 text-destructive" aria-label={`ప్రైజ్ ${index + 1} డిలీట్`}
+          onClick={() => setForm({ ...form, referral: { ...form.referral, prizes: form.referral.prizes.filter((_, i) => i !== index) } })}><Trash2 aria-hidden="true" /></Button>
+      </div>)}
+      {form.referral.prizes.length < 5 && <Button type="button" variant="outline" size="sm" className="min-h-11 gap-1 self-start"
+        onClick={() => setForm({ ...form, referral: { ...form.referral, prizes: [...form.referral.prizes, ''] } })}><Plus aria-hidden="true" />ప్రైజ్ యాడ్ చేయండి</Button>}
       <Field label="నిబంధన" value={form.referral.rule} max={600} rows={4} onChange={rule => setForm({ ...form, referral: { ...form.referral, rule } })} />
       <Top3Broadcast title={form.referral.title} />
+    </OfferCard>
+
+    <OfferCard title="గంట కింద టాప్ 3 లైవ్ టిక్కర్ & రోజువారీ పాప్-అప్" enabled={form.ticker?.enabled !== false} busy={busy}
+      onToggle={enabled => void persist({ ...form, ticker: { enabled } }, enabled ? 'టిక్కర్ ON' : 'టిక్కర్ OFF')}>
+      <p className="text-xs leading-relaxed text-muted-foreground">స్కోర్‌బోర్డ్ ON గా ఉన్నప్పుడు మాత్రమే కనిపిస్తుంది.</p>
     </OfferCard>
 
     <OfferCard title="ఓటర్లకు LIFETIME మెంబర్‌షిప్ FREE" enabled={form.voterLifetime.enabled} busy={busy}
@@ -51,7 +64,8 @@ export function AdminGrowthOffers() {
     </OfferCard>
 
     <div className="flex flex-wrap gap-2">
-      <Button type="button" className="min-h-11" disabled={busy || !changed} onClick={() => void persist(form)}>మ్యాటర్ సేవ్ (Save)</Button>
+      <Button type="button" className="min-h-11" disabled={busy || !changed}
+        onClick={() => void persist({ ...form, referral: { ...form.referral, prizes: form.referral.prizes.map(p => p.trim()).filter(Boolean) } })}>మ్యాటర్ సేవ్ (Save)</Button>
       <Button type="button" variant="ghost" className="min-h-11 gap-1" disabled={busy}
         onClick={() => void persist({ referral: { ...DEFAULT_GROWTH.referral, enabled: form.referral.enabled }, voterLifetime: { ...DEFAULT_GROWTH.voterLifetime, enabled: form.voterLifetime.enabled }, jobs: { ...DEFAULT_GROWTH.jobs, enabled: form.jobs.enabled } }, 'అసలు మ్యాటర్ తిరిగి పెట్టాం')}>
         <RotateCcw aria-hidden="true" />అసలు మ్యాటర్

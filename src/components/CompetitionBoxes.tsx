@@ -1,5 +1,6 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { safeJson, safeLocal } from '@/lib/safe-storage';
 import { Check, Crown, Send, Trophy } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -25,7 +26,36 @@ async function announceLifetime() {
   else if (state?.excluded) toast.info('సర్వీస్ ప్రొవైడర్లు & వెహికల్ ఓనర్లకు ఉచిత మెంబర్‌షిప్ వర్తించదు; సాధారణ ప్లాన్ తీసుకోండి.', { duration: 8000 });
 }
 
+const PENDING_VOTE_KEY = 'g1-pending-competition-vote';
+const PENDING_VOTE_MAX_AGE = 2 * 60 * 60 * 1000;
+
+/** A guest's (or mobile-less member's) tap is kept, then cast automatically once they have joined with a mobile. */
+function rememberPendingVote(optionId: string) {
+  safeLocal.setItem(PENDING_VOTE_KEY, JSON.stringify({ optionId, at: Date.now() }));
+}
+
+function usePendingCompetitionVote() {
+  const { data: me } = useMe();
+  const qc = useQueryClient();
+  const phone = me?.profile?.phone ?? '';
+  useEffect(() => {
+    if (!me?.id || !phone) return;
+    const pending = safeJson<{ optionId?: string; at?: number }>(safeLocal.getItem(PENDING_VOTE_KEY), {});
+    if (!pending.optionId || !pending.at || Date.now() - pending.at > PENDING_VOTE_MAX_AGE) { safeLocal.removeItem(PENDING_VOTE_KEY); return; }
+    const optionId = pending.optionId;
+    void supabase.rpc('cast_competition_vote', { _option: optionId, _device: awardDeviceId() }).then(async ({ error }) => {
+      if (error && needsBell(error)) return;
+      safeLocal.removeItem(PENDING_VOTE_KEY);
+      if (error) { if (!/ALREADY_VOTED/.test(error.message)) toast.error(competitionErrorMessage(error, awardErrorMessage)); return; }
+      toast.success('✅ మీ ఓటు నమోదైంది!');
+      void announceLifetime();
+      await qc.invalidateQueries({ queryKey: COMPETITION_BOARD_QUERY });
+    });
+  }, [me?.id, phone, qc]);
+}
+
 export function CompetitionBoxes({ onVoted }: { onVoted?: () => void }) {
+  usePendingCompetitionVote();
   const board = useCompetitionBoard();
   if (board.isPending) return <p role="status" className="text-sm">పోటీలు వస్తున్నాయి…</p>;
   if (board.isError) return <p role="alert" className="text-sm">పోటీలు రాలేదు; కొద్దిసేపటి తర్వాత చూడండి.</p>;
@@ -48,12 +78,12 @@ function CompetitionBoxCard({ box, rank, onVoted }: { box: CompetitionBox; rank:
 
   const vote = async (optionId: string) => {
     if (busy || voted) return;
-    if (!me) { toast.info(BELL_VOTE_NOTICE); window.dispatchEvent(new Event(RING_BELL_EVENT)); return; }
+    if (!me) { rememberPendingVote(optionId); toast.info(BELL_VOTE_NOTICE); window.dispatchEvent(new Event(RING_BELL_EVENT)); return; }
     setBusy(optionId);
     try {
       const { error } = await supabase.rpc('cast_competition_vote', { _option: optionId, _device: awardDeviceId() });
       if (error) {
-        if (needsBell(error)) { toast.info(BELL_VOTE_NOTICE); window.dispatchEvent(new Event(RING_BELL_EVENT)); return; }
+        if (needsBell(error)) { rememberPendingVote(optionId); toast.info(BELL_VOTE_NOTICE); window.dispatchEvent(new Event(RING_BELL_EVENT)); return; }
         throw error;
       }
       setJustVoted(box.options.find(option => option.id === optionId)?.label ?? '');
