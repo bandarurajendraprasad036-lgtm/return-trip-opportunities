@@ -105,7 +105,7 @@ export function InviteWhatsApp({ title = 'వాట్సాప్ ద్వా�
         if ('error' in totals) { toast.error(`డైరెక్టరీలో సేవ్ కాలేదు: ${adminSaveErrorMessage(totals.error)}`); return; }
         for (const queryKey of DIRECTORY_QUERY_KEYS) void qc.invalidateQueries({ queryKey });
         const where = `${place.town} (${place.district})`;
-        (totals.saved ? toast.success : toast.info)(`${where} డైరెక్టరీలో ${totals.saved} కొత్తవి సేవ్ అయ్యాయి` + (totals.duplicates ? ` · ${totals.duplicates} ఇప్పటికే ఉన్నాయి` : ''));
+        (totals.saved ? toast.success : toast.info)(`✅ ${totals.saved} కొత్త నంబర్లు సేవ్ అయ్యాయి (${totals.duplicates} పాత నంబర్లు స్కిప్ చేయబడ్డాయి) · ${where}`, { duration: 8000 });
         if (totals.saved) sendWelcomeGuideWhatsApp(rows.map(row => row.phone));
       });
     }
