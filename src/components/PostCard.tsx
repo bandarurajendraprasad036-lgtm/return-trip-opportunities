@@ -12,6 +12,7 @@ import { ResponsibilityNotice } from '@/components/ResponsibilityNotice';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { jobIsVisible } from '@/lib/post-publication';
 import { vehicleTypeLabel } from '@/lib/vehicle-types';
+import { tonnageBadge } from '@/lib/tonnage';
 import { type PostDetails } from '@/lib/post-access';
 import { VehicleDemandBell } from '@/components/VehicleDemandBell';
 import { VEHICLE_DEMAND_SECTIONS } from '@/lib/vehicle-demand';
@@ -126,6 +127,7 @@ export function PostCard({
   return <article className={compact ? "home-post-row" : "space-y-2 rounded-lg border bg-card p-3"}>
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0 flex-1 space-y-1">
+        {!isJob && tonnageBadge(post.vehicle_type, post.capacity_tons, post.vehicle_name) && <p className="inline-flex rounded-full bg-gold px-3 py-1 text-base font-extrabold tabular-nums text-success-foreground" translate="no">{tonnageBadge(post.vehicle_type, post.capacity_tons, post.vehicle_name)}</p>}
         <h3 className="break-words text-lg font-bold">{isJob ? post.skill || post.title : <Button variant="ghost" className="h-auto w-full justify-start whitespace-normal p-0 text-left text-lg font-bold" disabled={sending} onClick={()=>{setSelectedCategory(null);setChoicesOpen(true);}}>{post.vehicle_name || vehicleTypeLabel(post.vehicle_type) || 'వాహనం'}</Button>}</h3>
         <p className="flex min-w-0 items-start gap-1 text-sm"><MapPin className="size-4 shrink-0" /><span translate="no" className="min-w-0 whitespace-normal break-words">{isJob ? post.location : `${post.from_place || '…'} → ${post.to_place || '…'}`}</span></p>
         {!isJob && landmarkText && (

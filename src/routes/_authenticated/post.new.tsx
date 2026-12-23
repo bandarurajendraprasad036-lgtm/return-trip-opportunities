@@ -21,6 +21,8 @@ import { useAccountProgram } from "@/lib/use-account-program";
 import { AccountProfile } from "@/components/AccountProfile";
 import { capacityInput } from "@/lib/vehicle-experience";
 import { VEHICLE_TYPES, isCar } from '@/lib/vehicle-types';
+import { tonnageOptions } from '@/lib/tonnage';
+import { TonnagePills } from '@/components/TonnagePills';
 import { CAR_NAMES, GOODS_NAMES, WEIGHT_OPTIONS } from '@/lib/load-options';
 import { CarNamePicker } from '@/components/CarNamePicker';
 import { RouteMapView, RouteSummary, useRoute } from '@/components/RouteMap';
@@ -227,6 +229,7 @@ function NewPost() {
     }
     const r = schema.safeParse(jobData);
     if (!r.success) { const i = r.error.issues[0]; toast.error(`${String(i?.path[0] ?? "")}: ${i?.message ?? ""}`); return; }
+    if (!isJob && tonnageOptions(f["vehicle_type"]).length && !f["capacity_tons"]) { toast.error("టన్నేజ్ (Ton) ఎంచుకోండి · Choose the tonnage"); document.getElementById("post-tonnage")?.focus(); return; }
     const capacity = !isJob && f["capacity_tons"] ? capacityInput.safeParse(f["capacity_tons"]) : null;
     if (capacity && !capacity.success) { toast.error("సరైన టన్నుల బరువు ఇవ్వండి · Enter a valid capacity"); return; }
     const { show_contact, ...v } = r.data as Record<string, string>;
@@ -315,7 +318,8 @@ function NewPost() {
           {(!fromPoint || !toPoint) && <p className="text-sm text-muted-foreground">రెండు ఊర్లను జాబితా నుండి నొక్కి ఎంచుకోండి; లేకపోతే పరిధి సూచనలు రావు, పేరుతో సరిపోలిక కొనసాగుతుంది · Tap both places from the list for radius alerts; name matching remains.</p>}
           {field("trip_date", "తేదీ", "Date", { type: "date" })}
           <div className="space-y-1"><Label className="text-base">వాహనం రకం · Vehicle type</Label><select aria-label="వాహనం రకం · Vehicle type" value={f["vehicle_type"] ?? ""} onChange={event => setF({ ...f, vehicle_type: event.target.value, capacity_tons: '' })} className="h-12 w-full rounded-md border bg-card px-3 text-lg" required><option value="">ఎంచుకోండి · Choose</option>{VEHICLE_TYPES.map(type => <option key={type.value} value={type.value}>{type.te} · {type.en}</option>)}</select></div>
-          {!isCar(f['vehicle_type']) && <div className="flex flex-col gap-1"><Label htmlFor="post-weight" className="text-base">{kind === 'owner' ? 'బరువు సామర్థ్యం · Capacity (KG / Tons)' : 'సరుకు బరువు · Load weight (KG / Tons)'}</Label><select id="post-weight" className="h-12 w-full rounded-md border bg-card px-3 text-lg" value={f['capacity_tons'] ?? ''} required disabled={busy} onChange={event => setF(prev => ({ ...prev, capacity_tons: event.target.value }))}><option value="">ఎంచుకోండి · Choose</option>{WEIGHT_OPTIONS.map(option => <option key={option.tons} value={String(option.tons)}>{option.te} · {option.en}</option>)}</select></div>}
+          {tonnageOptions(f['vehicle_type']).length > 0 && <TonnagePills vehicleType={f['vehicle_type'] ?? ''} value={f['capacity_tons'] ?? ''} disabled={busy} owner={kind === 'owner'} onChange={tons => setF(prev => ({ ...prev, capacity_tons: tons }))} />}
+          {!isCar(f['vehicle_type']) && !tonnageOptions(f['vehicle_type']).length && <div className="flex flex-col gap-1"><Label htmlFor="post-weight" className="text-base">{kind === 'owner' ? 'బరువు సామర్థ్యం · Capacity (KG / Tons)' : 'సరుకు బరువు · Load weight (KG / Tons)'}</Label><select id="post-weight" className="h-12 w-full rounded-md border bg-card px-3 text-lg" value={f['capacity_tons'] ?? ''} required disabled={busy} onChange={event => setF(prev => ({ ...prev, capacity_tons: event.target.value }))}><option value="">ఎంచుకోండి · Choose</option>{WEIGHT_OPTIONS.map(option => <option key={option.tons} value={String(option.tons)}>{option.te} · {option.en}</option>)}</select></div>}
           {(kind === 'business' || !isCar(f['vehicle_type'])) && field("goods_type", kind === 'owner' ? "సరుకు పేరు (ఏ సరుకు తీసుకెళ్తారు)" : "సరుకు పేరు", "Goods name", { placeholder: "ఉదా: బియ్యం బస్తాలు, సిమెంట్, ఇసుక", required: true, list: 'goods-name-options' })}
           <datalist id="goods-name-options">{goodsNames.map(name => <option key={name} value={name} />)}</datalist>
           {kind === "owner" && <>{isCar(f['vehicle_type']) ? <CarNamePicker value={f['vehicle_name'] ?? ''} options={carNames} disabled={busy} onChange={value => setF(prev => ({ ...prev, vehicle_name: value }))} /> : field("vehicle_name", "వాహనం పేరు", "Vehicle name", { placeholder: "e.g. Tata Ace, Ashok Leyland" })}{field("vehicle_number", "వాహనం నంబర్", "Vehicle number", { placeholder: "TS 09 AB 1234" })}{field("driver_name", "డ్రైవర్ పేరు", "Driver name")}{field("contact_phone", "మొబైల్ నంబర్", "Mobile number", { inputMode: "numeric", maxLength: 10 })}</>}
