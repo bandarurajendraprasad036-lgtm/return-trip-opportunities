@@ -115,7 +115,7 @@ export function AdminVillageListings() {
     }
     setBusy(false);
     const where = `${place.town} (${place.district})`;
-    (saved ? toast.success : toast.info)(`${where} డైరెక్టరీలో ${saved} మంది సేవ్ అయ్యారు` + (duplicates ? ` · ${duplicates} ఇప్పటికే ఉన్నారు` : ''));
+    (saved ? toast.success : toast.info)(`✅ ${saved} కొత్త నంబర్లు సేవ్ అయ్యాయి (${duplicates} పాత నంబర్లు స్కిప్ చేయబడ్డాయి) · ${where}`, { duration: 8000 });
     if (saved) {
       sendWelcomeGuideWhatsApp(filled.map(r => r.phone));
       toast.info('కొత్త నంబర్లకు వాట్సాప్‌లో A-to-Z గైడ్ వెళ్తోంది');
