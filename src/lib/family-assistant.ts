@@ -1,0 +1,70 @@
+/** Shared (client + server) rules for the family voice assistant. */
+
+export const FAMILY_INTENTS = ['service', 'return_vehicle', 'job', 'workers', 'referral', 'general'] as const;
+export type FamilyIntent = (typeof FAMILY_INTENTS)[number];
+
+export type ServiceContact = { userId: string; name: string; service: string; town: string; phone: string | null };
+
+/** What the browser does next with the member's own session (the server never acts as the member). */
+export type FamilyAction =
+  | { type: 'services_found'; contacts: ServiceContact[] }
+  | { type: 'ask_town'; category: string; town: string }
+  | { type: 'vehicle_bell'; from: string; to: string; date: string; vehicle: string; tonnage: string | null }
+  | { type: 'notify_providers'; service: string; area: string }
+  | { type: 'safety_flagged' }
+  | { type: 'none' };
+
+export type FamilyReply = { reply: string; intent: FamilyIntent; action: FamilyAction };
+
+/**
+ * Words that point to illegal acts, theft or harm to people / the country. A match is logged for the admin with
+ * the member's details; the AI's own judgement decides whether the assistant still helps (e.g. a theft victim).
+ */
+const SAFETY_WORDS = [
+  'bomb', 'బాంబు', 'బాంబ్', 'explosive', 'పేలుడు', 'terror', 'ఉగ్రవాద', 'టెర్రర్',
+  'kill', 'murder', 'చంపు', 'చంపేస్', 'హత్య', 'kidnap', 'కిడ్నాప్', 'అపహరణ',
+  'gun', 'pistol', 'weapon', 'తుపాకీ', 'తుపాకి', 'ఆయుధ',
+  'drugs', 'ganja', 'గంజాయి', 'డ్రగ్స్', 'smuggl', 'స్మగ్లింగ్', 'అక్రమ రవాణా',
+  'steal', 'robbery', 'దొంగతనం', 'దోపిడీ', 'దోచుకో', 'chain snatch',
+  'fake currency', 'నకిలీ నోట్', 'దొంగ నోట్', 'anti-national', 'anti national', 'దేశద్రోహ', 'దేశ ద్రోహ',
+  'riot', 'అల్లర్లు', 'acid attack', 'యాసిడ్', 'blackmail', 'బ్లాక్‌మెయిల్', 'బెదిరించ',
+];
+
+export function safetyMatches(text: string): string[] {
+  const lower = text.toLowerCase();
+  return SAFETY_WORDS.filter(word => lower.includes(word.toLowerCase()));
+}
+
+export const SAFETY_REPLY = 'అమ్మా, ఇలాంటి విషయాల్లో నేను సహాయం చేయలేను. ఏదైనా ప్రమాదం ఉంటే వెంటనే 100 (పోలీస్) లేదా 112 కి కాల్ చేయండి. నీ క్షేమమే మాకు ముఖ్యం.';
+
+export const REFERRAL_EXPLANATION = [
+  'చాలా మంచి ప్రశ్న! గాయత్రి వన్‌లో సంపాదన ఇలా మొదలవుతుంది:',
+  '1. మీ రెఫరల్ లింక్‌తో 10 నుండి 15 మంది యాక్టివ్ సభ్యులను చేర్చండి.',
+  '2. 7 నుండి 15 రోజుల వెరిఫికేషన్ పూర్తయిన తర్వాత మీ రోజువారీ సంపాదన మొదలవుతుంది.',
+  '3. సంపాదన మూడు రకాలుగా వస్తుంది: యాడ్ రెవెన్యూలో వాటా, నంబర్లు ఇచ్చినందుకు రివార్డులు, బిజినెస్ రెఫరల్ కమిషన్.',
+  'మీ రెఫరల్ లింక్ "నా వివరాలు" పేజీలో ఉంటుంది.',
+].join(' ');
+
+/** Used when the AI is unavailable: simple word matching still routes the most common asks. */
+export function guessIntent(text: string): FamilyIntent {
+  const t = text.toLowerCase();
+  if (/(రెఫరల్|referral|refer|సంపాద|earning|earn|income)/.test(t)) return 'referral';
+  if (/(నుండి|నుంచి|from).*(కి|కు|to)\b|టాటా|tata|ace|లారీ|lorry|truck|ట్రక్|బొలెరో|bolero|వ్యాన్|van|రిటర్న్|return/.test(t)) return 'return_vehicle';
+  if (/(ఉద్యోగం|job|jobs|software|సాఫ్ట్‌వేర్)/.test(t)) return 'job';
+  if (/(వర్కర్|worker|పనివాళ్ళు|కూలీ|helpers?)/.test(t)) return 'workers';
+  if (/(నంబర్|number|కావాలి|ప్లంబర్|plumber|మెకానిక్|mechanic|ఎలక్ట్రిషియన్|ఎలక్ట్రిషన్|electrician|మేసన్|mason|డ్రైవర్|driver|కార్పెంటర్|carpenter)/.test(t)) return 'service';
+  return 'general';
+}
+
+export const normalizePlace = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+/** "plumber" / "ప్లంబర్" in a listing's service or category (either way round). */
+export function serviceMatches(listing: string, wanted: string[]) {
+  const have = normalizePlace(listing);
+  return have.length > 1 && wanted.some(word => { const w = normalizePlace(word); return w.length > 1 && (have.includes(w) || w.includes(have)); });
+}
+
+export function placeMatches(listing: string, wanted: string[]) {
+  const have = normalizePlace(listing);
+  return have.length > 1 && wanted.some(word => { const w = normalizePlace(word); return w.length > 1 && (have === w || have.includes(w) || w.includes(have)); });
+}

@@ -122,6 +122,12 @@ export type Database = {
         }
         Relationships: []
       }
+      safety_flags: {
+        Row: { id: number; user_id: string | null; name: string | null; phone: string | null; transcript: string; matched: string; source: string; created_at: string }
+        Insert: { id?: number; user_id?: string | null; name?: string | null; phone?: string | null; transcript: string; matched: string; source?: string; created_at?: string }
+        Update: { id?: number; user_id?: string | null; name?: string | null; phone?: string | null; transcript?: string; matched?: string; source?: string; created_at?: string }
+        Relationships: []
+      }
       login_issue_log: {
         Row: { code: string; created_at: string; email: string | null; host: string | null; id: number; phone: string | null; stage: string; user_id: string | null }
         Insert: { code: string; created_at?: string; email?: string | null; host?: string | null; id?: never; phone?: string | null; stage: string; user_id?: string | null }
@@ -2033,6 +2039,7 @@ export type Database = {
       }
       notifications: {
         Row: {
+          number_request: string | null
           admin_bell: boolean
           return_route_post: string | null
           app_call_id: string | null
@@ -2616,6 +2623,7 @@ export type Database = {
           id: string
           is_prime: boolean
           location: string
+          no_number_requests: boolean
           phone: string
           photo_path: string
           prime_until: string | null
@@ -4137,6 +4145,10 @@ export type Database = {
       admin_saved_contact_counts: { Args: never; Returns: { category: string; total: number }[] }
       admin_delete_bells: { Args: { _items: Json }; Returns: number }
       admin_delete_all_bells: { Args: never; Returns: number }
+      ask_town_for_number: { Args: { _category: string; _town: string }; Returns: Json }
+      number_request_for_helper: { Args: { _request: string }; Returns: Json }
+      answer_number_request: { Args: { _request: string; _phone: string; _name?: string }; Returns: Json }
+      set_no_number_requests: { Args: { _on: boolean }; Returns: boolean }
       competition_board: { Args: never; Returns: Json }
       cast_competition_vote: { Args: { _option: string; _device: string }; Returns: undefined }
       suggest_competition_option: { Args: { _box: string; _label: string }; Returns: undefined }

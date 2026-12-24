@@ -17,7 +17,7 @@ import { VEHICLE_BELL_ROLE_LABELS, vehicleBellLabel, vehicleDemandCategory, type
  * All-India: ₹749 owners whose vehicle road passes these towns (either direction, within 30 km)
  * get an instant notice. Best effort; the bell itself is already saved.
  */
-async function alertRouteOwners(from: string, to: string) {
+export async function alertRouteOwners(from: string, to: string) {
   try {
     const { placePoint } = await import('@/lib/place-points');
     const [a, b, demand] = await Promise.all([placePoint(from), placePoint(to), supabase.rpc('my_latest_vehicle_demand')]);

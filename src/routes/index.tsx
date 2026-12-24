@@ -9,7 +9,6 @@ import mataGreen from "@/assets/gayatri-bell-green-daily.jpg";
 import mataIvory from "@/assets/gayatri-bell-ivory-daily.jpg";
 import { dailyDevotionalIndex, devotionalFallback, indianDay } from "@/lib/daily-devotional";
 import { DesignFooter } from "@/components/DesignFooter";
-import { SharingImage } from "@/components/SharingImage";
 import { AboutDialog } from "@/components/AboutDialog";
 import { AssistantPill, WhatsAppPill } from "@/components/HeroSideButtons";
 import { BellJoin } from "@/components/BellJoin";
@@ -18,15 +17,14 @@ import { ResponsibilityNotice } from "@/components/ResponsibilityNotice";
 import { HomeListings } from "@/components/HomeListings";
 import { ServiceDirectory } from "@/components/ServiceDirectory";
 import { DEFAULT_HOME_SETTINGS, useHomeSettings } from "@/lib/home-settings";
-import { GuestCategories, TopProfileBox, useProfileAccess } from '@/components/TopProfileBox';
+import { GuestCategories, useProfileAccess } from '@/components/TopProfileBox';
 import { ReelsFeed } from '@/components/ReelsFeed';
-import { AwardsBox } from '@/components/AwardsBox';
 import { SafeSection } from '@/components/SafeSection';
 import { HomeAnnouncements } from '@/components/HomeAnnouncements';
 import { SetupGuide } from '@/components/SetupGuide';
-import { ReferralDhamaka } from '@/components/ReferralDhamaka';
-import { ReferralTop3Ticker } from '@/components/ReferralTop3Ticker';
 import { JobsOfferBanner } from '@/components/OfferBanners';
+import { HomeScoreboard } from '@/components/HomeScoreboard';
+import { HomeAsk } from '@/components/HomeAsk';
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -83,18 +81,15 @@ function Index() {
             <SafeSection name="admin-chat"><AssistantPill /></SafeSection>
           </div>
           <div className="absolute right-0 top-2 z-10 max-w-[34%]"><WhatsAppPill /></div>
-          {profileReady ? <BellJoin>
+          {profileReady ? <BellJoin redirectTo="/competition" belowTitle={<SafeSection name="home-ask"><HomeAsk /></SafeSection>}>
             <img key={day} src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత చెక్కిన బంగారు గుడి గంట · Gayatri Mata engraved gold temple bell" className="home-engraved-bell" width={768} height={768} onError={event => { const el = event.currentTarget; const tried = (el.dataset["tried"] ?? "").split("|").filter(Boolean); const next = devotionalFallback(el.src, [mata, mataGreen, mataIvory], devotional, tried); if (next) { el.dataset["tried"] = [...tried, el.src].join("|"); el.src = next; } else el.style.visibility = "hidden"; }} />
           </BellJoin> : <img src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత బంగారు గంట" className="home-engraved-bell" width={768} height={768} />}
         </div>
 
-        <div className="pt-3 empty:hidden"><SafeSection name="referral-dhamaka"><ReferralDhamaka /></SafeSection></div>
+        {!profileReady && <div className="pt-3"><SafeSection name="home-ask"><HomeAsk /></SafeSection></div>}
 
-        <div className="pt-3 empty:hidden"><SafeSection name="referral-ticker"><ReferralTop3Ticker /></SafeSection></div>
-
-        <div className="pt-3"><SafeSection name="awards"><AwardsBox /></SafeSection></div>
-
-        <div className="pt-3"><SafeSection name="top-profile"><TopProfileBox compact /></SafeSection></div>
+        {/* Competition details, prizes, Top 20 and referral offers live on /competition; only this line stays here. */}
+        <div className="pt-3 empty:hidden"><SafeSection name="home-scoreboard"><HomeScoreboard /></SafeSection></div>
 
         <SafeSection name="daily-welcome"><DailyWelcome /></SafeSection>
       </section>
@@ -104,7 +99,6 @@ function Index() {
         <SafeSection name="about-videos"><AboutVideos /></SafeSection>
         <SafeSection name="reels"><ReelsFeed preview /></SafeSection>
         <SafeSection name="announcements"><HomeAnnouncements /></SafeSection>
-        {profileReady && homeSettings.showSharing && <SafeSection name="competition"><SharingImage /></SafeSection>}
         <Button asChild variant="secondary" size="xl" className="w-full">
           <Link to="/auth">ప్రారంభించండి · Get Started</Link>
         </Button>

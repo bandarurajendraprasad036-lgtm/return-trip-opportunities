@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
 import { InstallButton } from '@/components/AppHelpers';
 import { promptInstall, useInstallPrompt } from '@/lib/install-prompt';
@@ -41,8 +42,17 @@ async function recordBell(mobile?: string): Promise<BellRecord> {
  * Bell → sign in (Gmail or WhatsApp OTP) → ring saved → mobile number (typed number counts straight away,
  * no waiting for an OTP) → voting popup with every competition box.
  */
-export function BellJoin({ children }: { children?: React.ReactNode }) {
-  const { data: me } = useMe();
+export function BellJoin({ children, redirectTo, autoRing = false, belowTitle }: {
+  children?: React.ReactNode;
+  /** Home page: the tap rings the bell and goes straight to the competition page, which finishes the flow. */
+  redirectTo?: '/competition';
+  /** Competition page opened by the home bell: continue (sign in → mobile → vote) here; votes are on the page itself. */
+  autoRing?: boolean;
+  /** Shown under "ఏది కావాలన్నా గంట కొట్టు" in place of the vote notice (the home search bar). */
+  belowTitle?: React.ReactNode;
+}) {
+  const { data: me, isPending: meLoading } = useMe();
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const install = useInstallPrompt();
   const [installed, setInstalled] = useState(false);
@@ -104,6 +114,12 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
     catch (error) { if (!isProfileRequired(error)) toast.error(bellErrorMessage(error)); }
     await Promise.all([qc.invalidateQueries({ queryKey: ['me'] }), qc.invalidateQueries({ queryKey: COMPETITION_BOARD_QUERY })]);
     toast.success('మీ గంట నమోదైంది!');
+    if (autoRing) {
+      // The competition page already lists every box: just bring the voting into view.
+      setStage(null);
+      document.getElementById('competition-votes')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
     setStage(competitionOn ? 'vote' : null);
   };
 
@@ -120,6 +136,12 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
 
   const click = async () => {
     markHomeBellRung(me?.id); setTouched(true); playTapBell();
+    if (redirectTo) {
+      // Notifications can only be asked for during this tap; the rest continues on the competition page.
+      void activate();
+      void navigate({ to: redirectTo, search: { ring: 1 } });
+      return;
+    }
     if (competitionOn) toast.info(BELL_VOTE_NOTICE, { id: 'bell-vote-notice', duration: 6000 });
     // Notifications switch on with this one tap (the browser only allows asking during a tap).
     void activate();
@@ -137,6 +159,16 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
     return () => window.removeEventListener(RING_BELL_EVENT, onRing);
   }, []);
 
+  // Arrived from the home bell: once we know who is signed in, continue the same flow (no second tap needed).
+  const continued = useRef(false);
+  useEffect(() => {
+    if (!autoRing || continued.current || meLoading) return;
+    continued.current = true;
+    if (!me) { setStage('login'); return; }
+    void proceed();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, when the session is known
+  }, [autoRing, meLoading, me]);
+
   const onLoggedIn = async () => {
     void activate();
     await proceed();
@@ -149,7 +181,7 @@ export function BellJoin({ children }: { children?: React.ReactNode }) {
     </Button>
     <p className="flex justify-center"><BellLiveBadge /></p>
     <p className="text-center text-2xl font-extrabold text-gold">ఏది కావాలన్నా గంట కొట్టు</p>
-    {competitionOn && <p className="text-pretty px-2 text-center text-base font-bold leading-relaxed">{BELL_VOTE_NOTICE}</p>}
+    {belowTitle ?? (competitionOn && <p className="text-pretty px-2 text-center text-base font-bold leading-relaxed">{BELL_VOTE_NOTICE}</p>)}
     <div className="home-action-row" aria-label="గంట కింద ఎంపికలు">
       <Button variant="outline" className={`home-action ${touched || homeRung ? '' : 'homeRow-reminder'}`} onClick={() => void click()}><Bell className="size-5" /><span>గంట కొట్టండి</span></Button>
       <InstallButton homeRow remind />

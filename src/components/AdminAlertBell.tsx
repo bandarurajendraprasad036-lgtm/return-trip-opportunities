@@ -12,7 +12,7 @@ type AdminAlert = { id: string; kind: string; message_te: string; message_en: st
 const MUTED_KEY = 'gayatri-admin-alert-muted';
 const RUNG_KEY = 'gayatri-admin-alert-rung';
 const KIND_LABEL: Record<string, string> = {
-  otp_quota: 'SMS OTP కోటా', otp_failure: 'SMS OTP', whatsapp: 'WhatsApp OTP / లాగిన్', payment: 'పేమెంట్', database: 'డేటాబేస్ / ప్రొఫైల్ సేవ్', auth: 'లాగిన్ (Google / SMS)', push: 'ఫోన్ నోటిఫికేషన్', service: 'సర్వీస్ బ్యాలెన్స్',
+  otp_quota: 'SMS OTP కోటా', otp_failure: 'SMS OTP', whatsapp: 'WhatsApp OTP / లాగిన్', payment: 'పేమెంట్', database: 'డేటాబేస్ / ప్రొఫైల్ సేవ్', auth: 'లాగిన్ (Google / SMS)', push: 'ఫోన్ నోటిఫికేషన్', service: 'సర్వీస్ బ్యాలెన్స్', safety: 'భద్రతా హెచ్చరిక (అత్యవసరం)',
 };
 const when = (value: string) => new Date(value).toLocaleString('te-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 

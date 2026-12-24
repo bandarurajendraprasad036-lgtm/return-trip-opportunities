@@ -1,0 +1,193 @@
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import {
+  FAMILY_INTENTS, guessIntent, placeMatches, REFERRAL_EXPLANATION, SAFETY_REPLY, safetyMatches, serviceMatches,
+  type FamilyAction, type FamilyIntent, type FamilyReply, type ServiceContact,
+} from '@/lib/family-assistant';
+
+const MODEL = 'google/gemini-3.5-flash-lite';
+
+const input = z.object({
+  message: z.string().trim().min(1).max(500),
+  history: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().trim().min(1).max(800) }).strict()).max(8).default([]),
+}).strict();
+
+const understood = z.object({
+  intent: z.enum(FAMILY_INTENTS).describe('service = wants a local service person / phone number (plumber, mechanic, electrician, driver...); return_vehicle = needs a vehicle / return trip between two places; job = wants a job; workers = needs workers for a shop / business; referral = asks how referral earnings work; general = anything else'),
+  unsafe: z.boolean().describe('true only if the user wants to commit or plan an illegal act, theft, violence, terrorism, drugs or anything anti-national. A victim asking for help is NOT unsafe.'),
+  category_te: z.string().describe('service / job / worker type in Telugu, e.g. ప్లంబర్; empty if none'),
+  category_en: z.string().describe('same in English, e.g. plumber; empty if none'),
+  town_te: z.string().describe('town / area in Telugu, e.g. మంచిర్యాల; empty if none'),
+  town_en: z.string().describe('same in English, e.g. Mancherial; empty if none'),
+  from_place: z.string().describe('return_vehicle: starting town; empty otherwise'),
+  to_place: z.string().describe('return_vehicle: destination town; empty otherwise'),
+  trip_date: z.string().describe('return_vehicle: date as YYYY-MM-DD (resolve రేపు / tomorrow / ఎల్లుండి from today); empty if not said'),
+  vehicle: z.string().describe('return_vehicle: vehicle type, e.g. Tata Ace; empty if not said'),
+  tonnage: z.string().describe('return_vehicle: load / tonnage, e.g. 1 టన్ను; empty if not said'),
+  reply: z.string().describe('your spoken answer in Telugu script, 1-4 short warm sentences'),
+});
+type Understood = z.infer<typeof understood>;
+
+const WINDOW_MS = 10 * 60_000;
+const PER_VISITOR = 20;
+const OVERALL = 1500;
+const hits = new Map<string, number[]>();
+
+/** In-memory limit per visitor and overall, so the public assistant cannot be used to run up AI costs. */
+function allow(key: string) {
+  const now = Date.now();
+  const recent = (list: number[] | undefined) => (list ?? []).filter(time => now - time < WINDOW_MS);
+  const mine = recent(hits.get(key));
+  const all = recent(hits.get('*'));
+  if (mine.length >= PER_VISITOR || all.length >= OVERALL) return false;
+  hits.set(key, [...mine, now]);
+  hits.set('*', [...all, now]);
+  if (hits.size > 5000) for (const [entry, times] of hits) if (entry !== '*' && !recent(times).length) hits.delete(entry);
+  return true;
+}
+
+type Member = { id: string; name: string; phone: string; gender: string | null; town: string };
+
+const todayIst = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+const addDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+function instructions(member: Member | null, address: string) {
+  return `You are "గాయత్రి" — the loving voice of the Gayatri One family app (Telangana / Andhra Pradesh). Speak ONLY Telugu (Telugu script).
+Tone: very warm, smooth and emotional, like a close family member meeting after many years. Address the user as "${address}"${member?.name ? ` (their name: ${member.name.split(' ')[0]})` : ''}. Use caring words naturally, e.g. "${address} బాగున్నావా?", "తిన్నావా ${address}?" — but keep answers short (1-4 sentences) so they sound good when spoken.
+Answer general questions (health tips, farming, studies, news basics, recipes, festivals, how-to) simply and correctly. If you do not know, say so gently. Never invent phone numbers, prices or promises. For health worries give only simple home care and lovingly ask them to see a doctor if it is serious or lasts more than 2 days (emergency: 108).
+For local requests the app does the work; your reply should only lovingly confirm what you understood (the app adds the result):
+- service number (plumber, mechanic, electrician, driver, mason...): extract category and town.
+- return vehicle / goods vehicle ("హైదరాబాద్ నుండి మంచిర్యాలకు రేపు టాటా ఏసీ కావాలి"): extract from, to, date, vehicle, tonnage.
+- job (e.g. software job) or workers for a shop: extract the type and town.
+- referral earnings: intent referral.
+Today is ${todayIst()} (India).${member?.town ? ` The user's town: ${member.town}.` : ''}
+Never help with illegal acts, theft, violence, drugs, weapons or anything anti-national: set unsafe=true and reply only with a gentle refusal.`;
+}
+
+async function signedInMember(): Promise<Member | null> {
+  const { getRequestHeader } = await import('@tanstack/react-start/server');
+  const token = getRequestHeader('authorization')?.replace(/^Bearer\s+/i, '');
+  if (!token) return null;
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { data } = await supabaseAdmin.auth.getUser(token);
+  if (!data.user) return null;
+  const { data: profile } = await supabaseAdmin.from('profiles').select('full_name, phone, gender, location').eq('id', data.user.id).maybeSingle();
+  return { id: data.user.id, name: profile?.full_name?.trim() ?? '', phone: profile?.phone ?? '', gender: profile?.gender ?? null, town: profile?.location?.trim() ?? '' };
+}
+
+const addressFor = (gender: string | null) => (gender === 'male' ? 'అన్నయ్య' : gender === 'female' ? 'చెల్లి' : 'అమ్మా');
+
+async function understand(member: Member | null, address: string, data: z.infer<typeof input>): Promise<Understood | null> {
+  try {
+    const { generateText, Output } = await import('ai');
+    const result = await generateText({
+      model: MODEL,
+      instructions: instructions(member, address),
+      messages: [...data.history, { role: 'user' as const, content: data.message }],
+      output: Output.object({ schema: understood }),
+      maxOutputTokens: 600,
+    });
+    return result.output;
+  } catch (error) {
+    console.error('family assistant AI unavailable', error instanceof Error ? error.message : error);
+    return null;
+  }
+}
+
+/** Logs the member and transcript and rings the admin's red bell (each flag rings separately). */
+async function flagSafety(member: Member | null, transcript: string, matched: string[], aiUnsafe: boolean) {
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { raiseAdminAlert } = await import('@/lib/admin-alerts.server');
+  const reason = [...matched, ...(aiUnsafe ? ['ai:unsafe'] : [])].join(', ').slice(0, 200);
+  const at = new Date().toISOString();
+  const { data } = await supabaseAdmin.from('safety_flags')
+    .insert({ user_id: member?.id ?? null, name: member?.name || null, phone: member?.phone || null, transcript: transcript.slice(0, 500), matched: reason, source: 'assistant' })
+    .select('id').single();
+  await raiseAdminAlert(supabaseAdmin, 'safety', `flag:${data?.id ?? at}`,
+    `🚨 భద్రతా హెచ్చరిక: ${member?.name || 'గెస్ట్'} (${member?.phone || 'నంబర్ లేదు'}) — "${transcript.slice(0, 120)}"`,
+    `Safety alert from the voice assistant: ${reason}`,
+    `name=${member?.name || '-'} phone=${member?.phone || '-'} user=${member?.id ?? 'guest'} matched=${reason} at=${at} transcript=${transcript.slice(0, 500)}`);
+}
+
+const searchTerm = (value: string) => value.replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 40);
+
+/** Published service listings in that town for that service, with the phone only where the provider shows it. */
+async function findServices(categories: string[], towns: string[]): Promise<ServiceContact[]> {
+  const terms = towns.map(searchTerm).filter(term => term.length > 1);
+  if (!terms.length || !categories.some(c => c.trim().length > 1)) return [];
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { data, error } = await supabaseAdmin.from('service_profiles').select('user_id, display_name, service, category, town')
+    .eq('published', true).or(terms.map(term => `town.ilike.*${term}*`).join(',')).limit(200);
+  if (error || !data) return [];
+  const picked = data.filter(row => placeMatches(row.town ?? '', towns) && serviceMatches(`${row.service ?? ''} ${row.category ?? ''}`, categories)).slice(0, 5);
+  if (!picked.length) return [];
+  const { data: profiles } = await supabaseAdmin.from('profiles').select('id, phone, hide_phone').in('id', picked.map(row => row.user_id));
+  return picked.map(row => {
+    const profile = profiles?.find(p => p.id === row.user_id);
+    const phone = profile && !profile.hide_phone && /^[6-9]\d{9}$/.test(String(profile.phone ?? '').replace(/\D/g, '').slice(-10)) ? String(profile.phone).replace(/\D/g, '').slice(-10) : null;
+    return { userId: row.user_id, name: row.display_name?.trim() || row.service, service: row.service, town: row.town ?? '', phone };
+  });
+}
+
+function vehicleAction(ai: Understood | null, member: Member | null): FamilyAction {
+  const from = ai?.from_place.trim() || member?.town || '';
+  const to = ai?.to_place.trim() ?? '';
+  if (!from || !to) return { type: 'none' };
+  const today = todayIst();
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(ai?.trip_date ?? '') && ai!.trip_date >= today && ai!.trip_date <= addDays(today, 365) ? ai!.trip_date : today;
+  return { type: 'vehicle_bell', from: from.slice(0, 80), to: to.slice(0, 80), date, vehicle: (ai?.vehicle.trim() || 'వాహనం').slice(0, 40), tonnage: ai?.tonnage.trim().slice(0, 30) || null };
+}
+
+/** Home voice assistant: warm Telugu answers, local numbers, return-vehicle bells, jobs / workers, referral help. */
+export const askFamily = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => input.parse(data))
+  .handler(async ({ data }): Promise<FamilyReply> => {
+    const { getRequestHeader } = await import('@tanstack/react-start/server');
+    const visitor = (getRequestHeader('x-real-ip') ?? getRequestHeader('x-forwarded-for')?.split(',')[0] ?? 'unknown').trim().slice(0, 64);
+    if (!allow(visitor)) throw new Error('ASSISTANT_BUSY');
+
+    const member = await signedInMember().catch(() => null);
+    const address = addressFor(member?.gender ?? null);
+    const matched = safetyMatches(data.message);
+    const ai = await understand(member, address, data);
+    if (matched.length || ai?.unsafe) {
+      await flagSafety(member, data.message, matched, !!ai?.unsafe).catch(error => console.error('safety flag failed', error));
+      // The AI decides if a matching word was harmless (e.g. a theft victim); without the AI we stay careful.
+      if (ai?.unsafe || !ai) return { reply: SAFETY_REPLY, intent: 'general', action: { type: 'safety_flagged' } };
+    }
+
+    const intent: FamilyIntent = ai?.intent ?? guessIntent(data.message);
+    const said = ai?.reply.trim().slice(0, 700) ?? '';
+    const town = ai?.town_te.trim() || ai?.town_en.trim() || member?.town || '';
+
+    switch (intent) {
+      case 'referral':
+        return { reply: `${address}, ${REFERRAL_EXPLANATION}`, intent, action: { type: 'none' } };
+      case 'service': {
+        const category = ai?.category_te.trim() || ai?.category_en.trim() || '';
+        if (!category) return { reply: said || `${address}, ఏ పని వాళ్ళ నంబర్ కావాలో చెప్పు — ప్లంబర్, మెకానిక్, ఎలక్ట్రిషియన్…`, intent, action: { type: 'none' } };
+        if (!town) return { reply: `${address}, ఏ ఊరిలో ${category} కావాలో చెప్పు, వెంటనే చూస్తాను.`, intent, action: { type: 'none' } };
+        const contacts = await findServices([ai?.category_te ?? '', ai?.category_en ?? ''], [ai?.town_te ?? '', ai?.town_en ?? '', member?.town ?? ''].filter(Boolean)).catch(() => []);
+        if (contacts.length) return { reply: `${address}, ఇదిగో ${town} లో ${category} నంబర్లు. జాగ్రత్తగా మాట్లాడు, ఏమైనా కావాలంటే నేను ఉన్నాను.`, intent, action: { type: 'services_found', contacts } };
+        return { reply: `${address}, ${town} లో ${category} నంబర్ ఇప్పుడు మా దగ్గర లేదు. గాయత్రి కుటుంబ సభ్యులను కన్సల్ట్ చేసి ఇప్పుడే మీకు నంబర్ ఇస్తాము.`, intent, action: { type: 'ask_town', category: category.slice(0, 40), town: town.slice(0, 80) } };
+      }
+      case 'return_vehicle': {
+        const action = vehicleAction(ai, member);
+        if (action.type !== 'vehicle_bell') return { reply: `${address}, ఎక్కడ నుండి ఎక్కడికి వాహనం కావాలో చెప్పు — ఉదా: "హైదరాబాద్ నుండి మంచిర్యాలకు రేపు టాటా ఏసీ కావాలి".`, intent, action };
+        return { reply: `${address}, ${action.from} నుండి ${action.to} కి ${action.date} న ${action.vehicle}${action.tonnage ? ` (${action.tonnage})` : ''} కోసం గంట ఓకే చేస్తున్నాను. ఆ దారిలో వెళ్ళే డ్రైవర్లకు వెంటనే తెలుస్తుంది.`, intent, action };
+      }
+      case 'job':
+      case 'workers': {
+        const service = (ai?.category_te.trim() || ai?.category_en.trim() || (intent === 'job' ? 'ఉద్యోగం' : 'వర్కర్')).slice(0, 40);
+        if (!town) return { reply: `${address}, ఏ ఊరిలో ${intent === 'job' ? 'ఉద్యోగం' : 'వర్కర్లు'} కావాలో చెప్పు.`, intent, action: { type: 'none' } };
+        return {
+          reply: intent === 'job'
+            ? `${address}, ${town} లో ${service} కోసం మన దగ్గర నమోదైన కంపెనీలకు ఇప్పుడే తెలియజేస్తున్నాను. ధైర్యంగా ఉండు, మంచి ఉద్యోగం వస్తుంది.`
+            : `${address}, ${town} లో మీ షాప్‌కి ${service} కావాలని నమోదైన వర్కర్లకు ఇప్పుడే తెలియజేస్తున్నాను.`,
+          intent, action: { type: 'notify_providers', service, area: town.slice(0, 80) },
+        };
+      }
+      default:
+        return { reply: said || `${address}, క్షమించు, ఇప్పుడు సరిగ్గా వినిపించలేదు. ఇంకోసారి చెప్తావా?`, intent: 'general', action: { type: 'none' } };
+    }
+  });
