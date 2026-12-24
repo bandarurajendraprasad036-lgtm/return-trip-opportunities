@@ -7,14 +7,17 @@ import { Label } from '@/components/ui/label';
 import { supabase } from '@/integrations/supabase/client';
 import { rememberMobile } from '@/lib/phone';
 import { savedSetupPhone } from '@/lib/setup-link';
-import { sendWhatsAppLoginCode, sendWhatsAppVerifyCode, verifyWhatsAppLoginCode, verifyWhatsAppVerifyCode, whatsAppOtpMessage } from '@/lib/whatsapp-login';
+import { isWhatsAppDeliveryFailure, sendWhatsAppLoginCode, sendWhatsAppVerifyCode, verifyWhatsAppLoginCode, verifyWhatsAppVerifyCode, WhatsAppOtpError, whatsAppOtpMessage } from '@/lib/whatsapp-login';
+import { isFakeMobile, reportLoginProblem } from '@/lib/login-issues';
 
 /**
  * Mobile number → 6-digit code sent on WhatsApp (WasenderAPI, Main SIM first) → signed in.
  * `mode="verify"`: a signed-in member confirms their own mobile with the same code instead.
  */
-export function WhatsAppOtp({ onDone, mode = 'login', initialPhone = '', title }: {
+export function WhatsAppOtp({ onDone, onDeliveryFailed, mode = 'login', initialPhone = '', title }: {
   onDone?: ((phone: string) => void) | undefined; mode?: 'login' | 'verify'; initialPhone?: string; title?: string;
+  /** The code could not be delivered (verified with WaSender): the caller moves on to the next login method. */
+  onDeliveryFailed?: ((phone: string, code: string) => void) | undefined;
 }) {
   const qc = useQueryClient();
   const id = `wa${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -28,12 +31,23 @@ export function WhatsAppOtp({ onDone, mode = 'login', initialPhone = '', title }
 
   const send = async () => {
     if (!/^[6-9]\d{9}$/.test(phone)) { setError('సరైన 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి'); return; }
+    if (isFakeMobile(phone)) { setError(whatsAppOtpMessage(new WhatsAppOtpError('FAKE_MOBILE', null))); return; }
     setBusy(true); setError('');
     try {
+      // Resolves only after the server confirmed WaSender accepted the message; only then say "sent".
       await (mode === 'verify' ? sendWhatsAppVerifyCode(phone) : sendWhatsAppLoginCode(phone));
       setSent(true);
       toast.success(`+91 ${phone} WhatsApp కు 6 అంకెల కోడ్ పంపాం`);
-    } catch (failure) { setError(whatsAppOtpMessage(failure)); }
+    } catch (failure) {
+      setSent(false);
+      setError(whatsAppOtpMessage(failure));
+      if (isWhatsAppDeliveryFailure(failure)) {
+        const code = failure instanceof WhatsAppOtpError ? failure.code : 'unknown';
+        // Server-side failures already rang the bell; a timeout or lost connection is only seen here.
+        if (code === 'WHATSAPP_TIMEOUT' || code === 'NETWORK_ERROR') reportLoginProblem('whatsapp_otp', code, { phone });
+        onDeliveryFailed?.(phone, code);
+      }
+    }
     finally { setBusy(false); }
   };
 

@@ -11,6 +11,7 @@ import { useMe } from '@/lib/session';
 const METHODS: { key: keyof LoginConfig; label: string; hint: string }[] = [
   { key: 'enable_google_login', label: 'Google Login', hint: 'Continue with Google · గూగుల్‌తో లాగిన్' },
   { key: 'enable_whatsapp_otp_login', label: 'WasenderAPI WhatsApp OTP Login', hint: 'WhatsApp కు 6 అంకెల కోడ్' },
+  { key: 'enable_otp_login', label: 'Firebase SMS OTP Login (fallback)', hint: 'WhatsApp & Google విఫలమైతే SMS కోడ్' },
 ];
 
 /** Login & Authentication Controls: admin on/off switches for each login method; at least one always stays on. */

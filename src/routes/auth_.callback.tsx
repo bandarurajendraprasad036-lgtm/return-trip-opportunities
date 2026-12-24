@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { supabase } from '@/integrations/supabase/client';
 import { takeAuthReturn } from '@/lib/auth-navigation';
 import { safeSession } from '@/lib/safe-storage';
+import { FALLBACK_PHONE_KEY, reportLoginProblem } from '@/lib/login-issues';
 
 export const Route = createFileRoute('/auth_/callback')({
   head: () => ({ meta: [
@@ -39,8 +40,19 @@ function Callback() {
       if (session) void go();
     });
 
+    /** Tier 3: Google did not finish, so go straight to the SMS code login (the bell already knows why). */
+    const toSms = (reason: string) => {
+      if (done) return;
+      done = true;
+      reportLoginProblem('google', `callback:${reason}`, { phone: safeSession.getItem(FALLBACK_PHONE_KEY) });
+      void navigate({ to: '/auth', search: { fallback: 'sms' }, replace: true });
+    };
+
     const handleAuth = async () => {
       const params = new URLSearchParams(window.location.search);
+      const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const denied = params.get('error_code') ?? params.get('error') ?? hash.get('error_code') ?? hash.get('error');
+      if (denied) { toSms(denied); return; }
       const code = params.get('code');
       if (code) {
         const { data, error } = await supabase.auth.exchangeCodeForSession(code);
@@ -58,7 +70,9 @@ function Callback() {
     void handleAuth();
 
     const timer = setTimeout(() => {
-      if (!done) setFailed(true);
+      if (done) return;
+      setFailed(true);
+      toSms('no-session');
     }, 12000);
 
     return () => {
