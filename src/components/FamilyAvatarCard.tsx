@@ -3,7 +3,8 @@ import { Link } from '@tanstack/react-router';
 import { Mic, Phone, Square, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { AskStart } from '@/components/HomeAsk';
-import { askFamily } from '@/lib/family-assistant.functions';
+import { askFamily, familyHello, forgetFamilyMemories } from '@/lib/family-assistant.functions';
+import { toast } from 'sonner';
 import type { ServiceContact } from '@/lib/family-assistant';
 import { AVATAR_NAME, AVATAR_PHOTO, avatarFor, familyGreeting, type MemberGender } from '@/lib/family-voice';
 import type { ActionOutcome } from '@/lib/family-actions';
@@ -98,7 +99,12 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
     void (async () => {
       if (!greeted.current) {
         greeted.current = true;
-        const hello = familyGreeting(gender, me?.profile?.full_name);
+        let hello = familyGreeting(gender, me?.profile?.full_name);
+        if (me) {
+          // A remembered family note ("అబ్బాయి పరీక్షలు…") turns into a loving follow-up; never wait long for it.
+          const memory = await Promise.race([familyHello(), new Promise<null>(resolve => setTimeout(() => resolve(null), 2500))]).catch(() => null);
+          if (memory?.followUp) hello = `${hello} ${memory.followUp}`;
+        }
         setReply(hello);
         if (start.mode === 'voice') await voice.speak(hello);
         else void voice.speak(hello);
@@ -109,6 +115,13 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per new start
   }, [start.id]);
+
+  const forget = async () => {
+    try {
+      await forgetFamilyMemories();
+      toast.success('సరే, నువ్వు చెప్పిన కుటుంబ విషయాలన్నీ మర్చిపోయాను');
+    } catch { toast.error('ఇప్పుడు కుదరలేదు. మళ్ళీ ప్రయత్నించు'); }
+  };
 
   const stop = () => { voice.stopSpeaking(); voice.stopListening(); };
   const close = () => { stop(); onClose(); };
@@ -158,6 +171,10 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
       </Button>
       {active && <Button type="button" variant="outline" onClick={stop} className="min-h-12 gap-2 border-gold text-gold"><Square className="size-4" aria-hidden="true" />ఆపు</Button>}
     </div>
-    <p className="text-xs leading-relaxed text-muted-foreground">ఉచిత బ్రౌజర్ వాయిస్ వాడుతున్నాం. అందరి భద్రత కోసం చట్టవిరుద్ధమైన విషయాల గురించిన మాటలు నిర్వాహకులకు తెలియజేయబడతాయి.</p>
+    <p className="text-xs leading-relaxed text-muted-foreground">
+      {me ? 'నువ్వు చెప్పే కుటుంబ విషయాలు (పిల్లల చదువు, పరీక్షలు వంటివి) గుర్తుంచుకుని మళ్ళీ ఆప్యాయంగా అడుగుతాను. ' : ''}
+      ఉచిత బ్రౌజర్ వాయిస్ వాడుతున్నాం. అందరి భద్రత కోసం చట్టవిరుద్ధమైన విషయాల గురించిన మాటలు నిర్వాహకులకు తెలియజేయబడతాయి.
+    </p>
+    {me && <button type="button" onClick={() => void forget()} className="min-h-11 self-start text-sm font-bold text-gold underline underline-offset-4">నా విషయాలు మర్చిపో · Forget what I shared</button>}
   </section>;
 }

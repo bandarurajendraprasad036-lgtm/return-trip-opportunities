@@ -56,6 +56,24 @@ export function guessIntent(text: string): FamilyIntent {
   return 'general';
 }
 
+/** At most this many family notes are kept per member (oldest go first). */
+export const MEMORY_LIMIT = 30;
+
+const memoryKey = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+/** A cleaned note worth keeping, or null when empty, too short, or already remembered (same or contained). */
+export function newMemory(fact: string, existing: string[]): string | null {
+  const clean = fact.replace(/\s+/g, ' ').trim().slice(0, 200);
+  const key = memoryKey(clean);
+  if (key.length < 3) return null;
+  return existing.some(old => { const k = memoryKey(old); return k === key || k.includes(key) || key.includes(k); }) ? null : clean;
+}
+
+/** The loving follow-up the avatar asks when the member comes back. */
+export function memoryFollowUp(fact: string, address: string) {
+  return `మొన్న నువ్వు చెప్పావు కదా ${address} — "${fact}". ఇప్పుడు ఎలా ఉంది? అంతా బాగుందా?`;
+}
+
 export const normalizePlace = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 /** "plumber" / "ప్లంబర్" in a listing's service or category (either way round). */

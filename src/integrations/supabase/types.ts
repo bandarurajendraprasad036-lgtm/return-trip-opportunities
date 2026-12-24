@@ -122,6 +122,12 @@ export type Database = {
         }
         Relationships: []
       }
+      member_memories: {
+        Row: { id: number; user_id: string; fact: string; created_at: string; last_asked_at: string | null }
+        Insert: { id?: number; user_id: string; fact: string; created_at?: string; last_asked_at?: string | null }
+        Update: { id?: number; user_id?: string; fact?: string; created_at?: string; last_asked_at?: string | null }
+        Relationships: []
+      }
       safety_flags: {
         Row: { id: number; user_id: string | null; name: string | null; phone: string | null; transcript: string; matched: string; source: string; created_at: string }
         Insert: { id?: number; user_id?: string | null; name?: string | null; phone?: string | null; transcript: string; matched: string; source?: string; created_at?: string }

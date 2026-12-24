@@ -12,8 +12,8 @@ export function avatarFor(gender: MemberGender): AvatarGender {
 }
 
 export const AVATAR_PHOTO: Record<AvatarGender, string> = {
-  female: '/images/avatar-female.png',
-  male: '/images/avatar-male.png',
+  female: '/images/avatar-female-face.jpg',
+  male: '/images/avatar-male-face.jpg',
 };
 
 export const AVATAR_NAME: Record<AvatarGender, string> = { female: 'గాయత్రి అక్క', male: 'గాయత్రి అన్నయ్య' };

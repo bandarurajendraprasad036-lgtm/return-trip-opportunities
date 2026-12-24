@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import {
-  FAMILY_INTENTS, guessIntent, placeMatches, REFERRAL_EXPLANATION, SAFETY_REPLY, safetyMatches, serviceMatches,
+  FAMILY_INTENTS, guessIntent, MEMORY_LIMIT, memoryFollowUp, newMemory, placeMatches, REFERRAL_EXPLANATION, SAFETY_REPLY, safetyMatches, serviceMatches,
   type FamilyAction, type FamilyIntent, type FamilyReply, type ServiceContact,
 } from '@/lib/family-assistant';
 
@@ -24,6 +24,7 @@ const understood = z.object({
   trip_date: z.string().describe('return_vehicle: date as YYYY-MM-DD (resolve రేపు / tomorrow / ఎల్లుండి from today); empty if not said'),
   vehicle: z.string().describe('return_vehicle: vehicle type, e.g. Tata Ace; empty if not said'),
   tonnage: z.string().describe('return_vehicle: load / tonnage, e.g. 1 టన్ను; empty if not said'),
+  memory: z.string().describe('a NEW personal / family detail the user shared that a loving relative would ask about later (child\'s studies or exams, a wedding, new job, a parent\'s health, travel, new house...). One short Telugu sentence about them, e.g. "అబ్బాయి 10వ తరగతి పరీక్షలు రాస్తున్నాడు". Empty if nothing personal was shared or it is already in the remembered notes. Never store phone numbers, money, passwords or anything illegal.'),
   reply: z.string().describe('your spoken answer in Telugu script, 1-4 short warm sentences'),
 });
 type Understood = z.infer<typeof understood>;
@@ -51,7 +52,13 @@ type Member = { id: string; name: string; phone: string; gender: string | null; 
 const todayIst = () => new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
 const addDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
-function instructions(member: Member | null, address: string) {
+function memoryNotes(memories: string[]) {
+  if (!memories.length) return '';
+  return `\nThings this family member told you before (newest first): ${memories.map(m => `"${m}"`).join('; ')}.
+Remember them like family: when it fits naturally, lovingly ask about one (e.g. "అబ్బాయి ఎగ్జామ్స్ ఎలా రాశాడు?"), and wish them well. Do not repeat the same note in every answer.`;
+}
+
+function instructions(member: Member | null, address: string, memories: string[] = []) {
   return `You are "గాయత్రి" — the loving voice of the Gayatri One family app (Telangana / Andhra Pradesh). Speak ONLY Telugu (Telugu script).
 Tone: very warm, smooth and emotional, like a close family member meeting after many years. Address the user as "${address}"${member?.name ? ` (their name: ${member.name.split(' ')[0]})` : ''}. Use caring words naturally, e.g. "${address} బాగున్నావా?", "తిన్నావా ${address}?" — but keep answers short (1-4 sentences) so they sound good when spoken.
 Answer general questions (health tips, farming, studies, news basics, recipes, festivals, how-to) simply and correctly. If you do not know, say so gently. Never invent phone numbers, prices or promises. For health worries give only simple home care and lovingly ask them to see a doctor if it is serious or lasts more than 2 days (emergency: 108).
@@ -61,7 +68,25 @@ For local requests the app does the work; your reply should only lovingly confir
 - job (e.g. software job) or workers for a shop: extract the type and town.
 - referral earnings: intent referral.
 Today is ${todayIst()} (India).${member?.town ? ` The user's town: ${member.town}.` : ''}
-Never help with illegal acts, theft, violence, drugs, weapons or anything anti-national: set unsafe=true and reply only with a gentle refusal.`;
+Never help with illegal acts, theft, violence, drugs, weapons or anything anti-national: set unsafe=true and reply only with a gentle refusal.${memoryNotes(memories)}`;
+}
+
+/** The member's latest family notes (signed-in only). */
+async function loadMemories(member: Member | null): Promise<string[]> {
+  if (!member) return [];
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { data } = await supabaseAdmin.from('member_memories').select('fact').eq('user_id', member.id).order('created_at', { ascending: false }).limit(8);
+  return (data ?? []).map(row => row.fact);
+}
+
+/** Keeps a new note (no duplicates), trimming the oldest beyond the limit. */
+async function rememberFact(member: Member, fact: string, existing: string[]) {
+  const clean = newMemory(fact, existing);
+  if (!clean || safetyMatches(clean).length || /\d{6,}/.test(clean)) return;
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  await supabaseAdmin.from('member_memories').insert({ user_id: member.id, fact: clean });
+  const { data: old } = await supabaseAdmin.from('member_memories').select('id').eq('user_id', member.id).order('created_at', { ascending: false }).range(MEMORY_LIMIT, MEMORY_LIMIT + 50);
+  if (old?.length) await supabaseAdmin.from('member_memories').delete().in('id', old.map(row => row.id));
 }
 
 async function signedInMember(): Promise<Member | null> {
@@ -77,12 +102,12 @@ async function signedInMember(): Promise<Member | null> {
 
 const addressFor = (gender: string | null) => (gender === 'male' ? 'అన్నయ్య' : gender === 'female' ? 'చెల్లి' : 'అమ్మా');
 
-async function understand(member: Member | null, address: string, data: z.infer<typeof input>): Promise<Understood | null> {
+async function understand(member: Member | null, address: string, data: z.infer<typeof input>, memories: string[]): Promise<Understood | null> {
   try {
     const { generateText, Output } = await import('ai');
     const result = await generateText({
       model: MODEL,
-      instructions: instructions(member, address),
+      instructions: instructions(member, address, memories),
       messages: [...data.history, { role: 'user' as const, content: data.message }],
       output: Output.object({ schema: understood }),
       maxOutputTokens: 600,
@@ -149,12 +174,14 @@ export const askFamily = createServerFn({ method: 'POST' })
     const member = await signedInMember().catch(() => null);
     const address = addressFor(member?.gender ?? null);
     const matched = safetyMatches(data.message);
-    const ai = await understand(member, address, data);
+    const memories = await loadMemories(member).catch(() => []);
+    const ai = await understand(member, address, data, memories);
     if (matched.length || ai?.unsafe) {
       await flagSafety(member, data.message, matched, !!ai?.unsafe).catch(error => console.error('safety flag failed', error));
       // The AI decides if a matching word was harmless (e.g. a theft victim); without the AI we stay careful.
       if (ai?.unsafe || !ai) return { reply: SAFETY_REPLY, intent: 'general', action: { type: 'safety_flagged' } };
     }
+    if (member && ai?.memory.trim() && !matched.length) await rememberFact(member, ai.memory, memories).catch(error => console.error('memory save failed', error));
 
     const intent: FamilyIntent = ai?.intent ?? guessIntent(data.message);
     const said = ai?.reply.trim().slice(0, 700) ?? '';
@@ -191,3 +218,33 @@ export const askFamily = createServerFn({ method: 'POST' })
         return { reply: said || `${address}, క్షమించు, ఇప్పుడు సరిగ్గా వినిపించలేదు. ఇంకోసారి చెప్తావా?`, intent: 'general', action: { type: 'none' } };
     }
   });
+
+/**
+ * Opening line for a returning member: one family note from the last 60 days, the one asked about least
+ * recently (never the same note within 12 hours), as a loving follow-up question.
+ */
+export const familyHello = createServerFn({ method: 'POST' }).handler(async (): Promise<{ followUp: string | null }> => {
+  const member = await signedInMember().catch(() => null);
+  if (!member) return { followUp: null };
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const since = new Date(Date.now() - 60 * 86_400_000).toISOString();
+  const recentlyAsked = new Date(Date.now() - 12 * 3_600_000).toISOString();
+  const { data } = await supabaseAdmin.from('member_memories').select('id, fact, last_asked_at')
+    .eq('user_id', member.id).gte('created_at', since)
+    .or(`last_asked_at.is.null,last_asked_at.lt.${recentlyAsked}`)
+    .order('last_asked_at', { ascending: true, nullsFirst: true }).order('created_at', { ascending: false }).limit(1);
+  const note = data?.[0];
+  if (!note) return { followUp: null };
+  await supabaseAdmin.from('member_memories').update({ last_asked_at: new Date().toISOString() }).eq('id', note.id);
+  return { followUp: memoryFollowUp(note.fact, addressFor(member.gender)) };
+});
+
+/** "నా విషయాలు మర్చిపో": erases every family note of the signed-in member. */
+export const forgetFamilyMemories = createServerFn({ method: 'POST' }).handler(async (): Promise<{ ok: boolean }> => {
+  const member = await signedInMember().catch(() => null);
+  if (!member) throw new Error('SIGN_IN_REQUIRED');
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { error } = await supabaseAdmin.from('member_memories').delete().eq('user_id', member.id);
+  if (error) throw new Error('FORGET_FAILED');
+  return { ok: true };
+});

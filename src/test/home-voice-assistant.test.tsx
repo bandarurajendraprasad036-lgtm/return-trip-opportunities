@@ -14,8 +14,8 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 
 import { HomeScoreboard } from '@/components/HomeScoreboard';
-import { avatarFor, familyGreeting, speechChunks, pickVoice } from '@/lib/family-voice';
-import { guessIntent, placeMatches, safetyMatches, serviceMatches } from '@/lib/family-assistant';
+import { AVATAR_PHOTO, avatarFor, familyGreeting, speechChunks, pickVoice } from '@/lib/family-voice';
+import { guessIntent, memoryFollowUp, newMemory, placeMatches, safetyMatches, serviceMatches } from '@/lib/family-assistant';
 import { parseHomeScoreboard } from '@/lib/home-scoreboard';
 
 beforeEach(() => { state.board = { enabled: true, title: 'స్కోర్‌బోర్డ్ · Scoreboard', text: 'ఫైనల్ గడువు మార్చ్ 31' }; state.competition = true; });
@@ -90,6 +90,22 @@ describe('assistant rules', () => {
     expect(serviceMatches('Electrician', ['ప్లంబర్', 'plumber'])).toBe(false);
     expect(placeMatches('Mancherial', ['మంచిర్యాల', 'Mancherial'])).toBe(true);
     expect(placeMatches('Karimnagar', ['మంచిర్యాల', 'Mancherial'])).toBe(false);
+  });
+});
+
+describe('personal family memory', () => {
+  it('keeps new notes and skips repeats', () => {
+    const known = ['అబ్బాయి 10వ తరగతి పరీక్షలు రాస్తున్నాడు'];
+    expect(newMemory('  అమ్మాయి పెళ్లి వచ్చే నెల  ', known)).toBe('అమ్మాయి పెళ్లి వచ్చే నెల');
+    expect(newMemory('అబ్బాయి 10వ తరగతి పరీక్షలు రాస్తున్నాడు', known)).toBeNull();
+    expect(newMemory('10వ తరగతి పరీక్షలు', known)).toBeNull();
+    expect(newMemory(' ', known)).toBeNull();
+  });
+  it('asks about a remembered note lovingly', () => {
+    expect(memoryFollowUp('అబ్బాయి 10వ తరగతి పరీక్షలు రాస్తున్నాడు', 'అన్నయ్య')).toBe('మొన్న నువ్వు చెప్పావు కదా అన్నయ్య — "అబ్బాయి 10వ తరగతి పరీక్షలు రాస్తున్నాడు". ఇప్పుడు ఎలా ఉంది? అంతా బాగుందా?');
+  });
+  it('uses the uploaded photos as the two avatars', () => {
+    expect(AVATAR_PHOTO).toEqual({ female: '/images/avatar-female-face.jpg', male: '/images/avatar-male-face.jpg' });
   });
 });
 
