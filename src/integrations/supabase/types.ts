@@ -122,6 +122,12 @@ export type Database = {
         }
         Relationships: []
       }
+      login_issue_log: {
+        Row: { code: string; created_at: string; email: string | null; host: string | null; id: number; phone: string | null; stage: string; user_id: string | null }
+        Insert: { code: string; created_at?: string; email?: string | null; host?: string | null; id?: never; phone?: string | null; stage: string; user_id?: string | null }
+        Update: { code?: string; created_at?: string; email?: string | null; host?: string | null; id?: never; phone?: string | null; stage?: string; user_id?: string | null }
+        Relationships: []
+      }
       phone_verifications: {
         Row: {
           phone: string
@@ -2603,6 +2609,7 @@ export type Database = {
           created_at: string
           free_months: number
           full_name: string
+          gender: string | null
           hide_name: boolean
           hide_phone: boolean
           hide_photo: boolean
@@ -2628,6 +2635,7 @@ export type Database = {
           created_at?: string
           free_months?: number
           full_name?: string
+          gender?: string | null
           hide_name?: boolean
           hide_phone?: boolean
           hide_photo?: boolean
@@ -2651,6 +2659,7 @@ export type Database = {
           created_at?: string
           free_months?: number
           full_name?: string
+          gender?: string | null
           hide_name?: boolean
           hide_phone?: boolean
           hide_photo?: boolean

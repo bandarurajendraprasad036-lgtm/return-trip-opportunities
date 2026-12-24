@@ -61,22 +61,33 @@ export function toIndianMobile(value: unknown): string | null {
   return MOBILE.test(local) ? local : null;
 }
 
-export async function sendOne(apiKey: string, mobile: string, text: string): Promise<SendResult> {
+/**
+ * `strict` (login codes): HTTP 200 alone is not proof — WaSender must answer `success: true` or return a message id,
+ * otherwise the code was never queued and the member must not be told "code sent".
+ */
+export async function sendOne(apiKey: string, mobile: string, text: string, options: { timeoutMs?: number; strict?: boolean } = {}): Promise<SendResult> {
   const phone = `+91${mobile}`;
   try {
     const response = await fetch(WASENDER_ENDPOINT, {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ to: phone, text }),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(options.timeoutMs ?? 15000),
     });
+    if (response.ok && options.strict) {
+      const body = await response.json().catch(() => null) as { success?: unknown; data?: { msgId?: unknown } } | null;
+      if (body?.success === true || (body?.success !== false && body?.data?.msgId != null)) return { phone, ok: true };
+      console.error('[send-whatsapp] provider answered 200 without accepting the message', JSON.stringify(body).slice(0, 200));
+      return { phone, ok: false, error: 'NOT_ACCEPTED' };
+    }
     if (response.ok) return { phone, ok: true };
     const detail = (await response.text().catch(() => '')).slice(0, 200);
     console.error('[send-whatsapp] provider rejected message', response.status, detail);
     return { phone, ok: false, error: `HTTP_${response.status}` };
   } catch (error) {
     console.error('[send-whatsapp] provider request failed', error instanceof Error ? error.message : error);
-    return { phone, ok: false, error: 'NETWORK_ERROR' };
+    const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
+    return { phone, ok: false, error: timedOut ? 'TIMEOUT' : 'NETWORK_ERROR' };
   }
 }
 
@@ -184,9 +195,45 @@ async function sessionTokenFor(db: SupabaseClient, userId: string) {
   return tokenHash;
 }
 
+const OTP_SEND_BUDGET_MS = 5000;
+
+/** Obvious fake numbers (9999999999, 9898989898, 9876543210 …) never get a code. */
+export function isFakeMobile(mobile: string) {
+  if (new Set(mobile).size <= 2) return true;
+  return '01234567890123456789'.includes(mobile) || '98765432109876543210'.includes(mobile);
+}
+
+/** Tries each SIM in turn with what is left of the time budget; never runs past it. */
+async function sendOtpWithin(keys: string[], mobile: string, text: string, budgetMs: number): Promise<SendResult> {
+  const deadline = Date.now() + budgetMs;
+  let last: SendResult = { phone: `+91${mobile}`, ok: false, error: 'NO_SENDER' };
+  for (const key of keys) {
+    const left = deadline - Date.now();
+    if (left < 300) return last.error === 'NO_SENDER' ? { ...last, error: 'TIMEOUT' } : last;
+    last = await sendOne(key, mobile, text, { timeoutMs: left, strict: true });
+    if (last.ok || last.error === 'TIMEOUT') return last;
+  }
+  return last;
+}
+
+/** One log row per failure plus the admin's red bell (grouped by reason). Never throws. */
+async function reportLoginIssue(db: SupabaseClient, reason: string, mobile: string | null, detail: string) {
+  const at = new Date().toISOString();
+  try { await db.from('login_issue_log').insert({ stage: 'whatsapp_otp', code: reason.slice(0, 80), phone: mobile }); } catch { /* logging must not block login */ }
+  try {
+    await db.rpc('raise_admin_alert', {
+      _kind: 'whatsapp', _key: `whatsapp:login-otp:${reason}`,
+      _te: `🚨🔔 WhatsApp OTP పంపలేకపోయాం (${reason}) — యూజర్‌ను Google లాగిన్‌కి పంపాం`,
+      _en: `WhatsApp login code not delivered (${reason}); member moved to Google sign-in`,
+      _details: `phone=${mobile ?? '-'} reason=${detail} at=${at}`.slice(0, 1000),
+    });
+  } catch (error) { console.error('[send-whatsapp] admin alert failed', error instanceof Error ? error.message : error); }
+}
+
 async function sendLoginOtp(db: SupabaseClient, body: Record<string, unknown>, res: any) {
   const mobile = toIndianMobile(body['phone']);
   if (!mobile) return res.status(400).json({ error: 'VALID_MOBILE_REQUIRED' });
+  if (isFakeMobile(mobile)) return res.status(400).json({ error: 'FAKE_MOBILE' });
   const { data: row } = await db.from('app_settings').select('value').eq('key', otpKey(mobile)).maybeSingle();
   const previous = row?.value ?? null;
   const record = parseOtpRecord(previous);
@@ -201,13 +248,17 @@ async function sendLoginOtp(db: SupabaseClient, body: Record<string, unknown>, r
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
   const next: OtpRecord = { hash: otpHash(mobile, code), expiresAt: now + OTP_TTL_MS, attempts: 0, sentAt: now, windowStart: sameWindow ? record.windowStart : now, sends };
   if (!(await replaceOtp(db, mobile, previous, next))) return res.status(409).json({ error: 'OTP_BUSY' });
-  // Main SIM first; if it is blocked or fails, SIM 2-10 in turn.
-  const result = await sendWithFailover(await mainThenBulkKeys(db), mobile, otpMessage(code, await readTemplates(db)));
-  if (!result?.ok) {
+  // Main SIM first, then SIM 2-10 — all within one 5 s budget, after which the member is moved to Google sign-in.
+  const result = await sendOtpWithin(await mainThenBulkKeys(db), mobile, otpMessage(code, await readTemplates(db)), OTP_SEND_BUDGET_MS);
+  if (!result.ok) {
     // 401/402/403/423 from WaSender: every SIM is expired (trial/plan), logged out or blocked, not the number.
-    const senderDown = /^(NO_SENDER|HTTP_(401|402|403|423))$/.test(result?.error ?? '');
-    console.error('[send-whatsapp] login code not sent', result?.error);
-    return res.status(502).json({ error: senderDown ? 'WHATSAPP_SENDER_DOWN' : 'WHATSAPP_SEND_FAILED' });
+    const senderDown = /^(NO_SENDER|HTTP_(401|402|403|423))$/.test(result.error ?? '');
+    const reason = result.error === 'TIMEOUT' ? 'WHATSAPP_TIMEOUT' : senderDown ? 'WHATSAPP_SENDER_DOWN' : 'WHATSAPP_SEND_FAILED';
+    console.error('[send-whatsapp] login code not sent', result.error);
+    // The code never left: undo it so a later retry is not blocked by the resend gap.
+    await replaceOtp(db, mobile, JSON.stringify(next), previous === null ? null : record).catch(() => false);
+    await reportLoginIssue(db, reason, mobile, result.error ?? 'unknown');
+    return res.status(502).json({ error: reason });
   }
   return res.status(200).json({ success: true, expiresIn: OTP_TTL_MS / 1000 });
 }
@@ -279,6 +330,7 @@ export default async function handler(req: any, res: any) {
     const db = supabaseAdmin();
     if (!apiKey || !db) {
       console.error('[send-whatsapp] missing WASENDER_API_KEY or Supabase server credentials');
+      if (db && req.body?.type === 'login_otp_send') await reportLoginIssue(db, 'WHATSAPP_NOT_CONFIGURED', toIndianMobile(req.body?.phone), 'WASENDER_API_KEY missing');
       return res.status(503).json({ error: 'WHATSAPP_NOT_CONFIGURED' });
     }
 

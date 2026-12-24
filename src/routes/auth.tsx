@@ -10,6 +10,8 @@ import { useLoginConfig } from "@/lib/use-public-settings";
 import type { LoginConfig } from "@/lib/login-config";
 
 export const Route = createFileRoute("/auth")({
+  // "?fallback=sms": Google sign-in failed on its own page, so open the SMS code login straight away.
+  validateSearch: (search: Record<string, unknown>): { fallback?: 'sms' } => (search['fallback'] === 'sms' ? { fallback: 'sms' } : {}),
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },
@@ -25,6 +27,7 @@ function AuthPage() {
   const { data: me } = useMe();
   const navigate = useNavigate();
   const login = useLoginConfig();
+  const search = Route.useSearch();
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col bg-background">
       <header className="bg-royal px-5 py-8 text-on-royal">
@@ -38,7 +41,7 @@ function AuthPage() {
       </header>
       <main className="flex flex-1 flex-col gap-5 px-5 py-8">
         {me ? <Button asChild className="h-12"><Link to="/dashboard" hash="account-profile">మీరు లాగిన్ అయ్యారు · నా ప్రొఫైల్ తెరవండి</Link></Button> : <>
-          <LoginChoices purpose="login" onDone={() => { sendWelcomeWhatsApp(); void navigate({ href: takeAuthReturn('/'), replace: true }); }} />
+          <LoginChoices purpose="login" startWith={search.fallback === 'sms' ? 'sms' : 'whatsapp'} onDone={() => { sendWelcomeWhatsApp(); void navigate({ href: takeAuthReturn('/'), replace: true }); }} />
           <p className="text-sm leading-relaxed">ఏ విధంగా లాగిన్ అయినా, మీ 10 అంకెల మొబైల్ నంబర్ ప్రొఫైల్‌లో తప్పనిసరి.</p>
         </>}
         <Button asChild variant="outline" className="h-auto min-h-12 w-full whitespace-normal">
@@ -55,6 +58,7 @@ function loginIntro(login: LoginConfig) {
   const methods = [
     login.enable_google_login && 'Google',
     login.enable_whatsapp_otp_login && 'WhatsApp కోడ్',
+    login.enable_otp_login && 'SMS కోడ్',
   ].filter((method): method is string => !!method);
   return `${methods.join(' లేదా ')} తో లాగిన్ అవ్వండి`;
 }

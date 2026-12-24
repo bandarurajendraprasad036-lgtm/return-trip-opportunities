@@ -14,7 +14,7 @@ export function parseLoginConfig(value: string | null | undefined): LoginConfig 
     enable_otp_login: record['enable_otp_login'] !== false,
     enable_whatsapp_otp_login: record['enable_whatsapp_otp_login'] !== false,
   };
-  // Firebase SMS codes are retired; mobile login is always the WhatsApp code.
+  // Firebase SMS (enable_otp_login) is the last fallback after WhatsApp and Google.
   // Never leave members with no way in: with Google and WhatsApp both off, WhatsApp login stays available.
   return config.enable_google_login || config.enable_whatsapp_otp_login ? config : { ...config, enable_whatsapp_otp_login: true };
 }

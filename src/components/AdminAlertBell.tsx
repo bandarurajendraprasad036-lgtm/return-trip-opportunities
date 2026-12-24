@@ -12,7 +12,7 @@ type AdminAlert = { id: string; kind: string; message_te: string; message_en: st
 const MUTED_KEY = 'gayatri-admin-alert-muted';
 const RUNG_KEY = 'gayatri-admin-alert-rung';
 const KIND_LABEL: Record<string, string> = {
-  otp_quota: 'SMS OTP కోటా', otp_failure: 'SMS OTP', whatsapp: 'WhatsApp', payment: 'పేమెంట్', database: 'డేటాబేస్', auth: 'లాగిన్', push: 'ఫోన్ నోటిఫికేషన్', service: 'సర్వీస్ బ్యాలెన్స్',
+  otp_quota: 'SMS OTP కోటా', otp_failure: 'SMS OTP', whatsapp: 'WhatsApp OTP / లాగిన్', payment: 'పేమెంట్', database: 'డేటాబేస్ / ప్రొఫైల్ సేవ్', auth: 'లాగిన్ (Google / SMS)', push: 'ఫోన్ నోటిఫికేషన్', service: 'సర్వీస్ బ్యాలెన్స్',
 };
 const when = (value: string) => new Date(value).toLocaleString('te-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -29,6 +29,13 @@ export function AdminAlertBell() {
       return data as AdminAlert[];
     },
   });
+  // A new login / OTP / profile problem shows (and rings) the moment it is raised; the poll above is the backup.
+  useEffect(() => {
+    const channel = supabase.channel('admin-alerts-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'admin_alerts' }, () => { void qc.invalidateQueries({ queryKey: ['admin-alerts'] }); })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [qc]);
   const [mutedUntil, setMutedUntil] = useState('');
   useEffect(() => { try { setMutedUntil(safeLocal.getItem(MUTED_KEY) ?? ''); } catch { /* optional */ } }, []);
   const latest = alerts[0]?.last_at ?? '';
