@@ -48,7 +48,7 @@ export function useFamilyVoice(gender: AvatarGender) {
     const run = ++speakRun.current;
     window.speechSynthesis.cancel();
     const voice = pickVoice(voices.current.length ? voices.current : window.speechSynthesis.getVoices(), gender);
-    const tone = voiceTone(gender);
+    const tone = voiceTone(gender, voice);
     const chunks = speechChunks(text);
     setState('speaking');
     let done = false;
