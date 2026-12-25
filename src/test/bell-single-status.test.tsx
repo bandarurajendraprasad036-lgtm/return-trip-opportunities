@@ -11,7 +11,7 @@ vi.mock('sonner', () => ({ toast }));
 vi.mock('@/lib/session', () => ({ useMe: () => ({ data: { id: 'owner', profile: { referral_code: 'OWN1' } }, isPending: false, isError: false, refetch: vi.fn() }) }));
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }), useQuery: () => ({ data: true }) }));
 vi.mock('@tanstack/react-start', () => ({ useServerFn: () => vi.fn() }));
-vi.mock('@tanstack/react-router', () => ({ Link: ({ children }: {children: React.ReactNode}) => <a>{children}</a> }));
+vi.mock('@tanstack/react-router', () => ({ Link: ({ children }: {children: React.ReactNode}) => <a>{children}</a>, useNavigate: () => vi.fn() }));
 vi.mock('@/lib/firebase-push', () => ({ enablePush: async () => { throw new Error('registration failed'); }, pushDeviceId: vi.fn(), deviceSound: vi.fn() }));
 vi.mock('@/lib/push-client', () => ({ registerPushDevice: vi.fn() }));
 vi.mock('@/lib/bell-request', () => ({ isProfileRequired: () => false, retryBell: (action: () => Promise<unknown>) => action(), bellErrorMessage: () => 'గంట పనిచేయలేదు' }));

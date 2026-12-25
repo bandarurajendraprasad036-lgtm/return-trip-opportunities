@@ -28,6 +28,7 @@
 @theme inline {
   --color-royal: var(--royal);
   --color-gold: var(--gold);
+  --color-search-hint: var(--search-hint);
   --color-rose-gold: var(--rose-gold);
   --color-bell-yellow: var(--bell-yellow);
   --color-on-royal: var(--on-royal);
@@ -121,6 +122,8 @@
   --sky: #38bdf8;
   --orange: #fb923c;
   --alert: #ef4444;
+  /* Light gray hint text on the white home search bar (still 4.5:1 on white). */
+  --search-hint: #767676;
   --alert-foreground: #ffffff;
   --live: #22c55e;
   --radius: 1.25rem;
@@ -300,3 +303,20 @@ html[lang="ur"] p, html[lang="ur"] label { unicode-bidi: plaintext; }
 
 /* Invisible reCAPTCHA stays active; its floating badge covered the SMS form. Google's required notice is shown in the form instead. */
 .grecaptcha-badge { visibility: hidden !important; }
+
+/* Family voice assistant: glowing sound waves around the avatar photo while it speaks or listens. */
+.avatar-waves { position: relative; display: grid; place-items: center; }
+.avatar-waves::before, .avatar-waves::after { content: ""; position: absolute; inset: -6px; border-radius: 9999px; border: 3px solid var(--gold); opacity: 0; pointer-events: none; }
+.avatar-waves[data-state="speaking"]::before { animation: avatar-wave 1.6s ease-out infinite; }
+.avatar-waves[data-state="speaking"]::after { animation: avatar-wave 1.6s ease-out .8s infinite; }
+.avatar-waves[data-state="listening"]::before { border-color: var(--live); animation: avatar-wave 1.2s ease-out infinite; }
+.avatar-waves[data-state="speaking"] img, .avatar-waves[data-state="listening"] img { box-shadow: 0 0 0 3px var(--gold), 0 0 28px 6px color-mix(in srgb, var(--gold) 55%, transparent); }
+.avatar-bars { display: flex; align-items: flex-end; gap: 3px; height: 18px; }
+.avatar-bars span { width: 4px; height: 30%; border-radius: 2px; background: var(--gold); }
+.avatar-bars[data-on="true"] span { animation: avatar-bar .9s ease-in-out infinite; }
+.avatar-bars[data-on="true"] span:nth-child(2) { animation-delay: .15s; }
+.avatar-bars[data-on="true"] span:nth-child(3) { animation-delay: .3s; }
+.avatar-bars[data-on="true"] span:nth-child(4) { animation-delay: .45s; }
+@keyframes avatar-wave { 0% { transform: scale(1); opacity: .85; } 100% { transform: scale(1.45); opacity: 0; } }
+@keyframes avatar-bar { 0%, 100% { height: 25%; } 50% { height: 100%; } }
+@media (prefers-reduced-motion: reduce) { .avatar-waves::before, .avatar-waves::after, .avatar-bars[data-on="true"] span { animation: none; } }

@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { AdminLoginMethods } from '@/components/AdminLoginMethods';
 import { AdminBulkContactsSwitch } from '@/components/AdminBulkContactsSwitch';
 import { AdminCompetitionSwitch } from '@/components/AdminCompetitionSwitch';
+import { AdminHomeScoreboard } from '@/components/AdminHomeScoreboard';
 import { AdminRazorpaySwitch } from '@/components/AdminRazorpaySwitch';
 import { AdminWhatsAppMainSims } from '@/components/AdminWhatsAppMainSims';
 import { AdminWhatsAppSims } from '@/components/AdminWhatsAppSims';
@@ -70,6 +71,7 @@ function AdminSettings() {
     <AdminServiceNumbersSwitch />
     <AdminBulkContactsSwitch />
     <AdminCompetitionSwitch />
+    <AdminHomeScoreboard />
     <AdminRazorpaySwitch />
     <AdminWhatsAppMainSims />
     <AdminWhatsAppSims />

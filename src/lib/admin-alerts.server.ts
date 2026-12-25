@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 
-export type AdminAlertKind = 'otp_quota' | 'otp_failure' | 'whatsapp' | 'payment' | 'database' | 'auth' | 'push' | 'service';
+export type AdminAlertKind = 'otp_quota' | 'otp_failure' | 'whatsapp' | 'payment' | 'database' | 'auth' | 'push' | 'service' | 'safety';
 
 /** Rings the admin's red bell. Never throws: an alert must not break the job that raised it. */
 export async function raiseAdminAlert(db: SupabaseClient<Database>, kind: AdminAlertKind, key: string, te: string, en: string, details?: string) {

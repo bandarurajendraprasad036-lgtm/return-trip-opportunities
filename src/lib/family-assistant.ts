@@ -1,0 +1,113 @@
+/** Shared (client + server) rules for the family voice assistant. */
+
+export const FAMILY_INTENTS = ['service', 'return_vehicle', 'job', 'workers', 'referral', 'general'] as const;
+export type FamilyIntent = (typeof FAMILY_INTENTS)[number];
+
+export type ServiceContact = { userId: string; name: string; service: string; town: string; phone: string | null };
+
+/** What the browser does next with the member's own session (the server never acts as the member). */
+export type FamilyAction =
+  | { type: 'services_found'; contacts: ServiceContact[] }
+  | { type: 'ask_town'; category: string; town: string }
+  | { type: 'vehicle_bell'; from: string; to: string; date: string; vehicle: string; tonnage: string | null }
+  | { type: 'notify_providers'; service: string; area: string }
+  | { type: 'safety_flagged' }
+  /** Personal / vulgar talk with an official photo: open the "+" photo box. */
+  | { type: 'change_photo' }
+  | { type: 'none' };
+
+export type FamilyReply = { reply: string; intent: FamilyIntent; action: FamilyAction };
+
+/**
+ * Words that point to illegal acts, theft or harm to people / the country. A match is logged for the admin with
+ * the member's details; the AI's own judgement decides whether the assistant still helps (e.g. a theft victim).
+ */
+const SAFETY_WORDS = [
+  'bomb', 'బాంబు', 'బాంబ్', 'explosive', 'పేలుడు', 'terror', 'ఉగ్రవాద', 'టెర్రర్',
+  'kill', 'murder', 'చంపు', 'చంపేస్', 'హత్య', 'kidnap', 'కిడ్నాప్', 'అపహరణ',
+  'gun', 'pistol', 'weapon', 'తుపాకీ', 'తుపాకి', 'ఆయుధ',
+  'drugs', 'ganja', 'గంజాయి', 'డ్రగ్స్', 'smuggl', 'స్మగ్లింగ్', 'అక్రమ రవాణా',
+  'steal', 'robbery', 'దొంగతనం', 'దోపిడీ', 'దోచుకో', 'chain snatch',
+  'fake currency', 'నకిలీ నోట్', 'దొంగ నోట్', 'anti-national', 'anti national', 'దేశద్రోహ', 'దేశ ద్రోహ',
+  'riot', 'అల్లర్లు', 'acid attack', 'యాసిడ్', 'blackmail', 'బ్లాక్‌మెయిల్', 'బెదిరించ',
+];
+
+export function safetyMatches(text: string): string[] {
+  const lower = text.toLowerCase();
+  return SAFETY_WORDS.filter(word => lower.includes(word.toLowerCase()));
+}
+
+/**
+ * The two official photos only give Gayatri One information. Romantic / lover talk, flirting or vulgar words
+ * with them get this answer and the "+" photo box (members may chat personally with a photo of their own).
+ */
+export const PHOTO_RULE_REPLY = 'దయచేసి ఫోటో మార్చుకోండి, ఈ రెండు ఫోటోలు కేవలం గాయత్రి వన్ సమాచారం ఇవ్వడం కొరకు మాత్రమే';
+
+const PERSONAL_WORDS = [
+  'i love you', 'love you', 'luv u', 'ఐ లవ్ యూ', 'లవ్ యూ', 'లవ్ యు', 'ప్రేమిస్తున్నా', 'నన్ను ప్రేమించు', 'ప్రేమించవా',
+  'girlfriend', 'boyfriend', 'gf ', 'గర్ల్ ఫ్రెండ్', 'గర్ల్‌ఫ్రెండ్', 'బాయ్ ఫ్రెండ్', 'బాయ్‌ఫ్రెండ్', 'లవర్', 'lover',
+  'darling', 'డార్లింగ్', 'sweetheart', 'kiss', 'కిస్', 'ముద్దు పెట్టు', 'ముద్దివ్వు', 'ముద్దు ఇవ్వు',
+  'sexy', 'సెక్సీ', 'sex', 'సెక్స్', 'nude', 'న్యూడ్', 'హాట్ గా', 'marry me', 'నన్ను పెళ్లి చేసుకో', 'పెళ్లి చేసుకుంటావా', 'date కి వస్తావా',
+];
+
+export function personalTalkMatches(text: string): string[] {
+  const lower = ` ${text.toLowerCase()} `;
+  return PERSONAL_WORDS.filter(word => lower.includes(word));
+}
+
+/** Only the official photos are protected; a member's own photo (mother, loved one) may talk personally. */
+export function needsOwnPhoto({ customPhoto, text, aiPersonal }: { customPhoto: boolean; text: string; aiPersonal: boolean }) {
+  return !customPhoto && (aiPersonal || personalTalkMatches(text).length > 0);
+}
+
+export const SAFETY_REPLY = 'అమ్మా, ఇలాంటి విషయాల్లో నేను సహాయం చేయలేను. ఏదైనా ప్రమాదం ఉంటే వెంటనే 100 (పోలీస్) లేదా 112 కి కాల్ చేయండి. నీ క్షేమమే మాకు ముఖ్యం.';
+
+export const REFERRAL_EXPLANATION = [
+  'చాలా మంచి ప్రశ్న! గాయత్రి వన్‌లో సంపాదన ఇలా మొదలవుతుంది:',
+  '1. మీ రెఫరల్ లింక్‌తో 10 నుండి 15 మంది యాక్టివ్ సభ్యులను చేర్చండి.',
+  '2. 7 నుండి 15 రోజుల వెరిఫికేషన్ పూర్తయిన తర్వాత మీ రోజువారీ సంపాదన మొదలవుతుంది.',
+  '3. సంపాదన మూడు రకాలుగా వస్తుంది: యాడ్ రెవెన్యూలో వాటా, నంబర్లు ఇచ్చినందుకు రివార్డులు, బిజినెస్ రెఫరల్ కమిషన్.',
+  'మీ రెఫరల్ లింక్ "నా వివరాలు" పేజీలో ఉంటుంది.',
+].join(' ');
+
+/** Used when the AI is unavailable: simple word matching still routes the most common asks. */
+export function guessIntent(text: string): FamilyIntent {
+  const t = text.toLowerCase();
+  if (/(రెఫరల్|referral|refer|సంపాద|earning|earn|income)/.test(t)) return 'referral';
+  if (/(నుండి|నుంచి|from).*(కి|కు|to)\b|టాటా|tata|ace|లారీ|lorry|truck|ట్రక్|బొలెరో|bolero|వ్యాన్|van|రిటర్న్|return/.test(t)) return 'return_vehicle';
+  if (/(ఉద్యోగం|job|jobs|software|సాఫ్ట్‌వేర్)/.test(t)) return 'job';
+  if (/(వర్కర్|worker|పనివాళ్ళు|కూలీ|helpers?)/.test(t)) return 'workers';
+  if (/(నంబర్|number|కావాలి|ప్లంబర్|plumber|మెకానిక్|mechanic|ఎలక్ట్రిషియన్|ఎలక్ట్రిషన్|electrician|మేసన్|mason|డ్రైవర్|driver|కార్పెంటర్|carpenter)/.test(t)) return 'service';
+  return 'general';
+}
+
+/** At most this many family notes are kept per member (oldest go first). */
+export const MEMORY_LIMIT = 30;
+
+const memoryKey = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+/** A cleaned note worth keeping, or null when empty, too short, or already remembered (same or contained). */
+export function newMemory(fact: string, existing: string[]): string | null {
+  const clean = fact.replace(/\s+/g, ' ').trim().slice(0, 200);
+  const key = memoryKey(clean);
+  if (key.length < 3) return null;
+  return existing.some(old => { const k = memoryKey(old); return k === key || k.includes(key) || key.includes(k); }) ? null : clean;
+}
+
+/** The loving follow-up the avatar asks when the member comes back. */
+export function memoryFollowUp(fact: string, address: string) {
+  return `మొన్న నువ్వు చెప్పావు కదా ${address} — "${fact}". ఇప్పుడు ఎలా ఉంది? అంతా బాగుందా?`;
+}
+
+export const normalizePlace = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+/** "plumber" / "ప్లంబర్" in a listing's service or category (either way round). */
+export function serviceMatches(listing: string, wanted: string[]) {
+  const have = normalizePlace(listing);
+  return have.length > 1 && wanted.some(word => { const w = normalizePlace(word); return w.length > 1 && (have.includes(w) || w.includes(have)); });
+}
+
+export function placeMatches(listing: string, wanted: string[]) {
+  const have = normalizePlace(listing);
+  return have.length > 1 && wanted.some(word => { const w = normalizePlace(word); return w.length > 1 && (have === w || have.includes(w) || w.includes(have)); });
+}

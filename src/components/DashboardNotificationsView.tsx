@@ -15,6 +15,7 @@ import { MessageCircle } from "lucide-react";
 import { freeWorkLabel } from "@/lib/free-work";
 import { PrivateBellDisplay } from '@/components/PrivateBellDisplay';
 import { CommunityAskActions, CommunityReadyNumbers } from '@/components/CommunityNotice';
+import { NumberRequestAnswer } from '@/components/NumberRequestAnswer';
 
 // A bell notice opens the ringer's work and area (never private identity) with a chat button.
 function BellNoticeDetails({ notice }: { notice: { ringer: string; category: string; area: string } }) {
@@ -95,6 +96,7 @@ export function DashboardNotifications() {
           {n.post && n.post.module !== 'vehicle' && <PostCard post={n.post} meId={me?.id} highlight />}
           {n.community_ask && <CommunityAskActions ask={n.community_ask} />}
           {n.community_ready && <CommunityReadyNumbers ask={n.community_ready} />}
+          {n.number_request && <NumberRequestAnswer request={n.number_request} />}
           {(() => { const bell = bells.find(b => b.notification_id === n.id); return bell ? <BellNoticeDetails notice={bell} /> : null; })()}
         </div>
       ))}</section>; })}
