@@ -18,18 +18,27 @@ export const AVATAR_PHOTO: Record<AvatarGender, string> = {
 
 export const AVATAR_NAME: Record<AvatarGender, string> = { female: 'గాయత్రి అక్క', male: 'గాయత్రి అన్నయ్య' };
 
-/** How the avatar lovingly addresses the member. */
-export function familyAddress(gender: MemberGender) {
-  if (gender === 'male') return 'అన్నయ్య';
-  if (gender === 'female') return 'అమ్మా';
-  return 'అమ్మా';
+/**
+ * How the avatar addresses the member. Women: "[పేరు] అమ్మా" with loving singular (బాగున్నావా?).
+ * Men, transgender members and unknown visitors: "[పేరు] గారు" with the respectful plural (బాగున్నారా?) —
+ * a man is never called అమ్మా / చెల్లి.
+ */
+export type FamilyAddress = { call: string; respectful: boolean };
+
+export function familyAddress(gender: MemberGender | string, name?: string | null): FamilyAddress {
+  const first = name?.trim().split(/\s+/)[0]?.slice(0, 40) ?? '';
+  if (gender === 'female') return { call: first ? `${first} అమ్మా` : 'అమ్మా', respectful: false };
+  return { call: first ? `${first} గారు` : 'అండీ', respectful: true };
 }
 
+/** Picks the singular (loving) or plural (respectful) wording for this member. */
+export const byAddress = (address: FamilyAddress, loving: string, respectful: string) => (address.respectful ? respectful : loving);
+
 export function familyGreeting(gender: MemberGender, name?: string | null) {
-  const call = familyAddress(gender);
-  const first = name?.trim().split(/\s+/)[0];
-  const who = first ? `${first} ${call}` : call;
-  return `${who}, బాగున్నావా? ఎన్నాళ్ళకెన్నాళ్ళకు! తిన్నావా ${call}? చెప్పు, నీకు ఏం కావాలి? నేను ఉన్నాను.`;
+  const address = familyAddress(gender, name);
+  if (!address.respectful) return `${address.call}, బాగున్నావా? తిన్నావా? ఏం చేస్తున్నావు? చెప్పు, నీకు ఏం కావాలి, నేను ఉన్నాను.`;
+  const who = address.call === 'అండీ' ? 'నమస్కారం అండీ' : address.call;
+  return `${who}, బాగున్నారా? తిన్నారా? ఏం చేస్తున్నారు? చెప్పండి, మీకు ఏం కావాలి, నేను ఉన్నాను.`;
 }
 
 type RecognitionResult = { isFinal?: boolean; 0: { transcript: string } };
@@ -51,31 +60,78 @@ export function speechRecognitionClass(): RecognitionClass | null {
 const FEMALE_HINT = /female|woman|lekha|shruti|veena|swara|priya|heera|kalpana|aditi|raveena|zira|samantha|-f\b|#f/i;
 const MALE_HINT = /\bmale\b|man\b|hemant|ravi|rishi|prabhat|madhur|kiran|-m\b|#m/i;
 
-/** Best free voice on this phone: Telugu first, matching the avatar's gender when the name tells. */
+const NATURAL_HINT = /natural|neural|online|enhanced|premium|wavenet|studio/i;
+const ROBOTIC_HINT = /espeak|compact|robot|novelty|\bdefault\b/i;
+
+/**
+ * How human a free voice sounds: Telugu first, then Google's Natural / Neural / Online voices (the smooth
+ * human-like ones on Android Chrome and Edge), then the avatar's gender. eSpeak / compact voices sink.
+ * Below 0 = not usable: a Hindi or English voice mispronounces Telugu letters, so without a Telugu voice the
+ * utterance only asks for "te-IN" and the phone's own Telugu engine speaks.
+ */
+export function voiceScore(voice: SpeechSynthesisVoice, gender: AvatarGender) {
+  if (!voice.lang.toLowerCase().startsWith('te')) return -1;
+  let score = 100;
+  if (/google/i.test(voice.name)) score += 30;
+  if (NATURAL_HINT.test(voice.name)) score += 40;
+  if (voice.localService === false) score += 5;
+  if (ROBOTIC_HINT.test(voice.name)) score -= 50;
+  if ((gender === 'female' ? FEMALE_HINT : MALE_HINT).test(voice.name)) score += 15;
+  if ((gender === 'female' ? MALE_HINT : FEMALE_HINT).test(voice.name)) score -= 20;
+  return score;
+}
+
+/** The most natural free voice on this phone for the avatar. */
 export function pickVoice(voices: SpeechSynthesisVoice[], gender: AvatarGender): SpeechSynthesisVoice | null {
-  const telugu = voices.filter(v => v.lang.toLowerCase().startsWith('te'));
-  const pool = telugu.length ? telugu : voices.filter(v => /-(IN)$/i.test(v.lang));
-  if (!pool.length) return null;
-  const wanted = gender === 'female' ? FEMALE_HINT : MALE_HINT;
-  const other = gender === 'female' ? MALE_HINT : FEMALE_HINT;
-  return pool.find(v => wanted.test(v.name)) ?? pool.find(v => !other.test(v.name)) ?? pool[0] ?? null;
-}
-
-/** Smooth, slow and warm; pitch shapes the voice toward the avatar's gender when only one Telugu voice exists. */
-export function voiceTone(gender: AvatarGender) {
-  return gender === 'female' ? { rate: 0.9, pitch: 1.15 } : { rate: 0.88, pitch: 0.78 };
-}
-
-/** Long answers are split at sentence ends, so mobile browsers do not cut speech off mid-way. */
-export function speechChunks(text: string, max = 180): string[] {
-  const clean = text.replace(/[*#_`>]/g, '').replace(/\s+/g, ' ').trim();
-  const parts = clean.split(/(?<=[.!?।])\s+/u);
-  const chunks: string[] = [];
-  let current = '';
-  for (const part of parts) {
-    if ((current + ' ' + part).trim().length > max && current) { chunks.push(current.trim()); current = part; }
-    else current = `${current} ${part}`;
+  let best: SpeechSynthesisVoice | null = null;
+  let bestScore = -1;
+  for (const voice of voices) {
+    const score = voiceScore(voice, gender);
+    if (score > bestScore) { best = voice; bestScore = score; }
   }
-  if (current.trim()) chunks.push(current.trim());
+  return bestScore >= 0 ? best : null;
+}
+
+/**
+ * Calm, human pace (0.92). Pitch stays natural when the voice already matches the avatar; it is only nudged
+ * gently when the phone has a single Telugu voice of the other gender (big shifts sound robotic).
+ */
+export function voiceTone(gender: AvatarGender, voice?: SpeechSynthesisVoice | null) {
+  const name = voice?.name ?? '';
+  const matches = (gender === 'female' ? FEMALE_HINT : MALE_HINT).test(name);
+  const opposite = (gender === 'female' ? MALE_HINT : FEMALE_HINT).test(name);
+  if (matches) return { rate: 0.92, pitch: 1 };
+  if (gender === 'female') return { rate: 0.92, pitch: opposite ? 1.08 : 1.02 };
+  return { rate: 0.92, pitch: opposite ? 0.88 : 0.94 };
+}
+
+/** Cleans text for speaking: no markdown or symbols, and soft commas where a person would pause. */
+export function naturalSpeech(text: string) {
+  return text
+    .replace(/[*#_`>~|]/g, '')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/\s*[—–]\s*|\s+-\s+|…|\.\.\./g, ', ')
+    .replace(/\s*\n+\s*/g, '. ')
+    .replace(/\s*,\s*(,\s*)+/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * One utterance per sentence: the browser leaves a short natural pause between them, like a person taking a
+ * breath, and mobile browsers never cut long speech off. Very long sentences are split at commas.
+ */
+export function speechChunks(text: string, max = 180): string[] {
+  const parts = naturalSpeech(text).split(/(?<=[.!?।])\s+/u).filter(Boolean);
+  const chunks: string[] = [];
+  for (const part of parts) {
+    if (part.length <= max) { chunks.push(part); continue; }
+    let current = '';
+    for (const piece of part.split(/(?<=,)\s+/u)) {
+      if ((current + ' ' + piece).trim().length > max && current) { chunks.push(current.trim()); current = piece; }
+      else current = `${current} ${piece}`;
+    }
+    if (current.trim()) chunks.push(current.trim());
+  }
   return chunks.flatMap(chunk => chunk.length <= max ? [chunk] : chunk.match(new RegExp(`.{1,${max}}(\\s|$)`, 'gu')) ?? [chunk]);
 }

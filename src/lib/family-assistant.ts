@@ -1,4 +1,5 @@
 /** Shared (client + server) rules for the family voice assistant. */
+import type { FamilyAddress } from '@/lib/family-voice';
 
 export const FAMILY_INTENTS = ['service', 'return_vehicle', 'job', 'workers', 'referral', 'general'] as const;
 export type FamilyIntent = (typeof FAMILY_INTENTS)[number];
@@ -60,7 +61,7 @@ export function needsOwnPhoto({ customPhoto, text, aiPersonal }: { customPhoto: 
   return !customPhoto && (aiPersonal || personalTalkMatches(text).length > 0);
 }
 
-export const SAFETY_REPLY = 'అమ్మా, ఇలాంటి విషయాల్లో నేను సహాయం చేయలేను. ఏదైనా ప్రమాదం ఉంటే వెంటనే 100 (పోలీస్) లేదా 112 కి కాల్ చేయండి. నీ క్షేమమే మాకు ముఖ్యం.';
+export const SAFETY_REPLY = 'క్షమించండి, ఇలాంటి విషయాల్లో నేను సహాయం చేయలేను. ఏదైనా ప్రమాదం ఉంటే వెంటనే 100 (పోలీస్) లేదా 112 కి కాల్ చేయండి. మీ క్షేమమే మాకు ముఖ్యం.';
 
 export const REFERRAL_EXPLANATION = [
   'చాలా మంచి ప్రశ్న! గాయత్రి వన్‌లో సంపాదన ఇలా మొదలవుతుంది:',
@@ -95,8 +96,9 @@ export function newMemory(fact: string, existing: string[]): string | null {
 }
 
 /** The loving follow-up the avatar asks when the member comes back. */
-export function memoryFollowUp(fact: string, address: string) {
-  return `మొన్న నువ్వు చెప్పావు కదా ${address} — "${fact}". ఇప్పుడు ఎలా ఉంది? అంతా బాగుందా?`;
+export function memoryFollowUp(fact: string, address: FamilyAddress) {
+  const told = address.respectful ? 'మొన్న మీరు చెప్పారు కదా' : 'మొన్న నువ్వు చెప్పావు కదా';
+  return `${address.call}, ${told}, "${fact}". ఇప్పుడు ఎలా ఉంది? అంతా బాగుందా?`;
 }
 
 export const normalizePlace = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');

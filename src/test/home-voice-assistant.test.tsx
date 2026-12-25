@@ -14,7 +14,7 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 
 import { HomeScoreboard } from '@/components/HomeScoreboard';
-import { AVATAR_PHOTO, avatarFor, familyGreeting, speechChunks, pickVoice } from '@/lib/family-voice';
+import { AVATAR_PHOTO, avatarFor, familyAddress, familyGreeting, speechChunks, pickVoice, voiceTone } from '@/lib/family-voice';
 import { guessIntent, memoryFollowUp, needsOwnPhoto, newMemory, PHOTO_RULE_REPLY, placeMatches, safetyMatches, serviceMatches } from '@/lib/family-assistant';
 import { parseHomeScoreboard } from '@/lib/home-scoreboard';
 
@@ -56,17 +56,39 @@ describe('gender-based avatar and warm tone', () => {
     expect(avatarFor('other')).toBe('male');
     expect(avatarFor(null)).toBe('female');
   });
-  it('greets like family', () => {
-    expect(familyGreeting('male', 'Srinivas Rao')).toContain('Srinivas అన్నయ్య, బాగున్నావా?');
-    expect(familyGreeting('female')).toContain('తిన్నావా అమ్మా?');
+  it('greets men and transgender members respectfully with గారు, never అమ్మా / చెల్లి', () => {
+    expect(familyGreeting('male', 'రాజేంద్రప్రసాద్ బండారు')).toBe('రాజేంద్రప్రసాద్ గారు, బాగున్నారా? తిన్నారా? ఏం చేస్తున్నారు? చెప్పండి, మీకు ఏం కావాలి, నేను ఉన్నాను.');
+    expect(familyGreeting('other', 'Kiran')).toMatch(/^Kiran గారు, బాగున్నారా\? తిన్నారా\? ఏం చేస్తున్నారు\?/);
+    for (const greeting of [familyGreeting('male', 'Ravi'), familyGreeting('other', 'Kiran'), familyGreeting(null)]) {
+      expect(greeting).not.toMatch(/అమ్మా|చెల్లి|అన్నయ్య|నువ్వు|బాగున్నావా/);
+    }
   });
-  it('prefers a Telugu voice of the avatar gender', () => {
-    const voices = [{ lang: 'en-US', name: 'Samantha' }, { lang: 'te-IN', name: 'Google te-IN male' }, { lang: 'te-IN', name: 'Telugu Female (Shruti)' }] as SpeechSynthesisVoice[];
-    expect(pickVoice(voices, 'female')?.name).toBe('Telugu Female (Shruti)');
-    expect(pickVoice(voices, 'male')?.name).toBe('Google te-IN male');
+  it('greets women lovingly with అమ్మా', () => {
+    expect(familyGreeting('female', 'Lakshmi Devi')).toBe('Lakshmi అమ్మా, బాగున్నావా? తిన్నావా? ఏం చేస్తున్నావు? చెప్పు, నీకు ఏం కావాలి, నేను ఉన్నాను.');
+    expect(familyAddress('female', 'Lakshmi')).toEqual({ call: 'Lakshmi అమ్మా', respectful: false });
+    expect(familyAddress('male', 'Ravi')).toEqual({ call: 'Ravi గారు', respectful: true });
   });
-  it('splits long answers at sentence ends for smooth mobile speech', () => {
-    const chunks = speechChunks('అమ్మా బాగున్నావా? '.repeat(20), 60);
+  it('picks the most natural Google Telugu voice and skips robotic ones', () => {
+    const voices = [
+      { lang: 'en-US', name: 'Samantha', localService: true },
+      { lang: 'te-IN', name: 'eSpeak Telugu', localService: true },
+      { lang: 'te-IN', name: 'Telugu Female (Shruti)', localService: true },
+      { lang: 'te-IN', name: 'Google తెలుగు', localService: false },
+      { lang: 'te-IN', name: 'Microsoft Shruti Online (Natural) - Telugu (India)', localService: false },
+    ] as SpeechSynthesisVoice[];
+    expect(pickVoice(voices, 'female')?.name).toBe('Microsoft Shruti Online (Natural) - Telugu (India)');
+    expect(pickVoice(voices.slice(0, 4), 'male')?.name).toBe('Google తెలుగు');
+    expect(pickVoice([{ lang: 'en-US', name: 'Samantha' }, { lang: 'hi-IN', name: 'Google हिन्दी' }] as SpeechSynthesisVoice[], 'female')).toBeNull();
+  });
+  it('speaks at a calm 0.92 with a natural pitch', () => {
+    expect(voiceTone('female', { name: 'Telugu Female (Shruti)' } as SpeechSynthesisVoice)).toEqual({ rate: 0.92, pitch: 1 });
+    const male = voiceTone('male', { name: 'Google తెలుగు' } as SpeechSynthesisVoice);
+    expect(male.rate).toBe(0.92);
+    expect(male.pitch).toBeGreaterThanOrEqual(0.88);
+  });
+  it('pauses between sentences like a person and never cuts long speech', () => {
+    expect(speechChunks('రాజేంద్రప్రసాద్ గారు — బాగున్నారా? తిన్నారా? **ఏం** చేస్తున్నారు?')).toEqual(['రాజేంద్రప్రసాద్ గారు, బాగున్నారా?', 'తిన్నారా?', 'ఏం చేస్తున్నారు?']);
+    const chunks = speechChunks('అమ్మా బాగున్నావా, '.repeat(20), 60);
     expect(chunks.length).toBeGreaterThan(3);
     expect(chunks.every(chunk => chunk.length <= 60)).toBe(true);
   });
@@ -102,7 +124,8 @@ describe('personal family memory', () => {
     expect(newMemory(' ', known)).toBeNull();
   });
   it('asks about a remembered note lovingly', () => {
-    expect(memoryFollowUp('అబ్బాయి 10వ తరగతి పరీక్షలు రాస్తున్నాడు', 'అన్నయ్య')).toBe('మొన్న నువ్వు చెప్పావు కదా అన్నయ్య — "అబ్బాయి 10వ తరగతి పరీక్షలు రాస్తున్నాడు". ఇప్పుడు ఎలా ఉంది? అంతా బాగుందా?');
+    expect(memoryFollowUp('అబ్బాయి 10వ తరగతి పరీక్షలు రాస్తున్నాడు', familyAddress('male', 'Ravi'))).toBe('Ravi గారు, మొన్న మీరు చెప్పారు కదా, "అబ్బాయి 10వ తరగతి పరీక్షలు రాస్తున్నాడు". ఇప్పుడు ఎలా ఉంది? అంతా బాగుందా?');
+    expect(memoryFollowUp('పాప పెళ్లి', familyAddress('female', 'Lakshmi'))).toBe('Lakshmi అమ్మా, మొన్న నువ్వు చెప్పావు కదా, "పాప పెళ్లి". ఇప్పుడు ఎలా ఉంది? అంతా బాగుందా?');
   });
   it('uses the uploaded photos as the two avatars', () => {
     expect(AVATAR_PHOTO).toEqual({ female: '/images/avatar-female-face.jpg', male: '/images/avatar-male-face.jpg' });

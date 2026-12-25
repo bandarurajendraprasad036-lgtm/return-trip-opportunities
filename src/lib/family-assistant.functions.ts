@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { byAddress, familyAddress, type FamilyAddress } from '@/lib/family-voice';
 import {
   FAMILY_INTENTS, guessIntent, MEMORY_LIMIT, memoryFollowUp, needsOwnPhoto, newMemory, PHOTO_RULE_REPLY, placeMatches, REFERRAL_EXPLANATION, SAFETY_REPLY, safetyMatches, serviceMatches,
   type FamilyAction, type FamilyIntent, type FamilyReply, type ServiceContact,
@@ -65,9 +66,15 @@ const photoNote = (customPhoto: boolean) => customPhoto
   ? '\nThe member put their own photo of a loved one on you: you may talk warmly and personally like that loved one, but never obscene or sexual (then reply with a gentle refusal).'
   : '\nYou are shown with an official Gayatri One photo: you only give Gayatri One information and caring help. If the user tries romantic / lover talk, flirting or vulgar words, set personal_talk=true.';
 
-function instructions(member: Member | null, address: string, memories: string[] = [], customPhoto = false) {
+function addressRule(address: FamilyAddress) {
+  return address.respectful
+    ? `Address the user respectfully as "${address.call}" and ALWAYS use the respectful plural: మీరు, బాగున్నారా?, తిన్నారా?, ఏం చేస్తున్నారు?, చెప్పండి. Never call them అమ్మా, చెల్లి, అక్కా or అన్నయ్య, and never use నువ్వు / చెప్పు.`
+    : `Address the user lovingly as "${address.call}" with the warm singular: నువ్వు, బాగున్నావా?, తిన్నావా?, ఏం చేస్తున్నావు?, చెప్పు. Never call her అన్నయ్య or గారు.`;
+}
+
+function instructions(member: Member | null, address: FamilyAddress, memories: string[] = [], customPhoto = false) {
   return `You are "గాయత్రి" — the loving voice of the Gayatri One family app (Telangana / Andhra Pradesh). Speak ONLY Telugu (Telugu script).
-Tone: very warm, smooth and emotional, like a close family member meeting after many years. Address the user as "${address}"${member?.name ? ` (their name: ${member.name.split(' ')[0]})` : ''}. Use caring words naturally, e.g. "${address} బాగున్నావా?", "తిన్నావా ${address}?" — but keep answers short (1-4 sentences) so they sound good when spoken.
+Tone: very warm, smooth and emotional, like a close family member meeting after many years. ${addressRule(address)} Keep answers short (1-4 sentences) with commas where a person would pause, so they sound natural when spoken.
 Answer general questions (health tips, farming, studies, news basics, recipes, festivals, how-to) simply and correctly. If you do not know, say so gently. Never invent phone numbers, prices or promises. For health worries give only simple home care and lovingly ask them to see a doctor if it is serious or lasts more than 2 days (emergency: 108).
 For local requests the app does the work; your reply should only lovingly confirm what you understood (the app adds the result):
 - service number (plumber, mechanic, electrician, driver, mason...): extract category and town.
@@ -107,9 +114,9 @@ async function signedInMember(): Promise<Member | null> {
   return { id: data.user.id, name: profile?.full_name?.trim() ?? '', phone: profile?.phone ?? '', gender: profile?.gender ?? null, town: profile?.location?.trim() ?? '' };
 }
 
-const addressFor = (gender: string | null) => (gender === 'male' ? 'అన్నయ్య' : gender === 'female' ? 'చెల్లి' : 'అమ్మా');
+const addressFor = (member: Member | null) => familyAddress(member?.gender ?? null, member?.name);
 
-async function understand(member: Member | null, address: string, data: z.infer<typeof input>, memories: string[]): Promise<Understood | null> {
+async function understand(member: Member | null, address: FamilyAddress, data: z.infer<typeof input>, memories: string[]): Promise<Understood | null> {
   try {
     const { generateText, Output } = await import('ai');
     const result = await generateText({
@@ -179,10 +186,12 @@ export const askFamily = createServerFn({ method: 'POST' })
     if (!allow(visitor)) throw new Error('ASSISTANT_BUSY');
 
     const member = await signedInMember().catch(() => null);
-    const address = addressFor(member?.gender ?? null);
+    const form = addressFor(member);
+    const address = form.call;
+    const say = (loving: string, respectful: string) => byAddress(form, loving, respectful);
     const matched = safetyMatches(data.message);
     const memories = await loadMemories(member).catch(() => []);
-    const ai = await understand(member, address, data, memories);
+    const ai = await understand(member, form, data, memories);
     if (matched.length || ai?.unsafe) {
       await flagSafety(member, data.message, matched, !!ai?.unsafe).catch(error => console.error('safety flag failed', error));
       // The AI decides if a matching word was harmless (e.g. a theft victim); without the AI we stay careful.
@@ -202,30 +211,30 @@ export const askFamily = createServerFn({ method: 'POST' })
         return { reply: `${address}, ${REFERRAL_EXPLANATION}`, intent, action: { type: 'none' } };
       case 'service': {
         const category = ai?.category_te.trim() || ai?.category_en.trim() || '';
-        if (!category) return { reply: said || `${address}, ఏ పని వాళ్ళ నంబర్ కావాలో చెప్పు — ప్లంబర్, మెకానిక్, ఎలక్ట్రిషియన్…`, intent, action: { type: 'none' } };
-        if (!town) return { reply: `${address}, ఏ ఊరిలో ${category} కావాలో చెప్పు, వెంటనే చూస్తాను.`, intent, action: { type: 'none' } };
+        if (!category) return { reply: said || `${address}, ఏ పని వాళ్ళ నంబర్ కావాలో ${say('చెప్పు', 'చెప్పండి')}, ప్లంబర్, మెకానిక్, ఎలక్ట్రిషియన్.`, intent, action: { type: 'none' } };
+        if (!town) return { reply: `${address}, ఏ ఊరిలో ${category} కావాలో ${say('చెప్పు', 'చెప్పండి')}, వెంటనే చూస్తాను.`, intent, action: { type: 'none' } };
         const contacts = await findServices([ai?.category_te ?? '', ai?.category_en ?? ''], [ai?.town_te ?? '', ai?.town_en ?? '', member?.town ?? ''].filter(Boolean)).catch(() => []);
-        if (contacts.length) return { reply: `${address}, ఇదిగో ${town} లో ${category} నంబర్లు. జాగ్రత్తగా మాట్లాడు, ఏమైనా కావాలంటే నేను ఉన్నాను.`, intent, action: { type: 'services_found', contacts } };
+        if (contacts.length) return { reply: `${address}, ఇదిగో ${town} లో ${category} నంబర్లు. జాగ్రత్తగా ${say('మాట్లాడు', 'మాట్లాడండి')}, ఏమైనా కావాలంటే నేను ఉన్నాను.`, intent, action: { type: 'services_found', contacts } };
         return { reply: `${address}, ${town} లో ${category} నంబర్ ఇప్పుడు మా దగ్గర లేదు. గాయత్రి కుటుంబ సభ్యులను కన్సల్ట్ చేసి ఇప్పుడే మీకు నంబర్ ఇస్తాము.`, intent, action: { type: 'ask_town', category: category.slice(0, 40), town: town.slice(0, 80) } };
       }
       case 'return_vehicle': {
         const action = vehicleAction(ai, member);
-        if (action.type !== 'vehicle_bell') return { reply: `${address}, ఎక్కడ నుండి ఎక్కడికి వాహనం కావాలో చెప్పు — ఉదా: "హైదరాబాద్ నుండి మంచిర్యాలకు రేపు టాటా ఏసీ కావాలి".`, intent, action };
+        if (action.type !== 'vehicle_bell') return { reply: `${address}, ఎక్కడ నుండి ఎక్కడికి వాహనం కావాలో ${say('చెప్పు', 'చెప్పండి')}. ఉదా: "హైదరాబాద్ నుండి మంచిర్యాలకు రేపు టాటా ఏసీ కావాలి".`, intent, action };
         return { reply: `${address}, ${action.from} నుండి ${action.to} కి ${action.date} న ${action.vehicle}${action.tonnage ? ` (${action.tonnage})` : ''} కోసం గంట ఓకే చేస్తున్నాను. ఆ దారిలో వెళ్ళే డ్రైవర్లకు వెంటనే తెలుస్తుంది.`, intent, action };
       }
       case 'job':
       case 'workers': {
         const service = (ai?.category_te.trim() || ai?.category_en.trim() || (intent === 'job' ? 'ఉద్యోగం' : 'వర్కర్')).slice(0, 40);
-        if (!town) return { reply: `${address}, ఏ ఊరిలో ${intent === 'job' ? 'ఉద్యోగం' : 'వర్కర్లు'} కావాలో చెప్పు.`, intent, action: { type: 'none' } };
+        if (!town) return { reply: `${address}, ఏ ఊరిలో ${intent === 'job' ? 'ఉద్యోగం' : 'వర్కర్లు'} కావాలో ${say('చెప్పు', 'చెప్పండి')}.`, intent, action: { type: 'none' } };
         return {
           reply: intent === 'job'
-            ? `${address}, ${town} లో ${service} కోసం మన దగ్గర నమోదైన కంపెనీలకు ఇప్పుడే తెలియజేస్తున్నాను. ధైర్యంగా ఉండు, మంచి ఉద్యోగం వస్తుంది.`
+            ? `${address}, ${town} లో ${service} కోసం మన దగ్గర నమోదైన కంపెనీలకు ఇప్పుడే తెలియజేస్తున్నాను. ధైర్యంగా ${say('ఉండు', 'ఉండండి')}, మంచి ఉద్యోగం వస్తుంది.`
             : `${address}, ${town} లో మీ షాప్‌కి ${service} కావాలని నమోదైన వర్కర్లకు ఇప్పుడే తెలియజేస్తున్నాను.`,
           intent, action: { type: 'notify_providers', service, area: town.slice(0, 80) },
         };
       }
       default:
-        return { reply: said || `${address}, క్షమించు, ఇప్పుడు సరిగ్గా వినిపించలేదు. ఇంకోసారి చెప్తావా?`, intent: 'general', action: { type: 'none' } };
+        return { reply: said || `${address}, ${say('క్షమించు', 'క్షమించండి')}, ఇప్పుడు సరిగ్గా వినిపించలేదు. ఇంకోసారి ${say('చెప్తావా', 'చెప్తారా')}?`, intent: 'general', action: { type: 'none' } };
     }
   });
 
@@ -246,7 +255,7 @@ export const familyHello = createServerFn({ method: 'POST' }).handler(async (): 
   const note = data?.[0];
   if (!note) return { followUp: null };
   await supabaseAdmin.from('member_memories').update({ last_asked_at: new Date().toISOString() }).eq('id', note.id);
-  return { followUp: memoryFollowUp(note.fact, addressFor(member.gender)) };
+  return { followUp: memoryFollowUp(note.fact, addressFor(member)) };
 });
 
 /** "నా విషయాలు మర్చిపో": erases every family note of the signed-in member. */
