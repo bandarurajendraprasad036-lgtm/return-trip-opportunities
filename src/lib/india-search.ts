@@ -45,6 +45,13 @@ export function originalNumbers(places: SerperPlace[]): OriginalNumber[] {
   return kept.slice(0, 5);
 }
 
+/** The Serper key (40 hex characters), also when a whole link like "https://…?apiKey=<key>" was pasted. */
+export function serperKey(raw: string | undefined) {
+  const value = (raw ?? '').trim();
+  if (/^[0-9a-f]{40}$/i.test(value)) return value;
+  return value.match(/(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])/i)?.[0] ?? (value || null);
+}
+
 export const lookupKey = (category: string, town: string) => `${category.trim().toLowerCase()}|${town.trim().toLowerCase()}`.slice(0, 200);
 
 /** Calling link that works for mobiles (+91) and STD landlines (0…). */

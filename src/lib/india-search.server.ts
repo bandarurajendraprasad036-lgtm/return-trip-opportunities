@@ -1,4 +1,4 @@
-import { lookupKey, MISS_RETRY_DAYS, originalNumbers, SERPER_FREE_SEARCHES, type SerperPlace } from '@/lib/india-search';
+import { lookupKey, MISS_RETRY_DAYS, originalNumbers, SERPER_FREE_SEARCHES, serperKey, type SerperPlace } from '@/lib/india-search';
 
 /**
  * Tier 2: Google Business Profile numbers through Serper (google.serper.dev/places), saved to Supabase so the
@@ -6,7 +6,7 @@ import { lookupKey, MISS_RETRY_DAYS, originalNumbers, SERPER_FREE_SEARCHES, type
  * no key, used-up quota or any failure returns 0, and the town's 100-member alert (tier 3) takes over.
  */
 export async function searchGoogleBusiness(categoryEn: string, categoryTe: string, townEn: string, townTe: string) {
-  const key = process.env['SERPER_API_KEY']?.trim();
+  const key = serperKey(process.env['SERPER_API_KEY']);
   const category = (categoryEn || categoryTe).trim().slice(0, 60);
   const town = (townEn || townTe).trim().slice(0, 80);
   if (!key || category.length < 2 || town.length < 2) return 0;

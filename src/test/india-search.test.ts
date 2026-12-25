@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { indianPhone, isVirtualNumber, lookupKey, originalNumbers, SERPER_FREE_SEARCHES, telHref } from '@/lib/india-search';
+import { indianPhone, isVirtualNumber, lookupKey, originalNumbers, SERPER_FREE_SEARCHES, serperKey, telHref } from '@/lib/india-search';
 
 describe('All-India original number search', () => {
   it('normalises Indian mobiles and landlines', () => {
@@ -29,6 +29,13 @@ describe('All-India original number search', () => {
     expect(kept).toEqual([{ name: 'Sri Sai Plumbing Works', phone: '9848012345', address: 'Main Rd, Mancherial', placeCid: '1' }]);
     expect(isVirtualNumber('08045123456')).toBe(true);
     expect(isVirtualNumber('08736252525')).toBe(false);
+  });
+
+  it('reads the Serper key even from a pasted link', () => {
+    const key = 'a'.repeat(20) + '0123456789abcdef0123';
+    expect(serperKey(` ${key} `)).toBe(key);
+    expect(serperKey(`https://google.serper.dev/search?q=x&apiKey=${key}`)).toBe(key);
+    expect(serperKey('')).toBeNull();
   });
 
   it('treats aggregator-only results as not found', () => {
