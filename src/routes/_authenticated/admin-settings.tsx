@@ -37,7 +37,8 @@ export const Route = createFileRoute('/_authenticated/admin-settings')({
   component: AdminSettings,
 });
 
-const toggles: { key: keyof Pick<HomeSettings, 'showAdminChat' | 'showLocation' | 'showVehicles' | 'showJobs' | 'showServices' | 'showSharing'>; label: string }[] = [
+const toggles: { key: keyof Pick<HomeSettings, 'showOldBoxes' | 'showAdminChat' | 'showLocation' | 'showVehicles' | 'showJobs' | 'showServices' | 'showSharing'>; label: string }[] = [
+  { key: 'showOldBoxes', label: 'పాత పెద్ద బాక్స్‌లు (వాహనాలు, గంట, పని, సర్వీస్ ప్రొవైడర్) · Old big home boxes — OFF = క్లీన్ హోమ్' },
   { key: 'showAdminChat', label: 'అడ్మిన్ చాట్ పెట్టె · Admin chat box' },
   { key: 'showLocation', label: 'స్థానం మార్పు పెట్టె · Location box' },
   { key: 'showVehicles', label: 'వాహన ఎంపికలు · Vehicle choices' },

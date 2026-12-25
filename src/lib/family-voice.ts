@@ -95,9 +95,12 @@ export function pickVoice(voices: SpeechSynthesisVoice[], gender: AvatarGender, 
   return bestScore >= 0 ? best : null;
 }
 
+/** Most phones only have a female Telugu voice: the male avatar lowers it to 0.75 so it clearly sounds male. */
+export const MALE_FALLBACK_PITCH = 0.75;
+
 /**
- * Calm, human pace (0.92). Pitch stays natural when the voice already matches the avatar; it is only nudged
- * gently when the phone has a single Telugu voice of the other gender (big shifts sound robotic).
+ * Calm, human pace (0.92). Pitch stays natural when the voice already matches the avatar; a female avatar on a
+ * male voice is nudged up gently, a male avatar on any non-male voice goes down to a clear male 0.75.
  */
 export function voiceTone(gender: AvatarGender, voice?: SpeechSynthesisVoice | null) {
   const name = voice?.name ?? '';
@@ -105,7 +108,7 @@ export function voiceTone(gender: AvatarGender, voice?: SpeechSynthesisVoice | n
   const opposite = (gender === 'female' ? MALE_HINT : FEMALE_HINT).test(name);
   if (matches) return { rate: 0.92, pitch: 1 };
   if (gender === 'female') return { rate: 0.92, pitch: opposite ? 1.08 : 1.02 };
-  return { rate: 0.92, pitch: opposite ? 0.88 : 0.94 };
+  return { rate: 0.92, pitch: MALE_FALLBACK_PITCH };
 }
 
 /** Cleans text for speaking: no markdown or symbols, and soft commas where a person would pause. */

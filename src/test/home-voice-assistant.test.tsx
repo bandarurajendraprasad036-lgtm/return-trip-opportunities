@@ -80,11 +80,10 @@ describe('gender-based avatar and warm tone', () => {
     expect(pickVoice(voices.slice(0, 4), 'male')?.name).toBe('Google తెలుగు');
     expect(pickVoice([{ lang: 'en-US', name: 'Samantha' }, { lang: 'hi-IN', name: 'Google हिन्दी' }] as SpeechSynthesisVoice[], 'female')).toBeNull();
   });
-  it('speaks at a calm 0.92 with a natural pitch', () => {
+  it('speaks at a calm 0.92; the male avatar on a non-male voice drops to a clear 0.75', () => {
     expect(voiceTone('female', { name: 'Telugu Female (Shruti)' } as SpeechSynthesisVoice)).toEqual({ rate: 0.92, pitch: 1 });
-    const male = voiceTone('male', { name: 'Google తెలుగు' } as SpeechSynthesisVoice);
-    expect(male.rate).toBe(0.92);
-    expect(male.pitch).toBeGreaterThanOrEqual(0.88);
+    expect(voiceTone('male', { name: 'Google తెలుగు' } as SpeechSynthesisVoice)).toEqual({ rate: 0.92, pitch: 0.75 });
+    expect(voiceTone('male', { name: 'Microsoft Mohan Online (Natural)' } as SpeechSynthesisVoice)).toEqual({ rate: 0.92, pitch: 1 });
   });
   it('pauses between sentences like a person and never cuts long speech', () => {
     expect(speechChunks('రాజేంద్రప్రసాద్ గారు — బాగున్నారా? తిన్నారా? **ఏం** చేస్తున్నారు?')).toEqual(['రాజేంద్రప్రసాద్ గారు, బాగున్నారా?', 'తిన్నారా?', 'ఏం చేస్తున్నారు?']);

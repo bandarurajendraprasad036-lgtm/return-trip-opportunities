@@ -3,9 +3,10 @@ import { z } from 'zod';
 import { byAddress, familyAddress, type FamilyAddress, type MemberGender } from '@/lib/family-voice';
 import { callFor, FAMILY_LANGS, LANG_VOICE, line, PHOTO_RULE, type FamilyLang } from '@/lib/family-languages';
 import {
-  FAMILY_INTENTS, guessIntent, MEMORY_LIMIT, memoryFollowUp, needsDecency, needsOwnPhoto, newMemory, placeMatches, REFERRAL_EXPLANATION, SAFETY_REPLY, safetyMatches, serviceMatches,
+  FAMILY_INTENTS, guessIntent, MEMORY_LIMIT, memoryFollowUp, needsDecency, needsOwnPhoto, newMemory, placeMatches, placeStems, REFERRAL_EXPLANATION, SAFETY_REPLY, safetyMatches, serviceMatches,
   type FamilyIntent, type FamilyReply, type ServiceContact, type ShareGate, type VehicleBellAction,
 } from '@/lib/family-assistant';
+import { hasProfanity } from '@/lib/profanity';
 
 const MODEL = 'google/gemini-3.5-flash-lite';
 
@@ -92,7 +93,7 @@ function instructions(member: Member | null, address: FamilyAddress, memories: s
   return `You are "గాయత్రి" — the loving voice of the Gayatri One family app (India).
 Tone: very warm, smooth and emotional, like a close family member meeting after many years. Keep answers short (1-4 sentences) with commas where a person would pause, so they sound natural when spoken.
 ${languageRule(lang, member, address)}${customPhoto && customName ? `\nThe member named their own photo "${customName.replace(/["\n]/g, '')}".` : ''}
-Answer general questions (health tips, farming, studies, news basics, recipes, festivals, how-to) simply and correctly. If you do not know, say so gently. Never invent phone numbers, prices or promises. For health worries give only simple home care and lovingly ask them to see a doctor if it is serious or lasts more than 2 days (emergency: 108).
+Besides Gayatri One services, answer ANY good question fully and helpfully (health tips, farming, studies, general knowledge, history, science, money basics, recipes, festivals, devotion, how-to, advice) simply and correctly; never refuse a decent question. If you do not know, say so gently. Never invent phone numbers, prices or promises. For health worries give only simple home care and lovingly ask them to see a doctor if it is serious or lasts more than 2 days (emergency: 108).
 For local requests the app does the work; your reply should only lovingly confirm what you understood (the app adds the result):
 - service number (plumber, mechanic, electrician, driver, mason...): extract category and town.
 - return vehicle / goods vehicle ("హైదరాబాద్ నుండి మంచిర్యాలకు రేపు టాటా ఏసీ కావాలి"): extract from, to, date, vehicle, tonnage.
@@ -167,13 +168,34 @@ async function flagSafety(member: Member | null, transcript: string, matched: st
 
 const searchTerm = (value: string) => value.replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 40);
 
+const GENERIC_SERVICE = /^(సర్వీస్|సేవ|ప్రొవైడర్|సర్వీస్ ప్రొవైడర్|పని|వర్కర్|ఉద్యోగం|service|services|provider|service provider|work|worker|job|help)$/iu;
+
+/**
+ * A service nobody has listed yet ("మెరైన్ మెకానిక్") joins the admin's profession list, so providers can pick it
+ * and the town alert names it. Signed-in members only; generic or rude words are never added. true = newly added.
+ */
+async function addNewCategory(member: Member | null, nameTe: string, nameEn: string) {
+  const te = nameTe.trim().replace(/\s+/g, ' ').slice(0, 40);
+  const en = nameEn.trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (!member || Array.from(te || en).length < 3 || GENERIC_SERVICE.test(te) || GENERIC_SERVICE.test(en) || hasProfanity(te, en)) return false;
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { data: existing, error } = await supabaseAdmin.from('directory_professions').select('name_te, name_en, sort_order').limit(1000);
+  if (error || !existing) return false;
+  if (existing.some(row => serviceMatches(`${row.name_te ?? ''} ${row.name_en ?? ''}`, [te, en].filter(Boolean)))) return false;
+  const sortOrder = Math.max(0, ...existing.map(row => row.sort_order ?? 0)) + 1;
+  const { error: insertError } = await supabaseAdmin.from('directory_professions').insert({ name_te: te || en, name_en: en || te, sort_order: sortOrder });
+  if (insertError) { console.error('new category not added', insertError.message); return false; }
+  return true;
+}
+
 /** Published service listings in that town for that service, with the phone only where the provider shows it. */
 async function findServices(categories: string[], towns: string[]): Promise<ServiceContact[]> {
-  const terms = towns.map(searchTerm).filter(term => term.length > 1);
+  // Short stems, then the fuzzy sound match below: small spelling differences in the town still find the numbers.
+  const terms = placeStems(towns.map(searchTerm)).map(searchTerm).filter(term => term.length > 1);
   if (!terms.length || !categories.some(c => c.trim().length > 1)) return [];
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const { data, error } = await supabaseAdmin.from('service_profiles').select('user_id, display_name, service, category, town')
-    .eq('published', true).or(terms.map(term => `town.ilike.*${term}*`).join(',')).limit(200);
+    .eq('published', true).or(terms.map(term => `town.ilike.*${term}*`).join(',')).limit(500);
   if (error || !data) return [];
   const picked = data.filter(row => placeMatches(row.town ?? '', towns) && serviceMatches(`${row.service ?? ''} ${row.category ?? ''}`, categories)).slice(0, 5);
   if (!picked.length) return [];
@@ -239,9 +261,13 @@ export const askFamily = createServerFn({ method: 'POST' })
         if (!town) return reply(telugu(`${address}, ఏ ఊరిలో ${category} కావాలో ${say('చెప్పు', 'చెప్పండి')}, వెంటనే చూస్తాను.`));
         const categories = [ai?.category_te ?? '', ai?.category_en ?? ''].map(c => c.trim().slice(0, 40)).filter(Boolean);
         const towns = [ai?.town_te ?? '', ai?.town_en ?? '', member?.town ?? ''].map(t => t.trim().slice(0, 80)).filter(Boolean);
-        const listed = (await findServices(categories, towns).catch(() => [])).length;
-        const gate: ShareGate = { type: 'share_gate', kind: 'service', service: category.slice(0, 40), town: town.slice(0, 80), categories, towns, listed, vehicle: null };
-        return reply(line(lang, 'shareGate'), gate);
+        const [listed, added] = await Promise.all([
+          findServices(categories, towns).then(found => found.length).catch(() => 0),
+          addNewCategory(member, ai?.category_te ?? '', ai?.category_en ?? '').catch(() => false),
+        ]);
+        const gate: ShareGate = { type: 'share_gate', kind: 'service', service: category.slice(0, 40), town: town.slice(0, 80), categories, towns, listed, vehicle: null, newCategory: added };
+        const note = added && lang === 'te' ? `${address}, "${category}" మా లిస్టులో కొత్త సేవగా చేర్చాను. ${town} లోని 100 మంది సభ్యులను అడిగి నంబర్ తెప్పిస్తాను. ` : '';
+        return reply(`${note}${line(lang, 'shareGate')}`, gate);
       }
       case 'return_vehicle': {
         const vehicle = vehicleAction(ai, member);

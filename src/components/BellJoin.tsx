@@ -23,6 +23,7 @@ import { bellErrorMessage, isProfileRequired, retryBell } from '@/lib/bell-reque
 import { BellLiveBadge } from '@/components/BellLiveBadge';
 import { playTapBell } from '@/lib/bell';
 import { safeLocal } from '@/lib/safe-storage';
+import { clearVoiceSignup, readVoiceSignup, saveSpokenProfile } from '@/lib/voice-signup';
 import { useCompetitionEnabled } from '@/lib/use-public-settings';
 import { awardErrorMessage } from '@/lib/awards';
 import { BELL_VOTE_NOTICE, COMPETITION_BOARD_QUERY, RING_BELL_EVENT } from '@/lib/competition-boxes';
@@ -126,7 +127,11 @@ export function BellJoin({ children, redirectTo, autoRing = false, belowTitle }:
   /** Signed in: save the ring on the server first, then ask for the mobile only if the account has none. */
   const proceed = async () => {
     try {
-      const saved = await recordBell();
+      // Name, town and mobile told to the avatar by voice complete the registration with this ring.
+      const spoken = readVoiceSignup();
+      if (spoken) await saveSpokenProfile(spoken).catch(() => false);
+      const saved = await recordBell(spoken?.mobile || undefined);
+      if (spoken) { clearVoiceSignup(); void qc.invalidateQueries({ queryKey: ['me'] }); }
       if (!saved.mobile) { setStage('phone'); return; }
       await finish();
     } catch (error) {
