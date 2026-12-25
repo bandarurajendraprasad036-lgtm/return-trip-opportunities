@@ -157,10 +157,12 @@ describe('home page wiring', () => {
     expect(home).toContain('<HomeScoreboard />');
     expect(readFileSync('src/routes/competition.tsx', 'utf8')).toContain('<AwardsBox />');
   });
-  it('the bell redirects to the competition page; under "ఏది కావాలన్నా నన్ను అడుగు" the avatar box comes first, then the 9 buttons', () => {
-    expect(home).toContain('redirectTo="/competition"');
+  it('the home bell stays home, asks Allow for notifications + mic, then the avatar takes the details; avatar box first, then the 9 buttons', () => {
+    expect(home).toContain('<BellJoin voiceSignup ');
+    expect(home).not.toContain('redirectTo="/competition"');
     expect(home).toContain('belowTitle={<SafeSection name="home-ask"><HomeAsk /></SafeSection>}');
-    expect(bell).toContain("void navigate({ to: redirectTo, search: { ring: 1 } })");
+    expect(bell).toContain('navigator.mediaDevices.getUserMedia({ audio: true })');
+    expect(bell).toContain('window.dispatchEvent(new Event(BELL_SIGNUP_EVENT))');
     expect(bell).toContain('ఏది కావాలన్నా నన్ను అడుగు');
     const ask = readFileSync('src/components/HomeAsk.tsx', 'utf8');
     expect(ask.indexOf('<FamilyAvatarCard start={start} />')).toBeGreaterThan(-1);

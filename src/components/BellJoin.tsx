@@ -23,7 +23,7 @@ import { bellErrorMessage, isProfileRequired, retryBell } from '@/lib/bell-reque
 import { BellLiveBadge } from '@/components/BellLiveBadge';
 import { playTapBell } from '@/lib/bell';
 import { safeLocal } from '@/lib/safe-storage';
-import { clearVoiceSignup, readVoiceSignup, saveSpokenProfile } from '@/lib/voice-signup';
+import { BELL_SIGNUP_EVENT, clearVoiceSignup, missingSteps, readVoiceSignup, saveSpokenProfile, VOICE_LOGIN_EVENT, VOICE_REGISTERED_EVENT } from '@/lib/voice-signup';
 import { useCompetitionEnabled } from '@/lib/use-public-settings';
 import { awardErrorMessage } from '@/lib/awards';
 import { BELL_VOTE_NOTICE, COMPETITION_BOARD_QUERY, RING_BELL_EVENT } from '@/lib/competition-boxes';
@@ -43,8 +43,13 @@ async function recordBell(mobile?: string): Promise<BellRecord> {
  * Bell → sign in (Gmail or WhatsApp OTP) → ring saved → mobile number (typed number counts straight away,
  * no waiting for an OTP) → voting popup with every competition box.
  */
-export function BellJoin({ children, redirectTo, autoRing = false, belowTitle, actionRow = true, foundingOffer = true }: {
+export function BellJoin({ children, redirectTo, voiceSignup = false, autoRing = false, belowTitle, actionRow = true, foundingOffer = true }: {
   children?: React.ReactNode;
+  /**
+   * Home page: the tap rings the bell and asks Allow for notifications and the mic, then the avatar below takes
+   * name → mobile → work → town by voice and saves the account. Stays on this page (no competition page).
+   */
+  voiceSignup?: boolean;
   /** The "గంట కొట్టండి / install" button row; the home page follows the admin's switch. */
   actionRow?: boolean;
   /** The founding offer banner for guests; the home page follows the admin's switch. */
@@ -145,6 +150,21 @@ export function BellJoin({ children, redirectTo, autoRing = false, belowTitle, a
 
   const click = async () => {
     markHomeBellRung(me?.id); setTouched(true); playTapBell();
+    if (voiceSignup) {
+      // Both permissions are asked during this tap (browsers only allow it then): notifications, then the mic.
+      void activate();
+      const mic = navigator.mediaDevices?.getUserMedia
+        ? navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => stream.getTracks().forEach(track => track.stop())).catch(() => {})
+        : Promise.resolve();
+      if (!me || missingSteps(true, me.profile).length) {
+        // Allow pressed (or refused): the avatar opens the mic and asks the details one after another.
+        void mic.then(() => window.dispatchEvent(new Event(BELL_SIGNUP_EVENT)));
+        return;
+      }
+      if (competitionOn) toast.info(BELL_VOTE_NOTICE, { id: 'bell-vote-notice', duration: 6000 });
+      await proceed();
+      return;
+    }
     if (redirectTo) {
       // Notifications can only be asked for during this tap; the rest continues on the competition page.
       void activate();
@@ -167,6 +187,19 @@ export function BellJoin({ children, redirectTo, autoRing = false, belowTitle, a
     window.addEventListener(RING_BELL_EVENT, onRing);
     return () => window.removeEventListener(RING_BELL_EVENT, onRing);
   }, []);
+
+  const latestActivate = useRef(activate);
+  latestActivate.current = activate;
+  // Voice registration finished: notifications and push for the new account (Allow was already given on the tap).
+  // If a new account could not be made, the normal login box finishes it with the spoken details.
+  useEffect(() => {
+    if (!voiceSignup) return;
+    const onRegistered = () => { void latestActivate.current(); void qc.invalidateQueries({ queryKey: ['me'] }); };
+    const onLogin = () => setStage('login');
+    window.addEventListener(VOICE_REGISTERED_EVENT, onRegistered);
+    window.addEventListener(VOICE_LOGIN_EVENT, onLogin);
+    return () => { window.removeEventListener(VOICE_REGISTERED_EVENT, onRegistered); window.removeEventListener(VOICE_LOGIN_EVENT, onLogin); };
+  }, [voiceSignup, qc]);
 
   // Arrived from the home bell: once we know who is signed in, continue the same flow (no second tap needed).
   const continued = useRef(false);

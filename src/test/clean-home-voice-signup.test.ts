@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_HOME_SETTINGS, parseHomeSettings } from '@/lib/home-settings';
 import { placeMatches, placeSkeleton, placeStems } from '@/lib/family-assistant';
-import { cleanSpoken, missingSteps, parseMobile, SIGNUP_ASK } from '@/lib/voice-signup';
+import { BELL_FIRST, cleanSpoken, isRequestNotAnswer, missingSteps, parseMobile, SIGNUP_ASK, signupDoneLine } from '@/lib/voice-signup';
 import { googleVoice } from '@/lib/family-languages';
 import { QUICK_PILLS } from '@/lib/quick-pills';
 
@@ -56,13 +56,26 @@ describe('town matching with small spelling differences', () => {
 });
 
 describe('voice registration', () => {
-  it('asks name, town and mobile in order, only for what is missing', () => {
-    expect(missingSteps(false, null)).toEqual(['name', 'town', 'mobile']);
-    expect(missingSteps(true, { full_name: 'రమేష్', location: 'మంచిర్యాల', phone: '9876543210' })).toEqual([]);
-    expect(missingSteps(true, { full_name: 'రమేష్', location: '', phone: null })).toEqual(['town', 'mobile']);
-    expect(SIGNUP_ASK.name('')).toBe('నమస్కారం అండీ, చెప్పండి మీ పేరు ఏం పేరండి?');
-    expect(SIGNUP_ASK.town('రమేష్')).toBe('సరే రమేష్ గారు, మీ ఊరు లేదా ఏరియా పేరు చెప్పండి?');
-    expect(SIGNUP_ASK.mobile('')).toContain('మొబైల్ నంబర్ చెప్పండి మరియు పైన ఉన్న గంట (Bell) కొట్టండి');
+  it('bell first, then name → mobile → work → town, only for what is missing', () => {
+    expect(BELL_FIRST).toBe('నమస్కారం అండి! ముందుగా పైన ఉన్న గంట (🔔) కొట్టి Allow నొక్కండి — ఆ తర్వాత మీ పేరు ఏమిటో చెప్పండి?');
+    expect(missingSteps(false, null)).toEqual(['name', 'mobile', 'category', 'town']);
+    expect(missingSteps(true, { full_name: 'రమేష్', location: 'మంచిర్యాల', phone: '9876543210', work_category: 'డ్రైవర్' })).toEqual([]);
+    expect(missingSteps(true, { full_name: 'రమేష్', location: '', phone: null })).toEqual(['mobile', 'category', 'town']);
+    expect(SIGNUP_ASK.mobile('రమేష్')).toBe('ధన్యవాదాలు రమేష్ గారు! ఇప్పుడు మీ మొబైల్ నంబర్ చెప్పండి?');
+    expect(SIGNUP_ASK.category('')).toBe('మీరు ఏం పని చేస్తారు? (డ్రైవర్/వెహికల్ ఓనర్, ప్లంబర్, ఎలక్ట్రీషియన్, షాప్ ఓనర్, లేదా ఉద్యోగం కావాలా?)');
+    expect(SIGNUP_ASK.town('')).toBe('మీ ఊరు / ఏరియా ఏది?');
+    expect(signupDoneLine('రమేష్')).toBe('మీ వివరాలు నమోదయ్యాయి రమేష్ గారు! ఇప్పుడు మీకు ఏం కావాలన్నా నన్ను అడగండి!');
+    // "ఉద్యోగం కావాలి" is the answer to the work question, not a new request.
+    expect(isRequestNotAnswer('ఉద్యోగం కావాలి', 'category')).toBe(false);
+    expect(isRequestNotAnswer('మంచిర్యాలలో ప్లంబర్ నంబర్ కావాలి', 'name')).toBe(true);
+  });
+
+  it('saves the account without an OTP but never opens another account by a spoken number', () => {
+    const signup = readFileSync('src/lib/voice-signup.ts', 'utf8');
+    expect(signup).toContain('supabase.auth.signInAnonymously(');
+    expect(signup).not.toMatch(/signInAnonymously\(\{[^}]*phone/);
+    expect(signup).toContain("supabase.rpc('record_my_bell', { _mobile: draft.mobile })");
+    expect(signup).toContain('if (taken && created) await supabase.auth.signOut()');
   });
 
   it('understands spoken names, towns and mobile numbers', () => {
