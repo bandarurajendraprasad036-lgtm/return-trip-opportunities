@@ -43,6 +43,8 @@ export const Route = createFileRoute("/")({
 function Index() {
   const { ready: profileReady, me } = useProfileAccess();
   const { data: homeSettings = DEFAULT_HOME_SETTINGS } = useHomeSettings();
+  const sections = homeSettings.sections;
+  const listingsOn = sections.areaBox || sections.pioneerBox || sections.helpVideo || sections.routeSearch || sections.customCategories || homeSettings.showOldBoxes;
   const [devotional, setDevotional] = useState(0);
   const [day, setDay] = useState("");
   useEffect(() => {
@@ -70,7 +72,7 @@ function Index() {
           </div>
         </div>
         <p className="mt-2 text-center font-serif text-4xl font-extrabold text-gold">GAYATRI ONE</p>
-        <div className="pt-3 empty:hidden"><SafeSection name="setup-guide"><SetupGuide /></SafeSection></div>
+        {sections.setupGuide && <div className="pt-3 empty:hidden"><SafeSection name="setup-guide"><SetupGuide /></SafeSection></div>}
         <div className="relative">
           <div className="absolute left-0 top-2 z-10 flex max-w-[34%] flex-col items-start gap-2">
             {me?.isAdmin === true && (
@@ -81,7 +83,7 @@ function Index() {
             <SafeSection name="admin-chat"><AssistantPill /></SafeSection>
           </div>
           <div className="absolute right-0 top-2 z-10 max-w-[34%]"><WhatsAppPill /></div>
-          {profileReady ? <BellJoin redirectTo="/competition" belowTitle={<SafeSection name="home-ask"><HomeAsk /></SafeSection>}>
+          {profileReady ? <BellJoin redirectTo="/competition" actionRow={sections.bellActions} foundingOffer={sections.foundingOffer} belowTitle={<SafeSection name="home-ask"><HomeAsk /></SafeSection>}>
             <img key={day} src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత చెక్కిన బంగారు గుడి గంట · Gayatri Mata engraved gold temple bell" className="home-engraved-bell" width={768} height={768} onError={event => { const el = event.currentTarget; const tried = (el.dataset["tried"] ?? "").split("|").filter(Boolean); const next = devotionalFallback(el.src, [mata, mataGreen, mataIvory], devotional, tried); if (next) { el.dataset["tried"] = [...tried, el.src].join("|"); el.src = next; } else el.style.visibility = "hidden"; }} />
           </BellJoin> : <img src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత బంగారు గంట" className="home-engraved-bell" width={768} height={768} />}
         </div>
@@ -89,22 +91,27 @@ function Index() {
         {!profileReady && <div className="pt-3"><SafeSection name="home-ask"><HomeAsk /></SafeSection></div>}
 
         {/* Competition details, prizes, Top 20 and referral offers live on /competition; only this line stays here. */}
-        <div className="pt-3 empty:hidden"><SafeSection name="home-scoreboard"><HomeScoreboard /></SafeSection></div>
+        {sections.scoreboard && <div className="pt-3 empty:hidden"><SafeSection name="home-scoreboard"><HomeScoreboard /></SafeSection></div>}
 
-        <SafeSection name="daily-welcome"><DailyWelcome /></SafeSection>
+        {sections.welcomeCards && <SafeSection name="daily-welcome"><DailyWelcome /></SafeSection>}
       </section>
-      <section className="space-y-2 px-4 pb-6 pt-0">
-        <SafeSection name="jobs-offer"><JobsOfferBanner withActions /></SafeSection>
-        <SafeSection name="listings">{profileReady ? <HomeListings today={day} settings={homeSettings} /> : <GuestCategories />}</SafeSection>
-        <SafeSection name="about-videos"><AboutVideos /></SafeSection>
-        <SafeSection name="reels"><ReelsFeed preview /></SafeSection>
-        <SafeSection name="announcements"><HomeAnnouncements /></SafeSection>
-        <Button asChild variant="secondary" size="xl" className="w-full">
-          <Link to="/auth">ప్రారంభించండి · Get Started</Link>
-        </Button>
-        <Button asChild variant="ghost" className="w-full">
-          <Link to="/feed">ఇప్పటికే అకౌంట్ ఉంది? Open app</Link>
-        </Button>
+      {/* Every block below follows the admin's Home Sections Master ON/OFF switches. */}
+      <section className="flex flex-col gap-2 px-4 pb-6 pt-0">
+        {sections.jobsOffer && <SafeSection name="jobs-offer"><JobsOfferBanner withActions /></SafeSection>}
+        {profileReady
+          ? listingsOn && <SafeSection name="listings"><HomeListings today={day} settings={homeSettings} /></SafeSection>
+          : sections.guestCategories && <SafeSection name="listings"><GuestCategories /></SafeSection>}
+        {(sections.video1 || sections.video2) && <SafeSection name="about-videos"><AboutVideos show={[sections.video1, sections.video2]} /></SafeSection>}
+        {sections.reels && <SafeSection name="reels"><ReelsFeed preview /></SafeSection>}
+        {sections.announcements && <SafeSection name="announcements"><HomeAnnouncements /></SafeSection>}
+        {sections.getStarted && <>
+          <Button asChild variant="secondary" size="xl" className="w-full">
+            <Link to="/auth">ప్రారంభించండి · Get Started</Link>
+          </Button>
+          <Button asChild variant="ghost" className="w-full">
+            <Link to="/feed">ఇప్పటికే అకౌంట్ ఉంది? Open app</Link>
+          </Button>
+        </>}
       </section>
       <ResponsibilityNotice />
       <DesignFooter />

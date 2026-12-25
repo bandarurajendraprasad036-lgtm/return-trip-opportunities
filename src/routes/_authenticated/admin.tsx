@@ -38,6 +38,7 @@ import { InviteWhatsApp } from "@/components/InviteWhatsApp";
 import { AdminWhatsAppCampaigns, CAMPAIGNS_QUERY, scheduleWhatsAppCampaign } from "@/components/AdminWhatsAppCampaigns";
 import { ADMIN_WHATSAPP_DEFAULT_MESSAGE } from "@/lib/bulk-contacts";
 import { AdminListDeletes } from "@/components/AdminListDeletes";
+import { AdminHomeSections } from "@/components/AdminHomeSections";
 import { sendAdminWhatsApp } from "@/lib/whatsapp-notify";
 import { AdminListsEditor } from "@/components/AdminListsEditor";
 import { AdminPlacesEditor } from "@/components/AdminPlacesEditor";
@@ -419,6 +420,7 @@ function Admin() {
       </section>
       </AdminFold>
       </AdminFoldSearch>
+      <AdminHomeSections />
     </div>
   );
 }

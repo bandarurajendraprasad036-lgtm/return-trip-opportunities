@@ -43,8 +43,12 @@ async function recordBell(mobile?: string): Promise<BellRecord> {
  * Bell → sign in (Gmail or WhatsApp OTP) → ring saved → mobile number (typed number counts straight away,
  * no waiting for an OTP) → voting popup with every competition box.
  */
-export function BellJoin({ children, redirectTo, autoRing = false, belowTitle }: {
+export function BellJoin({ children, redirectTo, autoRing = false, belowTitle, actionRow = true, foundingOffer = true }: {
   children?: React.ReactNode;
+  /** The "గంట కొట్టండి / install" button row; the home page follows the admin's switch. */
+  actionRow?: boolean;
+  /** The founding offer banner for guests; the home page follows the admin's switch. */
+  foundingOffer?: boolean;
   /** Home page: the tap rings the bell and goes straight to the competition page, which finishes the flow. */
   redirectTo?: '/competition';
   /** Competition page opened by the home bell: continue (sign in → mobile → vote) here; votes are on the page itself. */
@@ -185,13 +189,13 @@ export function BellJoin({ children, redirectTo, autoRing = false, belowTitle }:
       {children ?? <Bell className="size-16" />}
     </Button>
     <p className="flex justify-center"><BellLiveBadge /></p>
-    <p className="text-center text-2xl font-extrabold text-gold">ఏది కావాలన్నా గంట కొట్టు</p>
+    <p className="bell-title text-balance px-3 py-1 text-center font-extrabold text-gold">ఏది కావాలన్నా గంట కొట్టు</p>
     {belowTitle ?? (competitionOn && <p className="text-pretty px-2 text-center text-base font-bold leading-relaxed">{BELL_VOTE_NOTICE}</p>)}
-    <div className="home-action-row" aria-label="గంట కింద ఎంపికలు">
+    {actionRow && <div className="home-action-row" aria-label="గంట కింద ఎంపికలు">
       <Button variant="outline" className={`home-action ${touched || homeRung ? '' : 'homeRow-reminder'}`} onClick={() => void click()}><Bell className="size-5" /><span>గంట కొట్టండి</span></Button>
       <InstallButton homeRow remind />
-    </div>
-    {!me && <FoundingOfferBanner />}
+    </div>}
+    {foundingOffer && !me && <FoundingOfferBanner />}
 
     <Dialog open={stage !== null} onOpenChange={value => { if (!value) setStage(null); }}>
       <DialogContent className="top-2 max-h-[min(85svh,calc(var(--keyboard-safe-height,100svh)-1rem))] translate-y-0 overflow-y-auto overscroll-contain pb-40 sm:top-[50%] sm:translate-y-[-50%]">

@@ -116,6 +116,9 @@
 :root, .dark {
   --royal: #000000;
   --gold: #ffc107;
+  /* Metallic gold of the voice search box (#D4AF37) on matte black. */
+  --gold-metal: #d4af37;
+  --matte: #0d0d0d;
   --rose-gold: var(--gold);
   --bell-yellow: var(--gold);
   --on-royal: #ffffff;
@@ -311,8 +314,14 @@ html[lang="ur"] p, html[lang="ur"] label { unicode-bidi: plaintext; }
 .avatar-waves[data-state="speaking"]::after { animation: avatar-wave 1.6s ease-out .8s infinite; }
 .avatar-waves[data-state="listening"]::before { border-color: var(--live); animation: avatar-wave 1.2s ease-out infinite; }
 .avatar-waves[data-state="speaking"] img, .avatar-waves[data-state="listening"] img { box-shadow: 0 0 0 3px var(--gold), 0 0 28px 6px color-mix(in srgb, var(--gold) 55%, transparent); }
-.quick-pills { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-.quick-pills::-webkit-scrollbar { display: none; }
+/* Telugu vowel signs sit above and below the line: a roomy line-height and fluid size so they are never clipped. */
+.bell-title { font-size: clamp(1.25rem, 6.2vw, 1.75rem); line-height: 1.6; overflow: visible; overflow-wrap: anywhere; }
+/* Voice search: matte black with a glowing metallic-gold border and mic. */
+.gold-search { background: var(--matte); border-color: var(--gold-metal); color: var(--gold-metal); box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold-metal) 35%, transparent), 0 0 14px color-mix(in srgb, var(--gold-metal) 45%, transparent); }
+.gold-search:focus-within { box-shadow: 0 0 0 2px var(--gold-metal), 0 0 22px color-mix(in srgb, var(--gold-metal) 65%, transparent); }
+.gold-search input { color: var(--gold-metal); caret-color: var(--gold-metal); }
+.gold-search input::placeholder { color: color-mix(in srgb, var(--gold-metal) 75%, transparent); opacity: 1; }
+.gold-search-mic { background: var(--gold-metal); color: var(--matte); box-shadow: 0 0 12px color-mix(in srgb, var(--gold-metal) 80%, transparent); }
 .avatar-bars { display: flex; align-items: flex-end; gap: 3px; height: 18px; }
 .avatar-bars span { width: 4px; height: 30%; border-radius: 2px; background: var(--gold); }
 .avatar-bars[data-on="true"] span { animation: avatar-bar .9s ease-in-out infinite; }
