@@ -33,7 +33,7 @@ const member = () => { state.me = { id: 'owner', profile: { referral_code: 'OWN1
 describe('home bell: ring, mobile, then vote', () => {
   it('shows "ring + give your mobile or the vote does not count" directly under the main heading', () => {
     render(<BellJoin />);
-    const heading = screen.getByText('ఏది కావాలన్నా గంట కొట్టు');
+    const heading = screen.getByText('ఏది కావాలన్నా నన్ను అడుగు');
     expect(heading.nextElementSibling?.textContent).toBe(BELL_VOTE_NOTICE);
   });
   it('a signed-out visitor sees the notice and the Google + WhatsApp OTP login', () => {

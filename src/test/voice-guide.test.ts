@@ -48,6 +48,23 @@ describe('avatar 3-step mic conversation', () => {
     const card = readFileSync('src/components/FamilyAvatarCard.tsx', 'utf8');
     expect(card).toContain('if (thanks && !gated && outcome?.ok)');
     expect(card).toContain(': thanks && found.length ? GUIDE_THANKS');
-    expect(card).toContain("if (start.mode === 'voice' && voice.canListen) await guideHello();");
+    expect(card).toContain("if (next.mode === 'voice' && voice.canListen) await guideHello();");
+    // Half a second after the greeting the mic opens by itself.
+    expect(card).toContain('await new Promise(resolve => setTimeout(resolve, REOPEN_MIC_MS));');
+  });
+
+  it('a driver asking for a return load rings the old vehicle bell as owner', async () => {
+    const { guideKind, nextGuide } = await import('@/lib/voice-guide');
+    const { isDriverOffer } = await import('@/lib/family-assistant');
+    const said = 'నేను మంచిర్యాల నుండి హైదరాబాద్ పోతున్నా, రిటర్న్ లోడ్ కావాలి';
+    expect(isDriverOffer(said)).toBe(true);
+    expect(isDriverOffer('నాకు రిటర్న్ వాహనం కావాలి')).toBe(false);
+    expect(guideKind(said)).toBe('load');
+    expect(nextGuide({ step: 'kind' }, said)).toEqual({ send: said });
+    expect(nextGuide({ step: 'kind' }, 'రిటర్న్ లోడ్ కావాలి')).toMatchObject({ state: { step: 'details', kind: 'load' } });
+    expect(nextGuide({ step: 'details', kind: 'load' }, 'మంచిర్యాల నుండి హైదరాబాద్')).toEqual({ send: 'నేను మంచిర్యాల నుండి హైదరాబాద్ పోతున్నా, రిటర్న్ లోడ్ కావాలి' });
+    const actions = readFileSync('src/lib/family-actions.ts', 'utf8');
+    expect(actions).toContain("const role = action.role ?? 'customer';");
+    expect(actions).toContain("supabase.rpc('ring_vehicle_demand_on_date'");
   });
 });

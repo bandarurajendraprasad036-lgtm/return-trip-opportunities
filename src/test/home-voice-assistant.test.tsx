@@ -157,11 +157,20 @@ describe('home page wiring', () => {
     expect(home).toContain('<HomeScoreboard />');
     expect(readFileSync('src/routes/competition.tsx', 'utf8')).toContain('<AwardsBox />');
   });
-  it('the bell redirects to the competition page, and the search bar replaces the vote notice', () => {
+  it('the bell redirects to the competition page; under "ఏది కావాలన్నా నన్ను అడుగు" the avatar box comes first, then the 9 buttons', () => {
     expect(home).toContain('redirectTo="/competition"');
     expect(home).toContain('belowTitle={<SafeSection name="home-ask"><HomeAsk /></SafeSection>}');
     expect(bell).toContain("void navigate({ to: redirectTo, search: { ring: 1 } })");
-    expect(readFileSync('src/components/HomeAsk.tsx', 'utf8')).toContain('placeholder="మీకు ఏది కావాలో అడగండి..."');
+    expect(bell).toContain('ఏది కావాలన్నా నన్ను అడుగు');
+    const ask = readFileSync('src/components/HomeAsk.tsx', 'utf8');
+    expect(ask.indexOf('<FamilyAvatarCard start={start} />')).toBeGreaterThan(-1);
+    expect(ask.indexOf('<FamilyAvatarCard')).toBeLessThan(ask.indexOf('QUICK_PILLS.map'));
+    const card = readFileSync('src/components/FamilyAvatarCard.tsx', 'utf8');
+    expect(card).toContain('placeholder="ఇక్కడ టైప్ చేసి అడగండి..."');
+    expect(card).toContain('మైక్ అనుమతి ఇవ్వండి · Allow mic');
+    // Photo and voice choices only for admins.
+    expect(card).toContain('{isAdmin && <button type="button" onClick={() => setPhotoOpen(true)}');
+    expect(card).toContain('{isAdmin && <div role="radiogroup"');
   });
   it('uses free voices only: browser speech, or Azure Neural on the free tier through the server', () => {
     const voice = readFileSync('src/lib/use-family-voice.ts', 'utf8') + readFileSync('src/lib/family-voice.ts', 'utf8');

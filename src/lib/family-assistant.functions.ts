@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { byAddress, familyAddress, type FamilyAddress, type MemberGender } from '@/lib/family-voice';
 import { callFor, FAMILY_LANGS, LANG_VOICE, line, PHOTO_RULE, type FamilyLang } from '@/lib/family-languages';
 import {
-  FAMILY_INTENTS, guessIntent, MEMORY_LIMIT, memoryFollowUp, needsDecency, needsOwnPhoto, newMemory, placeMatches, placeStems, REFERRAL_EXPLANATION, SAFETY_REPLY, safetyMatches, serviceMatches,
+  FAMILY_INTENTS, guessIntent, isDriverOffer, MEMORY_LIMIT, memoryFollowUp, needsDecency, needsOwnPhoto, newMemory, placeMatches, placeStems, REFERRAL_EXPLANATION, SAFETY_REPLY, safetyMatches, serviceMatches,
   type FamilyIntent, type FamilyReply, type ServiceContact, type ShareGate, type VehicleBellAction,
 } from '@/lib/family-assistant';
 import { hasProfanity } from '@/lib/profanity';
@@ -22,7 +22,7 @@ const input = z.object({
 }).strict();
 
 const understood = z.object({
-  intent: z.enum(FAMILY_INTENTS).describe('service = wants a local service person / phone number (plumber, mechanic, electrician, driver...); return_vehicle = needs a vehicle / return trip between two places; job = wants a job; workers = needs workers for a shop / business; referral = asks how referral earnings work; general = anything else'),
+  intent: z.enum(FAMILY_INTENTS).describe('service = wants a local service person / phone number (plumber, mechanic, electrician, driver...); return_vehicle = needs a vehicle / return trip between two places, OR a driver / vehicle owner going between two places who needs a (return) load; job = wants a job; workers = needs workers for a shop / business; referral = asks how referral earnings work; general = anything else'),
   unsafe: z.boolean().describe('true only if the user wants to commit or plan an illegal act, theft, violence, terrorism, drugs or anything anti-national. A victim asking for help is NOT unsafe.'),
   personal_talk: z.boolean().describe('true if the user tries romantic / lover talk or flirting with YOU (love you, be my girlfriend / boyfriend, kiss, marry me, darling), or uses vulgar, obscene or sexual words. Normal family warmth ("అమ్మా బాగున్నావా", "thank you అక్కా") and questions about their own spouse or wedding are NOT.'),
   category_te: z.string().describe('service / job / worker type in Telugu, e.g. ప్లంబర్; empty if none'),
@@ -217,13 +217,13 @@ async function findServices(categories: string[], towns: string[]): Promise<Serv
   return [...members, ...business].slice(0, 5);
 }
 
-function vehicleAction(ai: Understood | null, member: Member | null): VehicleBellAction | null {
+function vehicleAction(ai: Understood | null, member: Member | null, role: 'owner' | 'customer' = 'customer'): VehicleBellAction | null {
   const from = ai?.from_place.trim() || member?.town || '';
   const to = ai?.to_place.trim() ?? '';
   if (!from || !to) return null;
   const today = todayIst();
   const date = /^\d{4}-\d{2}-\d{2}$/.test(ai?.trip_date ?? '') && ai!.trip_date >= today && ai!.trip_date <= addDays(today, 365) ? ai!.trip_date : today;
-  return { type: 'vehicle_bell', from: from.slice(0, 80), to: to.slice(0, 80), date, vehicle: (ai?.vehicle.trim() || 'వాహనం').slice(0, 40), tonnage: ai?.tonnage.trim().slice(0, 30) || null };
+  return { type: 'vehicle_bell', from: from.slice(0, 80), to: to.slice(0, 80), date, vehicle: (ai?.vehicle.trim() || 'వాహనం').slice(0, 40), tonnage: ai?.tonnage.trim().slice(0, 30) || null, role };
 }
 
 /** Home voice assistant: warm Telugu answers, local numbers, return-vehicle bells, jobs / workers, referral help. */
@@ -256,7 +256,8 @@ export const askFamily = createServerFn({ method: 'POST' })
     }
     if (member && ai?.memory.trim() && !matched.length && !ai.personal_talk && !ai.indecent) await rememberFact(member, ai.memory, memories).catch(error => console.error('memory save failed', error));
 
-    const intent: FamilyIntent = ai?.intent ?? guessIntent(data.message);
+    const driverOffer = isDriverOffer(data.message);
+    const intent: FamilyIntent = driverOffer ? 'return_vehicle' : ai?.intent ?? guessIntent(data.message);
     const town = ai?.town_te.trim() || ai?.town_en.trim() || member?.town || '';
     // Fixed Telugu wording for Telugu; in other languages the AI's own answer asks for what is missing.
     const telugu = (text: string) => (lang === 'te' ? text : said || text);
@@ -288,7 +289,8 @@ export const askFamily = createServerFn({ method: 'POST' })
         return reply(`${note}${line(lang, 'shareGate')}`, gate);
       }
       case 'return_vehicle': {
-        const vehicle = vehicleAction(ai, member);
+        const vehicle = vehicleAction(ai, member, driverOffer ? 'owner' : 'customer');
+        if (!vehicle && driverOffer) return reply(telugu(`${address}, మీ వాహనం ఏ ఊరి నుండి ఏ ఊరికి వెళ్తుందో ${say('చెప్పు', 'చెప్పండి')}. ఉదా: "మంచిర్యాల నుండి హైదరాబాద్ పోతున్నా, రిటర్న్ లోడ్ కావాలి".`));
         if (!vehicle) return reply(telugu(`${address}, ఎక్కడ నుండి ఎక్కడికి వాహనం కావాలో ${say('చెప్పు', 'చెప్పండి')}. ఉదా: "హైదరాబాద్ నుండి మంచిర్యాలకు రేపు టాటా ఏసీ కావాలి".`));
         const categories = [vehicle.vehicle, ai?.vehicle ?? '', 'vehicle', 'వాహనం'].map(c => c.trim().slice(0, 40)).filter(Boolean);
         const listed = (await findServices(categories, [vehicle.from]).catch(() => [])).length;

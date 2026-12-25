@@ -53,7 +53,7 @@ export function BellJoin({ children, redirectTo, autoRing = false, belowTitle, a
   redirectTo?: '/competition';
   /** Competition page opened by the home bell: continue (sign in → mobile → vote) here; votes are on the page itself. */
   autoRing?: boolean;
-  /** Shown under "ఏది కావాలన్నా గంట కొట్టు" in place of the vote notice (the home search bar). */
+  /** Shown under "ఏది కావాలన్నా నన్ను అడుగు" in place of the vote notice (the home avatar box + quick buttons). */
   belowTitle?: React.ReactNode;
 }) {
   const { data: me, isPending: meLoading } = useMe();
@@ -189,7 +189,7 @@ export function BellJoin({ children, redirectTo, autoRing = false, belowTitle, a
       {children ?? <Bell className="size-16" />}
     </Button>
     <p className="flex justify-center"><BellLiveBadge /></p>
-    <p className="bell-title text-balance px-3 py-1 text-center font-extrabold text-gold">ఏది కావాలన్నా గంట కొట్టు</p>
+    <h2 className="bell-title text-balance px-3 py-1 text-center font-extrabold text-gold">ఏది కావాలన్నా నన్ను అడుగు</h2>
     {belowTitle ?? (competitionOn && <p className="text-pretty px-2 text-center text-base font-bold leading-relaxed">{BELL_VOTE_NOTICE}</p>)}
     {actionRow && <div className="home-action-row" aria-label="గంట కింద ఎంపికలు">
       <Button variant="outline" className={`home-action ${touched || homeRung ? '' : 'homeRow-reminder'}`} onClick={() => void click()}><Bell className="size-5" /><span>గంట కొట్టండి</span></Button>

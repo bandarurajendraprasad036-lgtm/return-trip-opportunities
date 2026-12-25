@@ -31,9 +31,12 @@ export async function runFamilyAction(action: FamilyAction, signedIn: boolean): 
     }
     if (action.type === 'vehicle_bell') {
       // "గంట ఓకే": the bell is rung straight away for the member as a customer needing this vehicle.
-      const vehicle = vehicleBellLabel(action.tonnage ? `${action.vehicle} (${action.tonnage})` : action.vehicle, 'customer');
+      // Same bell as the vehicle page: a driver wanting a return load rings it as "వాహన ఓనర్", everyone else as customer.
+      const role = action.role ?? 'customer';
+      const vehicle = vehicleBellLabel(action.tonnage ? `${action.vehicle} (${action.tonnage})` : action.vehicle, role);
       await retryBell(() => supabase.rpc('ring_vehicle_demand_on_date', { _date: action.date, _category: 'returns', _from: action.from, _to: action.to, _vehicle: vehicle, _name_consent: false }));
       void import('@/components/VehicleDemandBell').then(({ alertRouteOwners }) => alertRouteOwners(action.from, action.to)).catch(() => {});
+      if (role === 'owner') return { say: 'గంట ఓకే అయింది! మీ దారిలో లోడ్ కావాల్సిన వాళ్ళకు మీ వాహనం కనిపిస్తుంది. వాళ్ళు స్పందించగానే మీకు తెలుస్తుంది.', ok: true, link: { to: '/bell-board', label: 'గంట జాబితా చూడండి' } };
       return { say: 'గంట ఓకే అయింది! ఆ దారిలో వెళ్ళే డ్రైవర్లకు తెలియజేశాం. వాళ్ళు స్పందించగానే మీకు తెలుస్తుంది.', ok: true, link: { to: '/bell-board', label: 'గంట జాబితా చూడండి' } };
     }
     if (action.type === 'notify_providers') {

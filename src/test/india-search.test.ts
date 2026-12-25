@@ -70,7 +70,9 @@ describe('two-way voice turn', () => {
     expect(card).toContain('setTimeout(() => { if (handsFree.current && !busy.current) void talk(true); }, REOPEN_MIC_MS)');
   });
 
-  it('keeps a mini assistant bar on the home while the card is closed', () => {
-    expect(readFileSync('src/components/HomeAsk.tsx', 'utf8')).toContain('<AssistantMiniBar onOpen=');
+  it('keeps the assistant box always open on the home (it never disappears)', () => {
+    const ask = readFileSync('src/components/HomeAsk.tsx', 'utf8');
+    expect(ask).toContain('<FamilyAvatarCard start={start} />');
+    expect(ask).not.toContain('onClose');
   });
 });
