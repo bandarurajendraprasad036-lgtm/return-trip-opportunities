@@ -1,16 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { naturalSpeech, pickVoice, speechChunks, speechRecognitionClass, voiceTone, type AvatarGender, type Recognition } from '@/lib/family-voice';
+import { naturalSpeech, pickVoice, speechChunks, voiceTone, type AvatarGender } from '@/lib/family-voice';
 import { LANG_VOICE, type FamilyLang } from '@/lib/family-languages';
+import { canRecord, recordSpeech } from '@/lib/voice-recorder';
+
+export { MIC_DENIED, NO_SPEECH_MS, SILENCE_MS } from '@/lib/voice-recorder';
 
 export type VoiceState = 'idle' | 'speaking' | 'listening' | 'thinking';
 
-const LISTEN_MS = 10_000;
-/** Words heard, then this much silence: the turn is over. */
-export const SILENCE_MS = 1500;
-/** After stopping the mic, answer at most this long later even if the browser never sends "end". */
-const END_WAIT_MS = 700;
 /** Pause between the avatar's last word and the mic reopening, so the phone frees its audio for the mic. */
 export const REOPEN_MIC_MS = 500;
+
+/** One audio element, unlocked by the first tap, so iPhone also plays answers that arrive later from the server. */
+let sharedPlayer: HTMLAudioElement | null = null;
+const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+function player() {
+  if (!sharedPlayer && typeof Audio !== 'undefined') sharedPlayer = new Audio();
+  return sharedPlayer;
+}
+function unlockAudio() {
+  const element = player();
+  if (!element || element.dataset['unlocked']) return;
+  element.dataset['unlocked'] = '1';
+  element.src = SILENT_WAV;
+  void element.play().catch(() => { delete element.dataset['unlocked']; });
+}
 
 /** No voice for the avatar's language: any Telugu, then Indian English, then English voice, so a reply is always heard. */
 export function anyIndianVoice(voices: SpeechSynthesisVoice[]) {
@@ -19,23 +32,16 @@ export function anyIndianVoice(voices: SpeechSynthesisVoice[]) {
     ?? voices.find(voice => lang(voice).startsWith('en')) ?? voices[0] ?? null;
 }
 
-const MIC_ERRORS: Record<string, string> = {
-  'not-allowed': 'మైక్ అనుమతి ఇవ్వండి: బ్రౌజర్ పైన తాళం గుర్తు నొక్కి Microphone → Allow చేయండి',
-  'service-not-allowed': 'మైక్ అనుమతి ఇవ్వండి: బ్రౌజర్ పైన తాళం గుర్తు నొక్కి Microphone → Allow చేయండి',
-  'audio-capture': 'మైక్ దొరకలేదు. ఫోన్ మైక్ వేరే యాప్ వాడుతుందేమో చూడండి',
-  network: 'ఇంటర్నెట్ లేదు. ఇంటర్నెట్ ఆన్ చేసి మళ్ళీ నొక్కండి',
-};
-
 const CLIENT_CACHE_LIMIT = 60;
 const clientAudio = new Map<string, Promise<{ audio: string | null; configured: boolean }>>();
 
-/** Neural audio for this text, from this session's cache when it was already said or fetched ahead. */
+/** Server voice (/api/tts) for this text, from this session's cache when it was already said or fetched ahead. */
 function neuralAudio(text: string, lang: FamilyLang, voice: AvatarGender) {
   const key = `${lang}|${voice}|${text}`;
   const cached = clientAudio.get(key);
   if (cached) return cached;
-  const request = import('@/lib/neural-voice.functions')
-    .then(({ speakNeural }) => speakNeural({ data: { text: text.slice(0, 1000), lang, voice } }))
+  const request = fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: text.slice(0, 1000), lang, voice }) })
+    .then(async response => { if (!response.ok) throw new Error(`tts ${response.status}`); return await response.json() as { audio: string | null; configured: boolean }; })
     .then(result => { if (!result.audio) clientAudio.delete(key); return result; })
     .catch(error => { clientAudio.delete(key); throw error; });
   clientAudio.set(key, request);
@@ -44,33 +50,43 @@ function neuralAudio(text: string, lang: FamilyLang, voice: AvatarGender) {
 }
 
 /**
- * The avatar's voice in the member's language: Microsoft Neural voice through the server when Azure is set up,
- * otherwise the most natural free browser voice. Listens with the browser's speech recognition in that language.
+ * The avatar's voice in the member's language: the phone's own voice when it has one for that language, otherwise
+ * the server voice (/api/tts). Listens by recording with MediaRecorder and turning it into text on the server
+ * (/api/transcribe), which works the same on every Android and iPhone browser.
  */
 export function useFamilyVoice(gender: AvatarGender, lang: FamilyLang) {
   const [state, setState] = useState<VoiceState>('idle');
   const [heard, setHeard] = useState('');
   const voices = useRef<SpeechSynthesisVoice[]>([]);
-  const recognition = useRef<Recognition | null>(null);
+  /** Ends the current recording: true = send what was said, false = throw it away. */
+  const endRecording = useRef<((send: boolean) => void) | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   const neuralOff = useRef(false);
   const speakRun = useRef(0);
   const pending = useRef<(() => void) | null>(null);
   const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window;
-  const canListen = typeof window !== 'undefined' && !!speechRecognitionClass();
+  const canListen = canRecord();
 
   useEffect(() => {
-    if (!canSpeak) return;
-    const load = () => { voices.current = window.speechSynthesis.getVoices(); };
+    // iPhone only plays sound started by a tap: the first tap anywhere unlocks the avatar's audio.
+    window.addEventListener('pointerdown', unlockAudio, { once: true, capture: true });
+    const load = () => { voices.current = canSpeak ? window.speechSynthesis.getVoices() : []; };
     load();
-    window.speechSynthesis.addEventListener('voiceschanged', load);
+    if (canSpeak) window.speechSynthesis.addEventListener('voiceschanged', load);
     return () => {
-      window.speechSynthesis.removeEventListener('voiceschanged', load);
-      window.speechSynthesis.cancel();
+      window.removeEventListener('pointerdown', unlockAudio, { capture: true });
+      if (canSpeak) { window.speechSynthesis.removeEventListener('voiceschanged', load); window.speechSynthesis.cancel(); }
       audio.current?.pause();
-      recognition.current?.abort();
+      endRecording.current?.(false);
     };
   }, [canSpeak]);
+
+  /** The phone has its own voice for this language (Android usually has Telugu; iPhone does not). */
+  const phoneHasVoice = useCallback((speakLang: FamilyLang) => {
+    if (!canSpeak) return false;
+    const list = voices.current.length ? voices.current : window.speechSynthesis.getVoices();
+    return !!pickVoice(list, gender, speakLang);
+  }, [canSpeak, gender]);
 
   const stopSpeaking = useCallback(() => {
     speakRun.current += 1;
@@ -125,81 +141,60 @@ export function useFamilyVoice(gender: AvatarGender, lang: FamilyLang) {
     };
     const limit = setTimeout(finish, 8000 + clean.length * 160);
     pending.current = finish;
-    // The phone's own voice answers at once; the server voice is only for phones that cannot speak at all.
-    if (canSpeak || neuralOff.current) { browserSpeak(clean, speakLang, run, finish); return; }
+    // The phone's own voice answers at once when it has this language; otherwise the server voice (/api/tts).
+    if ((canSpeak && phoneHasVoice(speakLang)) || neuralOff.current) { browserSpeak(clean, speakLang, run, finish); return; }
     void (async () => {
       try {
         const result = await neuralAudio(clean, speakLang, gender);
         if (!result.configured) neuralOff.current = true;
-        if (!result.audio || run !== speakRun.current) throw new Error('no neural audio');
-        const player = new Audio(result.audio);
-        audio.current = player;
-        player.onended = finish;
-        player.onerror = () => browserSpeak(clean, speakLang, run, finish);
-        await player.play();
+        if (!result.audio || run !== speakRun.current) throw new Error('no server audio');
+        const element = player() ?? new Audio();
+        audio.current = element;
+        element.onended = finish;
+        element.onerror = () => browserSpeak(clean, speakLang, run, finish);
+        element.src = result.audio;
+        await element.play();
       } catch {
         if (run === speakRun.current) browserSpeak(clean, speakLang, run, finish);
         else finish();
       }
     })();
-  }), [browserSpeak, canSpeak, gender, lang]);
+  }), [browserSpeak, canSpeak, gender, lang, phoneHasVoice]);
 
   /** Fetches a likely next line (next greeting, share rule) ahead, so it plays the moment it is needed. */
   const prefetch = useCallback((text: string, speakLang: FamilyLang = lang) => {
     const clean = naturalSpeech(text);
-    if (clean && !canSpeak && !neuralOff.current) void neuralAudio(clean, speakLang, gender).then(result => { if (!result.configured) neuralOff.current = true; }).catch(() => {});
-  }, [canSpeak, gender, lang]);
+    if (clean && !phoneHasVoice(speakLang) && !neuralOff.current) void neuralAudio(clean, speakLang, gender).then(result => { if (!result.configured) neuralOff.current = true; }).catch(() => {});
+  }, [gender, lang, phoneHasVoice]);
 
-  const stopListening = useCallback(() => { recognition.current?.stop(); }, []);
+  /** Mic tapped again while recording: stop now and send what was said. */
+  const stopListening = useCallback(() => { endRecording.current?.(true); }, []);
+  /** "ఆపండి": stop and throw the recording away. */
+  const cancelListening = useCallback(() => { endRecording.current?.(false); }, []);
 
-  /** Listens once in the member's language; resolves with what was said ('' if nothing). Rejects on mic errors. */
-  const listen = useCallback(() => new Promise<string>((resolve, reject) => {
-    const Speech = speechRecognitionClass();
-    if (!Speech) { reject(new Error('ఈ బ్రౌజర్‌లో మైక్ పని చేయదు. Chrome లో gayatrione.com తెరవండి, లేదా టైప్ చేసి అడగండి')); return; }
+  /**
+   * Records one turn and returns what was said as text ('' if nothing). Stops after 3 s with no speech, 1.5 s of
+   * silence after speaking, a second tap, or 15 s. Rejects with a clear message when the mic cannot open.
+   */
+  const listen = useCallback(async (): Promise<string> => {
+    if (!canRecord()) throw new Error('ఈ బ్రౌజర్‌లో మైక్ పని చేయదు. కింద టైప్ చేసి అడగండి, నేను మాట్లాడి జవాబిస్తాను.');
     stopSpeaking();
-    recognition.current?.abort();
-    const listener = new Speech();
-    let text = '';
-    let failed: string | null = null;
-    let settled = false;
-    let silence: ReturnType<typeof setTimeout> | undefined;
-    let endWait: ReturnType<typeof setTimeout> | undefined;
-    listener.lang = LANG_VOICE[lang].locale;
-    listener.interimResults = true;
-    listener.continuous = false;
-    listener.maxAlternatives = 1;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer); clearTimeout(silence); clearTimeout(endWait);
-      if (recognition.current === listener) recognition.current = null;
-      setState(current => (current === 'listening' ? 'idle' : current));
-      if (failed && !text) reject(new Error(failed)); else resolve(text);
-    };
-    // Android Chrome often fires "end" late or never after the last words: stop the mic, then answer without waiting.
-    const wrapUp = () => {
-      if (settled) return;
-      try { listener.stop(); } catch { /* already stopped */ }
-      clearTimeout(endWait);
-      endWait = setTimeout(finish, END_WAIT_MS);
-    };
-    listener.onresult = event => {
-      text = Array.from(event.results).map(result => result[0]?.transcript ?? '').join(' ').replace(/\s+/g, ' ').trim();
-      setHeard(text);
-      const final = Array.from(event.results).some(result => result.isFinal);
-      clearTimeout(silence);
-      if (final && text) { wrapUp(); return; }
-      // Words heard but no final result yet: 1.5 seconds of silence ends the turn.
-      if (text) silence = setTimeout(wrapUp, SILENCE_MS);
-    };
-    listener.onerror = event => { if (event.error !== 'no-speech' && event.error !== 'aborted') failed = MIC_ERRORS[event.error] ?? 'వినిపించలేదు. మైక్ నొక్కి మళ్ళీ చెప్పండి'; };
-    const timer = setTimeout(wrapUp, LISTEN_MS);
-    listener.onend = finish;
-    recognition.current = listener;
+    endRecording.current?.(false);
     setHeard('');
-    setState('listening');
-    try { listener.start(); } catch { settled = true; clearTimeout(timer); setState('idle'); reject(new Error('మైక్ మొదలు కాలేదు. మళ్ళీ నొక్కండి')); }
-  }), [lang, stopSpeaking]);
+    try {
+      const text = await recordSpeech(lang, {
+        onReady: end => { endRecording.current = end; },
+        onPhase: phase => {
+          if (phase === 'idle') { endRecording.current = null; setState(current => (current === 'listening' || current === 'thinking' ? 'idle' : current)); }
+          else setState(phase);
+        },
+      });
+      setHeard(text);
+      return text;
+    } finally {
+      endRecording.current = null;
+    }
+  }, [lang, stopSpeaking]);
 
-  return { state, setState, heard, setHeard, speak, prefetch, stopSpeaking, listen, stopListening, canSpeak, canListen };
+  return { state, setState, heard, setHeard, speak, prefetch, stopSpeaking, listen, stopListening, cancelListening, canSpeak, canListen };
 }

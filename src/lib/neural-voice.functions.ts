@@ -85,19 +85,43 @@ async function googleSpeech(data: Speech, key: string, voiceName: string) {
  */
 export const speakNeural = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => input.parse(data))
-  .handler(async ({ data }): Promise<{ audio: string | null; configured: boolean }> => {
+  .handler(async ({ data }) => {
+    const { getRequestHeader } = await import('@tanstack/react-start/server');
+    const visitor = (getRequestHeader('x-real-ip') ?? getRequestHeader('x-forwarded-for')?.split(',')[0] ?? 'unknown').trim().slice(0, 64);
+    return synthesizeVoice(data, visitor);
+  });
+
+export const parseSpeech = (data: unknown) => input.parse(data);
+
+/** AI Gateway voice when neither Google nor Azure is set up, so every phone (iPhone too) hears the avatar. */
+async function gatewayVoice(data: Speech, visitor: string) {
+  const cache = cacheKey(data.text, data.lang, `gateway-${data.voice}`);
+  const remembered = cachedAudio(cache);
+  if (remembered) return { audio: remembered, configured: true };
+  if (!allow(visitor, data.text.length)) return { audio: null, configured: true };
+  try {
+    const { gatewaySpeech } = await import('@/lib/voice-server');
+    const audio = await gatewaySpeech(data.text, data.lang, data.voice);
+    keepAudio(cache, audio);
+    return { audio, configured: true };
+  } catch (error) {
+    console.error('gateway voice unavailable', error instanceof Error ? error.message : error);
+    return { audio: null, configured: true };
+  }
+}
+
+/** Server only (used by speakNeural and /api/tts). */
+export async function synthesizeVoice(data: Speech, visitor: string): Promise<{ audio: string | null; configured: boolean }> {
     const googleKey = process.env['GOOGLE_TTS_API_KEY']?.trim();
     const googleName = googleKey ? googleVoice(data.lang, data.voice) : null;
     const key = process.env['AZURE_SPEECH_KEY'];
     const region = process.env['AZURE_SPEECH_REGION']?.trim();
     const azure = !!key && !!region && /^[a-z0-9]+$/i.test(region);
-    if (!googleName && !azure) return { audio: null, configured: false };
+    if (!googleName && !azure) return gatewayVoice(data, visitor);
     const voiceName = googleName ?? neuralVoice(data.lang, data.voice);
     const cache = cacheKey(data.text, data.lang, voiceName);
     const remembered = cachedAudio(cache);
     if (remembered) return { audio: remembered, configured: true };
-    const { getRequestHeader } = await import('@tanstack/react-start/server');
-    const visitor = (getRequestHeader('x-real-ip') ?? getRequestHeader('x-forwarded-for')?.split(',')[0] ?? 'unknown').trim().slice(0, 64);
     if (!allow(visitor, data.text.length)) return { audio: null, configured: true };
     if (googleName && googleKey) {
       try {
@@ -129,4 +153,4 @@ export const speakNeural = createServerFn({ method: 'POST' })
       console.error('neural voice unavailable', error instanceof Error ? error.message : error);
       return { audio: null, configured: true };
     }
-  });
+}

@@ -16,7 +16,7 @@ import { GREETING_COUNT, isFamilyLang, line, shareMessage, variedGreeting, type 
 import type { ActionOutcome } from '@/lib/family-actions';
 import { useLanguage } from '@/lib/language';
 import { useMe } from '@/lib/session';
-import { REOPEN_MIC_MS, useFamilyVoice } from '@/lib/use-family-voice';
+import { MIC_DENIED, REOPEN_MIC_MS, useFamilyVoice } from '@/lib/use-family-voice';
 import { telHref } from '@/lib/india-search';
 import { setVoiceChoice, useVoiceChoice } from '@/lib/voice-choice';
 import { GUIDE_THANKS, guideGreeting, nextGuide, type GuideState } from '@/lib/voice-guide';
@@ -25,8 +25,8 @@ type Turn = { role: 'user' | 'assistant'; content: string };
 
 const STATUS: Record<string, string> = {
   speaking: 'మాట్లాడుతున్నాను…',
-  listening: 'వింటున్నాను… చెప్పండి',
-  thinking: 'ఆలోచిస్తున్నాను…',
+  listening: 'వింటున్నాను... మాట్లాడాక ఆపడానికి మళ్ళీ నొక్కండి',
+  thinking: 'విన్నాను, ఆలోచిస్తున్నాను…',
   idle: 'మైక్ నొక్కి మాట్లాడండి',
 };
 
@@ -310,24 +310,17 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
     } catch (failure) {
       handsFree.current = false;
       const message = failure instanceof Error ? failure.message : 'మైక్ పని చేయలేదు';
-      // Mic permission blocked: a clear "allow" button, and the typing box right here keeps the talk going.
-      if (message.includes('మైక్ అనుమతి')) { setMicBlocked(true); typeBox.current?.focus(); }
+      // Only a real "denied" permission shows the allow button; the typing box right here keeps the talk going.
+      if (message === MIC_DENIED) { setMicBlocked(true); typeBox.current?.focus(); }
       setError(message);
     }
   };
 
-  /** Asks the phone for the mic again (works when the block was only "ask"), then listens. */
-  const allowMic = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.getTracks().forEach(track => track.stop());
-      setMicBlocked(false);
-      setError('');
-      void talk();
-    } catch {
-      setError('మైక్ ఇంకా బ్లాక్‌లో ఉంది: బ్రౌజర్ పైన తాళం గుర్తు నొక్కి Microphone → Allow చేసి పేజీ రీలోడ్ చేయండి. అప్పటివరకు కింద టైప్ చేసి అడగండి.');
-      typeBox.current?.focus();
-    }
+  /** Asks the phone for the mic again and listens; the warning only comes back if it is still denied. */
+  const allowMic = () => {
+    setMicBlocked(false);
+    setError('');
+    void talk();
   };
 
   /** Typed in the avatar box: answered by voice at once, like a spoken question. */
@@ -342,6 +335,8 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
 
   /** Mic in the box: continues a conversation already going, otherwise starts with the greeting. */
   const micTap = () => {
+    // Second tap while recording: stop and send what was said.
+    if (voice.state === 'listening') { voice.stopListening(); return; }
     if (guide.current || signupSteps.current.length || handsFree.current) { void talk(); return; }
     void begin({ id: Date.now(), mode: 'voice', text: '' });
   };
@@ -380,7 +375,7 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
     } catch { toast.error('ఇప్పుడు కుదరలేదు. మళ్ళీ ప్రయత్నించండి'); }
   };
 
-  const stop = () => { handsFree.current = false; voice.stopSpeaking(); voice.stopListening(); };
+  const stop = () => { handsFree.current = false; voice.stopSpeaking(); voice.cancelListening(); };
   const state = voice.state;
   const active = state === 'speaking' || state === 'listening';
   const shareHref = gate && typeof window !== 'undefined'
@@ -454,8 +449,11 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
       <MicOff className="size-5" aria-hidden="true" />మైక్ అనుమతి ఇవ్వండి · Allow mic
     </Button>}
     <div className="flex items-center gap-2">
-      <Button type="button" onClick={micTap} disabled={state === 'thinking' || state === 'listening'} className="min-h-12 flex-1 gap-2 bg-gold text-base font-bold text-royal hover:bg-gold">
-        <Mic className="size-5" aria-hidden="true" />{state === 'listening' ? 'వింటున్నాను…' : 'మాట్లాడండి'}
+      <Button type="button" onClick={micTap} disabled={state === 'thinking'} aria-pressed={state === 'listening'}
+        className="min-h-12 flex-1 gap-2 whitespace-normal bg-gold text-base font-bold text-royal hover:bg-gold">
+        {state === 'listening'
+          ? <><span className="size-3 shrink-0 animate-pulse rounded-full bg-destructive" aria-hidden="true" />వింటున్నాను... ఆపడానికి నొక్కండి</>
+          : <><Mic className="size-5" aria-hidden="true" />మాట్లాడండి</>}
       </Button>
       {(active || handsFree.current) && <Button type="button" variant="outline" onClick={stop} className="min-h-12 gap-2 border-gold text-gold"><Square className="size-4" aria-hidden="true" />ఆపండి</Button>}
     </div>

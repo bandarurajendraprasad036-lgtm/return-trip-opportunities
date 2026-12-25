@@ -36,6 +36,8 @@ import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authen
 import { Route as AuthenticatedServiceProfileRouteImport } from './routes/_authenticated/service-profile'
 import { Route as AuthenticatedVehicleDemandsRouteImport } from './routes/_authenticated/vehicle-demands'
 import { Route as ApiSendWhatsappRouteImport } from './routes/api/send-whatsapp'
+import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
+import { Route as ApiTtsRouteImport } from './routes/api/tts'
 import { Route as AuthCallbackRouteImport } from './routes/auth_.callback'
 import { Route as CategoriesIdRouteImport } from './routes/categories.$id'
 import { Route as CronPushDispatchRouteImport } from './routes/cron/push-dispatch'
@@ -183,6 +185,16 @@ const ApiSendWhatsappRoute = ApiSendWhatsappRouteImport.update({
   path: '/api/send-whatsapp',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTranscribeRoute = ApiTranscribeRouteImport.update({
+  id: '/api/transcribe',
+  path: '/api/transcribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTtsRoute = ApiTtsRouteImport.update({
+  id: '/api/tts',
+  path: '/api/tts',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth_/callback',
   path: '/auth/callback',
@@ -251,6 +263,8 @@ export interface FileRoutesByFullPath {
   '/service-profile': typeof AuthenticatedServiceProfileRoute
   '/vehicle-demands': typeof AuthenticatedVehicleDemandsRoute
   '/api/send-whatsapp': typeof ApiSendWhatsappRoute
+  '/api/transcribe': typeof ApiTranscribeRoute
+  '/api/tts': typeof ApiTtsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/categories/$id': typeof CategoriesIdRoute
   '/cron/push-dispatch': typeof CronPushDispatchRoute
@@ -287,6 +301,8 @@ export interface FileRoutesByTo {
   '/service-profile': typeof AuthenticatedServiceProfileRoute
   '/vehicle-demands': typeof AuthenticatedVehicleDemandsRoute
   '/api/send-whatsapp': typeof ApiSendWhatsappRoute
+  '/api/transcribe': typeof ApiTranscribeRoute
+  '/api/tts': typeof ApiTtsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/categories/$id': typeof CategoriesIdRoute
   '/cron/push-dispatch': typeof CronPushDispatchRoute
@@ -325,6 +341,8 @@ export interface FileRoutesById {
   '/_authenticated/service-profile': typeof AuthenticatedServiceProfileRoute
   '/_authenticated/vehicle-demands': typeof AuthenticatedVehicleDemandsRoute
   '/api/send-whatsapp': typeof ApiSendWhatsappRoute
+  '/api/transcribe': typeof ApiTranscribeRoute
+  '/api/tts': typeof ApiTtsRoute
   '/auth_/callback': typeof AuthCallbackRoute
   '/categories/$id': typeof CategoriesIdRoute
   '/cron/push-dispatch': typeof CronPushDispatchRoute
@@ -363,6 +381,8 @@ export interface FileRouteTypes {
     | '/service-profile'
     | '/vehicle-demands'
     | '/api/send-whatsapp'
+    | '/api/transcribe'
+    | '/api/tts'
     | '/auth/callback'
     | '/categories/$id'
     | '/cron/push-dispatch'
@@ -399,6 +419,8 @@ export interface FileRouteTypes {
     | '/service-profile'
     | '/vehicle-demands'
     | '/api/send-whatsapp'
+    | '/api/transcribe'
+    | '/api/tts'
     | '/auth/callback'
     | '/categories/$id'
     | '/cron/push-dispatch'
@@ -436,6 +458,8 @@ export interface FileRouteTypes {
     | '/_authenticated/service-profile'
     | '/_authenticated/vehicle-demands'
     | '/api/send-whatsapp'
+    | '/api/transcribe'
+    | '/api/tts'
     | '/auth_/callback'
     | '/categories/$id'
     | '/cron/push-dispatch'
@@ -464,6 +488,8 @@ export interface RootRouteChildren {
   VehiclesRoute: typeof VehiclesRoute
   WorkRoute: typeof WorkRoute
   ApiSendWhatsappRoute: typeof ApiSendWhatsappRoute
+  ApiTranscribeRoute: typeof ApiTranscribeRoute
+  ApiTtsRoute: typeof ApiTtsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   CategoriesIdRoute: typeof CategoriesIdRoute
   CronPushDispatchRoute: typeof CronPushDispatchRoute
@@ -663,6 +689,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSendWhatsappRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/transcribe': {
+      id: '/api/transcribe'
+      path: '/api/transcribe'
+      fullPath: '/api/transcribe'
+      preLoaderRoute: typeof ApiTranscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tts': {
+      id: '/api/tts'
+      path: '/api/tts'
+      fullPath: '/api/tts'
+      preLoaderRoute: typeof ApiTtsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth_/callback': {
       id: '/auth_/callback'
       path: '/auth/callback'
@@ -773,6 +813,8 @@ const rootRouteChildren: RootRouteChildren = {
   VehiclesRoute: VehiclesRoute,
   WorkRoute: WorkRoute,
   ApiSendWhatsappRoute: ApiSendWhatsappRoute,
+  ApiTranscribeRoute: ApiTranscribeRoute,
+  ApiTtsRoute: ApiTtsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   CategoriesIdRoute: CategoriesIdRoute,
   CronPushDispatchRoute: CronPushDispatchRoute,
