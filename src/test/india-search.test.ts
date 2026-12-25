@@ -61,12 +61,20 @@ describe('All-India original number search', () => {
 });
 
 describe('two-way voice turn', () => {
-  it('ends the turn on a final result or 1.5 s of silence, without waiting for a late "end"', () => {
+  it('records with MediaRecorder: ends after 3 s with no speech, 1.5 s of silence or a second tap, then /api/transcribe', () => {
+    const recorder = readFileSync('src/lib/voice-recorder.ts', 'utf8');
+    expect(recorder).toContain('export const SILENCE_MS = 1500');
+    expect(recorder).toContain('export const NO_SPEECH_MS = 3000');
+    expect(recorder).toContain("fetch('/api/transcribe'");
     const hook = readFileSync('src/lib/use-family-voice.ts', 'utf8');
-    expect(hook).toContain('export const SILENCE_MS = 1500');
-    expect(hook).toContain('if (final && text) { wrapUp(); return; }');
-    expect(hook).toContain('endWait = setTimeout(finish, END_WAIT_MS)');
+    for (const source of [recorder, hook, readFileSync('src/components/VoiceInputButton.tsx', 'utf8')]) {
+      expect(source).not.toMatch(/\.(webkit)?SpeechRecognition\b|webkitSpeechRecognition\?|speechRecognitionClass\(/);
+    }
+    expect(hook).toContain("fetch('/api/tts'");
     const card = readFileSync('src/components/FamilyAvatarCard.tsx', 'utf8');
+    expect(card).toContain("if (voice.state === 'listening') { voice.stopListening(); return; }");
+    expect(card).toContain('if (message === MIC_DENIED)');
+    expect(card).not.toContain('మైక్ ఇంకా బ్లాక్‌లో ఉంది');
     expect(card).toContain('setTimeout(() => { if (handsFree.current && !busy.current) void talk(true); }, REOPEN_MIC_MS)');
   });
 
