@@ -19,6 +19,7 @@ import { useMe } from '@/lib/session';
 import { REOPEN_MIC_MS, useFamilyVoice } from '@/lib/use-family-voice';
 import { telHref } from '@/lib/india-search';
 import { setVoiceChoice, useVoiceChoice } from '@/lib/voice-choice';
+import { GUIDE_THANKS, guideGreeting, nextGuide, type GuideState } from '@/lib/voice-guide';
 
 type Turn = { role: 'user' | 'assistant'; content: string };
 
@@ -74,7 +75,9 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
   const [turns, setTurns] = useState<Turn[]>([]);
   const [reply, setReply] = useState('');
   const [contacts, setContacts] = useState<ServiceContact[]>([]);
-  const [gate, setGate] = useState<{ action: ShareGate; lang: FamilyLang } | null>(null);
+  const [gate, setGate] = useState<{ action: ShareGate; lang: FamilyLang; thanks: boolean } | null>(null);
+  // Mic conversation: "what do you need?" → the details → the quick-button request, closed with the thank-you line.
+  const guide = useRef<GuideState | null>(null);
   const [unlocking, setUnlocking] = useState(false);
   const [link, setLink] = useState<ActionOutcome['link'] | null>(null);
   const [error, setError] = useState('');
@@ -154,14 +157,29 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
     if (wait) await speaking;
   };
 
+  /** Step 1 of the mic conversation: greeting by name and "what do you need?"; the mic opens right after. */
+  const guideHello = async () => {
+    const name = me?.profile?.full_name?.trim().split(/\s+/)[0] || readVoiceSignup()?.name?.split(/\s+/)[0] || '';
+    const hello = guideGreeting(name);
+    guide.current = { step: 'kind' };
+    greetedOnce.current = true;
+    setReply(hello);
+    setTurns(list => [...list, { role: 'assistant', content: hello }]);
+    voice.prefetch(line(lang, 'shareGate'));
+    voice.prefetch(GUIDE_THANKS);
+    await voice.speak(hello, 'te');
+  };
+
   /** After the spoken answer has ended: reopen the mic for the next turn (a short pause frees the phone's audio). */
   const listenAgain = () => {
     if (!handsFree.current || !voice.canListen) return;
     setTimeout(() => { if (handsFree.current && !busy.current) void talk(true); }, REOPEN_MIC_MS);
   };
 
-  const ask = async (question: string) => {
-    if (!question.trim()) return;
+  const ask = async (spoken: string) => {
+    if (!spoken.trim()) return;
+    let question = spoken;
+    let thanks = false;
     // A new question cuts the current answer short instead of waiting for it.
     voice.stopSpeaking();
     if (busy.current) { queued.current = question; return; }
@@ -174,6 +192,22 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
       listenAgain();
       return;
     }
+    if (guide.current && !pendingStep) {
+      const next = nextGuide(guide.current, question);
+      if ('say' in next) {
+        // Step 2: ask the details for this need (tonnage and route, or the town) and listen again.
+        guide.current = next.state;
+        busy.current = true;
+        setTurns(list => [...list, { role: 'user', content: question }, { role: 'assistant', content: next.say }]);
+        setReply(next.say);
+        try { await voice.speak(next.say, 'te'); } finally { busy.current = false; }
+        listenAgain();
+        return;
+      }
+      guide.current = null;
+      // Step 3: the quick-button request with the details; anything else is answered normally.
+      if ('send' in next) { question = next.send; thanks = true; }
+    }
     busy.current = true;
     setError(''); setContacts([]); setLink(null); setGate(null);
     voice.setState('thinking');
@@ -184,7 +218,7 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
       const answer = await askFamily({ data: { message: question, history, customPhoto: !!custom, customName: custom?.name ?? '', lang } });
       setReply(answer.reply);
       if (answer.action.type === 'services_found') setContacts(answer.action.contacts);
-      if (answer.action.type === 'share_gate') { setGate({ action: answer.action, lang: answer.lang }); gated = true; }
+      if (answer.action.type === 'share_gate') { setGate({ action: answer.action, lang: answer.lang, thanks }); gated = true; }
       // Personal / vulgar talk with an official photo: say the rule and open the "+" photo box right away.
       if (answer.action.type === 'change_photo') { setPhotoRule(true); setPhotoOpen(true); }
       setTurns(list => [...list, { role: 'assistant', content: answer.reply }]);
@@ -193,7 +227,12 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
       const { runFamilyAction } = await import('@/lib/family-actions');
       const outcome = await runFamilyAction(answer.action, !!me);
       await speaking;
-      if (outcome) {
+      // Guided request whose notification went out (jobs / workers): close with the thank-you line.
+      if (thanks && !gated && outcome?.ok) {
+        setReply(current => `${current}\n\n${GUIDE_THANKS}`);
+        if (outcome.link) setLink(outcome.link);
+        await voice.speak(GUIDE_THANKS, 'te');
+      } else if (outcome) {
         setReply(current => `${current}\n\n${outcome.say}`);
         if (outcome.link) setLink(outcome.link);
         await voice.speak(outcome.say, 'te');
@@ -217,7 +256,7 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
 
   const unlock = async () => {
     if (!gate || unlocking) return;
-    const { action, lang: replyLang } = gate;
+    const { action, lang: replyLang, thanks } = gate;
     setUnlocking(true);
     voice.stopSpeaking();
     try {
@@ -229,6 +268,8 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
       const service = action.kind === 'vehicle' ? '' : action.service;
       const said = outcome && !outcome.ok
         ? outcome.say
+        // Guided request: numbers on screen and the members notified.
+        : thanks && found.length ? GUIDE_THANKS
         : found.length ? line(replyLang, 'unlocked', service)
           : action.kind === 'vehicle' ? outcome?.say ?? '' : line(replyLang, 'askedTown', action.service);
       if (outcome?.link) setLink(outcome.link);
@@ -274,7 +315,8 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
       // First mic touch by a new member: the avatar asks for name, town and mobile before anything else.
       const signingUp = start.mode === 'voice' && !signupSteps.current.length && await startSignup();
       if (!signingUp) {
-        if (start.mode === 'voice') await greet(true);
+        if (start.mode === 'voice' && voice.canListen) await guideHello();
+        else if (start.mode === 'voice') await greet(true);
         else if (!greetedOnce.current) await greet(false);
       }
       if (start.mode === 'text') await ask(start.text);
