@@ -37,6 +37,19 @@ const DIGIT_WORDS: Record<string, string> = {
 };
 
 /** A 10-digit Indian mobile from speech ("98765 43210", "తొమ్మిది ఎనిమిది…", "+91…"), else null. */
+const REQUEST_WORDS = /కావాలి|కావాల|కావలెను|నంబర్|నెంబర్|ఎక్కడ|ఎలా|ఏమిటి|ఎవరు|ఎప్పుడు|ఎంత|చెప్పు|చూపించు|వెతుకు|ఉందా|ఉన్నారా|దొరుకు|వాహనం|ఉద్యోగం|పని|\?|\b(want|need|number|where|how|what|who|when|find|show|please)\b/iu;
+
+/**
+ * True when the member asked something ("మంచిర్యాలలో ప్లంబర్ నంబర్ కావాలి") instead of answering the
+ * registration question: a name or town is a few words with no request words; a mobile has 10 digits.
+ */
+export function isRequestNotAnswer(text: string, step: SignupStep) {
+  const said = text.trim();
+  if (!said) return false;
+  if (step === 'mobile') return !parseMobile(said) && (REQUEST_WORDS.test(said) || said.split(/\s+/).length > 3);
+  return REQUEST_WORDS.test(said) || said.split(/\s+/).length > (step === 'name' ? 3 : 4);
+}
+
 export function parseMobile(text: string) {
   const digits = text.toLowerCase().split(/[\s,.-]+/u).map(word => DIGIT_WORDS[word] ?? word.replace(/\D/g, '')).join('');
   const mobile = digits.replace(/^(91|0)(?=\d{10}$)/, '');

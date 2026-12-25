@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { Bell, Camera, List, Lock, Mic, Phone, Share2, Square, X } from 'lucide-react';
 import { RING_BELL_EVENT } from '@/lib/competition-boxes';
 import { LIST_LABEL, type QuickListKind } from '@/lib/quick-pills';
-import { cleanSpoken, missingSteps, parseMobile, readVoiceSignup, saveSpokenProfile, saveVoiceSignup, SIGNUP_ASK, type SignupStep } from '@/lib/voice-signup';
+import { cleanSpoken, isRequestNotAnswer, missingSteps, parseMobile, readVoiceSignup, saveSpokenProfile, saveVoiceSignup, SIGNUP_ASK, type SignupStep } from '@/lib/voice-signup';
 import { Button } from '@/components/ui/button';
 import { AvatarPhotoDialog } from '@/components/AvatarPhotoDialog';
 import { useCustomAvatar } from '@/lib/custom-avatar';
@@ -165,7 +165,10 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
     // A new question cuts the current answer short instead of waiting for it.
     voice.stopSpeaking();
     if (busy.current) { queued.current = question; return; }
-    if (signupSteps.current.length) {
+    // A real question during registration is answered first; the pending registration question follows it.
+    const pendingStep = signupSteps.current[0];
+    const answerFirst = !!pendingStep && isRequestNotAnswer(question, pendingStep);
+    if (pendingStep && !answerFirst) {
       busy.current = true;
       try { await answerSignup(question); } finally { busy.current = false; }
       listenAgain();
@@ -195,6 +198,8 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
         if (outcome.link) setLink(outcome.link);
         await voice.speak(outcome.say, 'te');
       }
+      const resume = answerFirst && !gated ? signupSteps.current[0] : undefined;
+      if (resume) await signupAsk(resume);
     } catch (failure) {
       voice.setState('idle');
       const message = failureText(failure);
