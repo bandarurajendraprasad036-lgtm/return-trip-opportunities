@@ -57,21 +57,24 @@ export function speechRecognitionClass(): RecognitionClass | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
-const FEMALE_HINT = /female|woman|lekha|shruti|veena|swara|priya|heera|kalpana|aditi|raveena|zira|samantha|-f\b|#f/i;
-const MALE_HINT = /\bmale\b|man\b|hemant|ravi|rishi|prabhat|madhur|kiran|-m\b|#m/i;
+const FEMALE_HINT = /female|woman|lekha|shruti|veena|swara|priya|heera|kalpana|aditi|raveena|zira|samantha|neerja|pallavi|sapna|sobhana|aarohi|tanishaa|subhasini|vaani|dhwani|\bgul\b|-f\b|#f/i;
+const MALE_HINT = /\bmale\b|\bman\b|hemant|ravi|rishi|prabhat|madhur|kiran|mohan|valluvar|gagan|midhun|manohar|bashkar|sukant|ojas|niranjan|salman|-m\b|#m/i;
 
 const NATURAL_HINT = /natural|neural|online|enhanced|premium|wavenet|studio/i;
 const ROBOTIC_HINT = /espeak|compact|robot|novelty|\bdefault\b/i;
 
 /**
- * How human a free voice sounds: Telugu first, then Google's Natural / Neural / Online voices (the smooth
- * human-like ones on Android Chrome and Edge), then the avatar's gender. eSpeak / compact voices sink.
- * Below 0 = not usable: a Hindi or English voice mispronounces Telugu letters, so without a Telugu voice the
- * utterance only asks for "te-IN" and the phone's own Telugu engine speaks.
+ * How human a free voice sounds: the reply's language first (Indian accent for English), then Google's and
+ * Microsoft's Natural / Neural / Online voices (the smooth human-like ones on Android Chrome and Edge), then the
+ * avatar's gender. eSpeak / compact voices sink.
+ * Below 0 = not usable: another language's voice mispronounces the letters, so without a matching voice the
+ * utterance only asks for the locale (e.g. "te-IN") and the phone's own engine speaks.
  */
-export function voiceScore(voice: SpeechSynthesisVoice, gender: AvatarGender) {
-  if (!voice.lang.toLowerCase().startsWith('te')) return -1;
+export function voiceScore(voice: SpeechSynthesisVoice, gender: AvatarGender, lang = 'te') {
+  const voiceLang = voice.lang.toLowerCase().replace('_', '-');
+  if (voiceLang.split('-')[0] !== lang) return -1;
   let score = 100;
+  if (voiceLang.endsWith('-in')) score += 10;
   if (/google/i.test(voice.name)) score += 30;
   if (NATURAL_HINT.test(voice.name)) score += 40;
   if (voice.localService === false) score += 5;
@@ -82,11 +85,11 @@ export function voiceScore(voice: SpeechSynthesisVoice, gender: AvatarGender) {
 }
 
 /** The most natural free voice on this phone for the avatar. */
-export function pickVoice(voices: SpeechSynthesisVoice[], gender: AvatarGender): SpeechSynthesisVoice | null {
+export function pickVoice(voices: SpeechSynthesisVoice[], gender: AvatarGender, lang = 'te'): SpeechSynthesisVoice | null {
   let best: SpeechSynthesisVoice | null = null;
   let bestScore = -1;
   for (const voice of voices) {
-    const score = voiceScore(voice, gender);
+    const score = voiceScore(voice, gender, lang);
     if (score > bestScore) { best = voice; bestScore = score; }
   }
   return bestScore >= 0 ? best : null;

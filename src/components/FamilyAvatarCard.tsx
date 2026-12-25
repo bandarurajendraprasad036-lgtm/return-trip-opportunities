@@ -1,57 +1,93 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Camera, Mic, Phone, Square, X } from 'lucide-react';
+import { Camera, Lock, Mic, Phone, Share2, Square, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AvatarPhotoDialog } from '@/components/AvatarPhotoDialog';
 import { useCustomAvatar } from '@/lib/custom-avatar';
 import type { AskStart } from '@/components/HomeAsk';
-import { askFamily, familyHello, forgetFamilyMemories } from '@/lib/family-assistant.functions';
+import { askFamily, familyHello, forgetFamilyMemories, unlockFamilyNumbers } from '@/lib/family-assistant.functions';
 import { toast } from 'sonner';
-import type { ServiceContact } from '@/lib/family-assistant';
-import { AVATAR_NAME, AVATAR_PHOTO, avatarFor, familyGreeting, type MemberGender } from '@/lib/family-voice';
+import type { FamilyAction, ServiceContact, ShareGate } from '@/lib/family-assistant';
+import { AVATAR_NAME, AVATAR_PHOTO, avatarFor, type AvatarGender, type MemberGender } from '@/lib/family-voice';
+import { GREETING_COUNT, isFamilyLang, line, shareMessage, variedGreeting, type FamilyLang } from '@/lib/family-languages';
 import type { ActionOutcome } from '@/lib/family-actions';
+import { useLanguage } from '@/lib/language';
 import { useMe } from '@/lib/session';
 import { useFamilyVoice } from '@/lib/use-family-voice';
+import { setVoiceChoice, useVoiceChoice } from '@/lib/voice-choice';
 
 type Turn = { role: 'user' | 'assistant'; content: string };
 
 const STATUS: Record<string, string> = {
   speaking: 'మాట్లాడుతున్నాను…',
-  listening: 'వింటున్నాను… చెప్పు',
+  listening: 'వింటున్నాను… చెప్పండి',
   thinking: 'ఆలోచిస్తున్నాను…',
-  idle: 'మైక్ నొక్కి మాట్లాడు',
+  idle: 'మైక్ నొక్కి మాట్లాడండి',
 };
 
 const failureText = (error: unknown) => {
   const text = error instanceof Error ? error.message : String(error ?? '');
-  if (text.includes('ASSISTANT_BUSY')) return 'చాలా మంది ఒకేసారి అడుగుతున్నారు. కొంచెం సేపు ఆగి మళ్ళీ అడుగు.';
-  return 'క్షమించు, ఇప్పుడు జవాబు రాలేదు. ఇంటర్నెట్ చూసి మళ్ళీ అడుగు.';
+  if (text.includes('ASSISTANT_BUSY')) return 'చాలా మంది ఒకేసారి అడుగుతున్నారు. కొంచెం సేపు ఆగి మళ్ళీ అడగండి.';
+  return 'క్షమించండి, ఇప్పుడు జవాబు రాలేదు. ఇంటర్నెట్ చూసి మళ్ళీ అడగండి.';
 };
 
+const VOICES: { value: AvatarGender; label: string }[] = [{ value: 'female', label: 'స్త్రీ గొంతు' }, { value: 'male', label: 'పురుష గొంతు' }];
+
+/** After the share: the alert for this request (providers, the 100 town members, or route owners). */
+function areaAlert(gate: ShareGate, listed: number): FamilyAction {
+  if (gate.kind === 'vehicle' && gate.vehicle) return gate.vehicle;
+  return listed ? { type: 'notify_providers', service: gate.service, area: gate.town } : { type: 'ask_town', category: gate.service, town: gate.town };
+}
+
 /**
- * Talking family avatar under the home search bar. Men get the female avatar and voice; women and transgender
- * members get the male avatar and voice. Free browser speech only (no paid voice / video API).
+ * Talking family avatar under the home search bar, in the member's language. Men get the female avatar and voice,
+ * women and transgender members the male one, unless the member picks a voice. Microsoft Neural voices when the
+ * free Azure key is set, else the free browser voice.
  */
 export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose: () => void }) {
   const { data: me } = useMe();
   const gender = (me?.profile?.gender ?? null) as MemberGender;
+  const appLang = useLanguage();
+  const lang: FamilyLang = isFamilyLang(appLang) ? appLang : 'te';
   const custom = useCustomAvatar();
+  const voiceChoice = useVoiceChoice();
   const [photoOpen, setPhotoOpen] = useState(false);
   const [photoRule, setPhotoRule] = useState(false);
-  // The member's own photo (kept only on this phone) speaks with the voice they chose for it.
-  const avatar = custom?.voice ?? avatarFor(gender);
-  const voice = useFamilyVoice(avatar);
+  const avatar = voiceChoice ?? custom?.voice ?? avatarFor(gender);
+  const voice = useFamilyVoice(avatar, lang);
   const avatarName = custom ? (custom.name || 'నా ఆత్మీయులు') : AVATAR_NAME[avatar];
   const avatarPhoto = custom?.photo ?? AVATAR_PHOTO[avatar];
   const [turns, setTurns] = useState<Turn[]>([]);
   const [reply, setReply] = useState('');
   const [contacts, setContacts] = useState<ServiceContact[]>([]);
+  const [gate, setGate] = useState<{ action: ShareGate; lang: FamilyLang } | null>(null);
+  const [unlocking, setUnlocking] = useState(false);
   const [link, setLink] = useState<ActionOutcome['link'] | null>(null);
   const [error, setError] = useState('');
-  const greeted = useRef(false);
+  const greetedOnce = useRef(false);
+  const greetingTurn = useRef(Math.floor(Math.random() * GREETING_COUNT));
   const busy = useRef(false);
   const queued = useRef<string | null>(null);
   const handled = useRef(0);
+  // Hands-free: once the member talks by voice, the mic reopens after every answer until they stop or go quiet.
+  const handsFree = useRef(false);
+  const quietListens = useRef(0);
+
+  const greet = async (wait: boolean) => {
+    let hello = variedGreeting(lang, gender, me?.profile?.full_name, greetingTurn.current++);
+    if (me && lang === 'te' && !greetedOnce.current) {
+      // A remembered family note ("అబ్బాయి పరీక్షలు…") turns into a loving follow-up; never wait long for it.
+      const memory = await Promise.race([familyHello(), new Promise<null>(resolve => setTimeout(() => resolve(null), 2500))]).catch(() => null);
+      if (memory?.followUp) hello = `${hello} ${memory.followUp}`;
+    }
+    greetedOnce.current = true;
+    setReply(hello);
+    if (wait) await voice.speak(hello); else void voice.speak(hello);
+  };
+
+  const listenAgain = () => {
+    if (handsFree.current && voice.canListen) void talk(true);
+  };
 
   const ask = async (question: string) => {
     if (!question.trim()) return;
@@ -59,69 +95,98 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
     voice.stopSpeaking();
     if (busy.current) { queued.current = question; return; }
     busy.current = true;
-    setError(''); setContacts([]); setLink(null);
+    setError(''); setContacts([]); setLink(null); setGate(null);
     voice.setState('thinking');
     const history = turns.slice(-6);
     setTurns(list => [...list, { role: 'user', content: question }]);
+    let gated = false;
     try {
-      const answer = await askFamily({ data: { message: question, history, customPhoto: !!custom } });
+      const answer = await askFamily({ data: { message: question, history, customPhoto: !!custom, customName: custom?.name ?? '', lang } });
       setReply(answer.reply);
       if (answer.action.type === 'services_found') setContacts(answer.action.contacts);
+      if (answer.action.type === 'share_gate') { setGate({ action: answer.action, lang: answer.lang }); gated = true; }
       // Personal / vulgar talk with an official photo: say the rule and open the "+" photo box right away.
       if (answer.action.type === 'change_photo') { setPhotoRule(true); setPhotoOpen(true); }
       setTurns(list => [...list, { role: 'assistant', content: answer.reply }]);
       voice.setState('idle');
-      const speaking = voice.speak(answer.reply);
+      const speaking = voice.speak(answer.reply, answer.lang);
       const { runFamilyAction } = await import('@/lib/family-actions');
       const outcome = await runFamilyAction(answer.action, !!me);
       await speaking;
       if (outcome) {
         setReply(current => `${current}\n\n${outcome.say}`);
         if (outcome.link) setLink(outcome.link);
-        await voice.speak(outcome.say);
+        await voice.speak(outcome.say, 'te');
       }
     } catch (failure) {
       voice.setState('idle');
       const message = failureText(failure);
       setError(message);
-      void voice.speak(message);
+      await voice.speak(message, 'te');
     } finally {
       busy.current = false;
       const next = queued.current;
       queued.current = null;
       if (next) void ask(next);
+      // The share card waits for a tap, so the mic stays off until the numbers are unlocked.
+      else if (!gated) listenAgain();
     }
   };
 
-  const talk = async () => {
-    setError('');
+  const unlock = async () => {
+    if (!gate || unlocking) return;
+    const { action, lang: replyLang } = gate;
+    setUnlocking(true);
+    voice.stopSpeaking();
     try {
-      const said = await voice.listen();
-      if (said) await ask(said);
-      else setError('ఏమీ వినిపించలేదు. మైక్ నొక్కి మళ్ళీ చెప్పు, లేదా పైన టైప్ చేయి.');
-    } catch (failure) { setError(failure instanceof Error ? failure.message : 'మైక్ పని చేయలేదు'); }
+      const { contacts: found } = await unlockFamilyNumbers({ data: { categories: action.categories, towns: action.towns } });
+      setContacts(found);
+      setGate(null);
+      const { runFamilyAction } = await import('@/lib/family-actions');
+      const outcome = await runFamilyAction(areaAlert(action, found.length), !!me);
+      const service = action.kind === 'vehicle' ? '' : action.service;
+      const said = outcome && !outcome.ok
+        ? outcome.say
+        : found.length ? line(replyLang, 'unlocked', service)
+          : action.kind === 'vehicle' ? outcome?.say ?? '' : line(replyLang, 'askedTown', action.service);
+      if (outcome?.link) setLink(outcome.link);
+      setReply(said);
+      await voice.speak(said, outcome && !outcome.ok ? 'te' : replyLang);
+      listenAgain();
+    } catch (failure) {
+      const message = failureText(failure);
+      setError(message);
+      void voice.speak(message, 'te');
+    } finally { setUnlocking(false); }
   };
 
-  // Each search / mic tap on the bar starts here once.
+  const talk = async (again = false) => {
+    setError('');
+    if (!again) { handsFree.current = true; quietListens.current = 0; }
+    try {
+      const said = await voice.listen();
+      if (said) { quietListens.current = 0; await ask(said); return; }
+      quietListens.current += 1;
+      // Two quiet turns in a row: stop listening on its own.
+      if (handsFree.current && quietListens.current < 2) { void talk(true); return; }
+      handsFree.current = false;
+      setError('ఏమీ వినిపించలేదు. మైక్ నొక్కి మళ్ళీ చెప్పండి, లేదా పైన టైప్ చేయండి.');
+    } catch (failure) {
+      handsFree.current = false;
+      setError(failure instanceof Error ? failure.message : 'మైక్ పని చేయలేదు');
+    }
+  };
+
+  // Each search / mic tap on the bar starts here; every mic start gets a fresh greeting.
   useEffect(() => {
     if (handled.current === start.id) return;
     handled.current = start.id;
     void (async () => {
-      if (!greeted.current) {
-        greeted.current = true;
-        let hello = familyGreeting(gender, me?.profile?.full_name);
-        if (me) {
-          // A remembered family note ("అబ్బాయి పరీక్షలు…") turns into a loving follow-up; never wait long for it.
-          const memory = await Promise.race([familyHello(), new Promise<null>(resolve => setTimeout(() => resolve(null), 2500))]).catch(() => null);
-          if (memory?.followUp) hello = `${hello} ${memory.followUp}`;
-        }
-        setReply(hello);
-        if (start.mode === 'voice') await voice.speak(hello);
-        else void voice.speak(hello);
-      }
+      if (start.mode === 'voice') await greet(true);
+      else if (!greetedOnce.current) await greet(false);
       if (start.mode === 'text') await ask(start.text);
       else if (voice.canListen) await talk();
-      else setError('ఈ బ్రౌజర్‌లో మైక్ పని చేయదు. పైన టైప్ చేసి అడుగు.');
+      else setError('ఈ బ్రౌజర్‌లో మైక్ పని చేయదు. పైన టైప్ చేసి అడగండి.');
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per new start
   }, [start.id]);
@@ -129,14 +194,17 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
   const forget = async () => {
     try {
       await forgetFamilyMemories();
-      toast.success('సరే, నువ్వు చెప్పిన కుటుంబ విషయాలన్నీ మర్చిపోయాను');
-    } catch { toast.error('ఇప్పుడు కుదరలేదు. మళ్ళీ ప్రయత్నించు'); }
+      toast.success('సరే, మీరు చెప్పిన కుటుంబ విషయాలన్నీ మర్చిపోయాను');
+    } catch { toast.error('ఇప్పుడు కుదరలేదు. మళ్ళీ ప్రయత్నించండి'); }
   };
 
-  const stop = () => { voice.stopSpeaking(); voice.stopListening(); };
+  const stop = () => { handsFree.current = false; voice.stopSpeaking(); voice.stopListening(); };
   const close = () => { stop(); onClose(); };
   const state = voice.state;
   const active = state === 'speaking' || state === 'listening';
+  const shareHref = gate && typeof window !== 'undefined'
+    ? `https://wa.me/?text=${encodeURIComponent(shareMessage(gate.lang, window.location.origin))}`
+    : 'https://wa.me/';
 
   return <section aria-label={`${avatarName} — మీ AI కుటుంబ సహాయకులు`} className="flex flex-col gap-3 rounded-2xl border-2 border-gold bg-royal p-4 text-on-royal">
     <div className="flex items-start gap-4">
@@ -149,12 +217,19 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
           <Camera className="size-3.5" aria-hidden="true" />ఫోటో మార్చుకోండి
         </button>
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
           <p className="min-w-0 truncate text-lg font-extrabold text-gold">{avatarName}</p>
           <button type="button" onClick={close} aria-label="మూసివేయండి" className="grid size-9 place-items-center rounded-full border border-gold text-gold focus-visible:outline-2 focus-visible:outline-gold">
             <X className="size-4" aria-hidden="true" />
           </button>
+        </div>
+        <div role="radiogroup" aria-label="అవతార్ గొంతు" className="flex gap-1 self-start rounded-full border border-gold p-0.5">
+          {VOICES.map(option => <button key={option.value} type="button" role="radio" aria-checked={avatar === option.value}
+            onClick={() => { voice.stopSpeaking(); setVoiceChoice(option.value); }}
+            className="min-h-8 rounded-full px-2.5 text-xs font-bold text-gold aria-checked:bg-gold aria-checked:text-royal focus-visible:outline-2 focus-visible:outline-gold">
+            {option.label}
+          </button>)}
         </div>
         <p className="flex items-center gap-2 text-sm" aria-live="polite">
           <span className="avatar-bars" data-on={active} aria-hidden="true"><span /><span /><span /><span /></span>
@@ -165,6 +240,19 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
     </div>
 
     {reply && <p className="whitespace-pre-line text-pretty text-base leading-relaxed" aria-live="polite">{reply}</p>}
+
+    {gate && <div className="flex flex-col gap-3 rounded-xl border-2 border-gold p-3">
+      <p className="text-pretty font-bold leading-relaxed text-gold">{line(gate.lang, 'shareGate')}</p>
+      {gate.action.listed > 0 && <p className="flex items-center gap-2 text-sm leading-relaxed">
+        <Lock className="size-4 shrink-0" aria-hidden="true" />
+        {gate.action.town} లో {Math.min(gate.action.listed, 3)} నంబర్లు సిద్ధంగా ఉన్నాయి. షేర్ చేయగానే కనిపిస్తాయి.
+      </p>}
+      <Button asChild disabled={unlocking} className="min-h-12 gap-2 bg-gold text-base font-bold text-royal hover:bg-gold">
+        <a href={shareHref} target="_blank" rel="noopener noreferrer" onClick={() => void unlock()} aria-busy={unlocking}>
+          <Share2 className="size-5" aria-hidden="true" />{unlocking ? 'తెరుస్తున్నాను…' : 'WhatsApp లో షేర్ చేయండి'}
+        </a>
+      </Button>
+    </div>}
 
     {contacts.length > 0 && <ul className="flex flex-col gap-2" aria-label="నంబర్లు">
       {contacts.map(contact => <li key={contact.userId} className="flex items-center justify-between gap-2 rounded-xl border border-gold p-2">
@@ -185,11 +273,11 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
       <Button type="button" onClick={() => void talk()} disabled={state === 'thinking' || state === 'listening'} className="min-h-12 flex-1 gap-2 bg-gold text-base font-bold text-royal hover:bg-gold">
         <Mic className="size-5" aria-hidden="true" />{state === 'listening' ? 'వింటున్నాను…' : 'మాట్లాడండి'}
       </Button>
-      {active && <Button type="button" variant="outline" onClick={stop} className="min-h-12 gap-2 border-gold text-gold"><Square className="size-4" aria-hidden="true" />ఆపు</Button>}
+      {(active || handsFree.current) && <Button type="button" variant="outline" onClick={stop} className="min-h-12 gap-2 border-gold text-gold"><Square className="size-4" aria-hidden="true" />ఆపండి</Button>}
     </div>
     <p className="text-xs leading-relaxed text-muted-foreground">
-      {me ? 'నువ్వు చెప్పే కుటుంబ విషయాలు (పిల్లల చదువు, పరీక్షలు వంటివి) గుర్తుంచుకుని మళ్ళీ ఆప్యాయంగా అడుగుతాను. ' : ''}
-      ఉచిత బ్రౌజర్ వాయిస్ వాడుతున్నాం. అందరి భద్రత కోసం చట్టవిరుద్ధమైన విషయాల గురించిన మాటలు నిర్వాహకులకు తెలియజేయబడతాయి.
+      {me ? 'మీరు చెప్పే కుటుంబ విషయాలు (పిల్లల చదువు, పరీక్షలు వంటివి) గుర్తుంచుకుని మళ్ళీ ఆప్యాయంగా అడుగుతాను. ' : ''}
+      మీ భాషలోనే మాట్లాడండి, అదే భాషలో జవాబిస్తాను. మైక్ ఒక్కసారి నొక్కితే చాలు, ప్రతి జవాబు తర్వాత మళ్ళీ వింటాను. అందరి భద్రత కోసం చట్టవిరుద్ధమైన విషయాల గురించిన మాటలు నిర్వాహకులకు తెలియజేయబడతాయి.
     </p>
     <AvatarPhotoDialog open={photoOpen} onOpenChange={value => { setPhotoOpen(value); if (!value) setPhotoRule(false); }}
       current={custom} defaultVoice={avatarFor(gender)} rule={photoRule} />

@@ -164,10 +164,13 @@ describe('home page wiring', () => {
     expect(bell).toContain("void navigate({ to: redirectTo, search: { ring: 1 } })");
     expect(readFileSync('src/components/HomeAsk.tsx', 'utf8')).toContain('placeholder="మీకు ఏది కావాలో అడగండి..."');
   });
-  it('uses only free browser speech (no paid voice / video APIs)', () => {
+  it('uses free voices only: browser speech, or Azure Neural on the free tier through the server', () => {
     const voice = readFileSync('src/lib/use-family-voice.ts', 'utf8') + readFileSync('src/lib/family-voice.ts', 'utf8');
     expect(voice).toContain('speechSynthesis');
     expect(voice).toContain('webkitSpeechRecognition');
-    expect(voice).not.toMatch(/elevenlabs|heygen|d-id|azure|polly|openai/i);
+    expect(voice).not.toMatch(/elevenlabs|heygen|d-id|polly|openai|tts\.speech\.microsoft|AZURE_SPEECH_KEY/i);
+    const neural = readFileSync('src/lib/neural-voice.functions.ts', 'utf8');
+    expect(neural).toContain('DAILY_CHARS = 15_000');
+    expect(neural).not.toMatch(/elevenlabs|heygen|d-id|polly|openai|bing\.com|TrustedClientToken/i);
   });
 });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { pickVoice, speechChunks, speechRecognitionClass, voiceTone, type AvatarGender, type Recognition } from '@/lib/family-voice';
+import { naturalSpeech, pickVoice, speechChunks, speechRecognitionClass, voiceTone, type AvatarGender, type Recognition } from '@/lib/family-voice';
+import { LANG_VOICE, type FamilyLang } from '@/lib/family-languages';
 
 export type VoiceState = 'idle' | 'speaking' | 'listening' | 'thinking';
 
@@ -12,13 +13,19 @@ const MIC_ERRORS: Record<string, string> = {
   network: 'ఇంటర్నెట్ లేదు. ఇంటర్నెట్ ఆన్ చేసి మళ్ళీ నొక్కండి',
 };
 
-/** Free browser voice: speechSynthesis to talk (te-IN) and webkitSpeechRecognition to listen (te-IN). */
-export function useFamilyVoice(gender: AvatarGender) {
+/**
+ * The avatar's voice in the member's language: Microsoft Neural voice through the server when Azure is set up,
+ * otherwise the most natural free browser voice. Listens with the browser's speech recognition in that language.
+ */
+export function useFamilyVoice(gender: AvatarGender, lang: FamilyLang) {
   const [state, setState] = useState<VoiceState>('idle');
   const [heard, setHeard] = useState('');
   const voices = useRef<SpeechSynthesisVoice[]>([]);
   const recognition = useRef<Recognition | null>(null);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const neuralOff = useRef(false);
   const speakRun = useRef(0);
+  const pending = useRef<(() => void) | null>(null);
   const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window;
   const canListen = typeof window !== 'undefined' && !!speechRecognitionClass();
 
@@ -27,29 +34,51 @@ export function useFamilyVoice(gender: AvatarGender) {
     const load = () => { voices.current = window.speechSynthesis.getVoices(); };
     load();
     window.speechSynthesis.addEventListener('voiceschanged', load);
-    return () => { window.speechSynthesis.removeEventListener('voiceschanged', load); window.speechSynthesis.cancel(); recognition.current?.abort(); };
+    return () => {
+      window.speechSynthesis.removeEventListener('voiceschanged', load);
+      window.speechSynthesis.cancel();
+      audio.current?.pause();
+      recognition.current?.abort();
+    };
   }, [canSpeak]);
-
-  const pending = useRef<(() => void) | null>(null);
 
   const stopSpeaking = useCallback(() => {
     speakRun.current += 1;
     if (canSpeak) window.speechSynthesis.cancel();
+    audio.current?.pause();
+    audio.current = null;
     // Some browsers never fire "end" after cancel(): release whoever waits for this speech.
     pending.current?.();
     pending.current = null;
     setState(current => (current === 'speaking' ? 'idle' : current));
   }, [canSpeak]);
 
-  /** Resolves when everything was said, when stopped, or after a length-based limit (no voice / no "end" event). */
-  const speak = useCallback((text: string) => new Promise<void>(resolve => {
-    if (!canSpeak || !text.trim()) { resolve(); return; }
-    pending.current?.();
-    const run = ++speakRun.current;
+  const browserSpeak = useCallback((text: string, speakLang: FamilyLang, run: number, finish: () => void) => {
+    if (!canSpeak || run !== speakRun.current) { finish(); return; }
     window.speechSynthesis.cancel();
-    const voice = pickVoice(voices.current.length ? voices.current : window.speechSynthesis.getVoices(), gender);
+    const voice = pickVoice(voices.current.length ? voices.current : window.speechSynthesis.getVoices(), gender, speakLang);
     const tone = voiceTone(gender, voice);
     const chunks = speechChunks(text);
+    if (!chunks.length) { finish(); return; }
+    chunks.forEach((chunk, index) => {
+      const utterance = new SpeechSynthesisUtterance(chunk);
+      utterance.lang = voice?.lang ?? LANG_VOICE[speakLang].locale;
+      if (voice) utterance.voice = voice;
+      utterance.rate = tone.rate;
+      utterance.pitch = tone.pitch;
+      if (index === chunks.length - 1) { utterance.onend = finish; utterance.onerror = finish; }
+      window.speechSynthesis.speak(utterance);
+    });
+  }, [canSpeak, gender]);
+
+  /** Resolves when everything was said, when stopped, or after a length-based limit (no "end" event). */
+  const speak = useCallback((text: string, speakLang: FamilyLang = lang) => new Promise<void>(resolve => {
+    const clean = naturalSpeech(text);
+    if (!clean) { resolve(); return; }
+    pending.current?.();
+    const run = ++speakRun.current;
+    if (canSpeak) window.speechSynthesis.cancel();
+    audio.current?.pause();
     setState('speaking');
     let done = false;
     const finish = () => {
@@ -60,22 +89,30 @@ export function useFamilyVoice(gender: AvatarGender) {
       if (run === speakRun.current) setState('idle');
       resolve();
     };
-    const limit = setTimeout(finish, 4000 + text.length * 140);
+    const limit = setTimeout(finish, 8000 + clean.length * 160);
     pending.current = finish;
-    chunks.forEach((chunk, index) => {
-      const utterance = new SpeechSynthesisUtterance(chunk);
-      utterance.lang = voice?.lang ?? 'te-IN';
-      if (voice) utterance.voice = voice;
-      utterance.rate = tone.rate;
-      utterance.pitch = tone.pitch;
-      if (index === chunks.length - 1) { utterance.onend = finish; utterance.onerror = finish; }
-      window.speechSynthesis.speak(utterance);
-    });
-  }), [canSpeak, gender]);
+    if (neuralOff.current) { browserSpeak(clean, speakLang, run, finish); return; }
+    void (async () => {
+      try {
+        const { speakNeural } = await import('@/lib/neural-voice.functions');
+        const result = await speakNeural({ data: { text: clean.slice(0, 1000), lang: speakLang, voice: gender } });
+        if (!result.configured) neuralOff.current = true;
+        if (!result.audio || run !== speakRun.current) throw new Error('no neural audio');
+        const player = new Audio(result.audio);
+        audio.current = player;
+        player.onended = finish;
+        player.onerror = () => browserSpeak(clean, speakLang, run, finish);
+        await player.play();
+      } catch {
+        if (run === speakRun.current) browserSpeak(clean, speakLang, run, finish);
+        else finish();
+      }
+    })();
+  }), [browserSpeak, canSpeak, gender, lang]);
 
   const stopListening = useCallback(() => { recognition.current?.stop(); }, []);
 
-  /** Listens once in Telugu; resolves with what was said ('' if nothing). Rejects with a Telugu message on mic errors. */
+  /** Listens once in the member's language; resolves with what was said ('' if nothing). Rejects on mic errors. */
   const listen = useCallback(() => new Promise<string>((resolve, reject) => {
     const Speech = speechRecognitionClass();
     if (!Speech) { reject(new Error('ఈ బ్రౌజర్‌లో మైక్ పని చేయదు. Chrome లో gayatrione.com తెరవండి, లేదా టైప్ చేసి అడగండి')); return; }
@@ -84,7 +121,7 @@ export function useFamilyVoice(gender: AvatarGender) {
     const listener = new Speech();
     let text = '';
     let failed: string | null = null;
-    listener.lang = 'te-IN';
+    listener.lang = LANG_VOICE[lang].locale;
     listener.interimResults = true;
     listener.continuous = false;
     listener.maxAlternatives = 1;
@@ -104,7 +141,7 @@ export function useFamilyVoice(gender: AvatarGender) {
     setHeard('');
     setState('listening');
     try { listener.start(); } catch { clearTimeout(timer); setState('idle'); reject(new Error('మైక్ మొదలు కాలేదు. మళ్ళీ నొక్కండి')); }
-  }), [stopSpeaking]);
+  }), [lang, stopSpeaking]);
 
   return { state, setState, heard, setHeard, speak, stopSpeaking, listen, stopListening, canSpeak, canListen };
 }

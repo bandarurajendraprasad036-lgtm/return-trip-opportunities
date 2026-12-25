@@ -1,5 +1,6 @@
 /** Shared (client + server) rules for the family voice assistant. */
 import type { FamilyAddress } from '@/lib/family-voice';
+import type { FamilyLang } from '@/lib/family-languages';
 
 export const FAMILY_INTENTS = ['service', 'return_vehicle', 'job', 'workers', 'referral', 'general'] as const;
 export type FamilyIntent = (typeof FAMILY_INTENTS)[number];
@@ -7,17 +8,42 @@ export type FamilyIntent = (typeof FAMILY_INTENTS)[number];
 export type ServiceContact = { userId: string; name: string; service: string; town: string; phone: string | null };
 
 /** What the browser does next with the member's own session (the server never acts as the member). */
+export type VehicleBellAction = { type: 'vehicle_bell'; from: string; to: string; date: string; vehicle: string; tonnage: string | null };
+
+/**
+ * Before numbers show: "share with 10 more WhatsApp groups". After the share, up to 3 numbers unlock and the
+ * area is alerted (providers, route owners, or 100 town members when nobody is listed).
+ */
+export type ShareGate = {
+  type: 'share_gate'; kind: 'service' | 'vehicle'; service: string; town: string;
+  categories: string[]; towns: string[]; listed: number; vehicle: VehicleBellAction | null;
+};
+
 export type FamilyAction =
+  | ShareGate
   | { type: 'services_found'; contacts: ServiceContact[] }
   | { type: 'ask_town'; category: string; town: string }
-  | { type: 'vehicle_bell'; from: string; to: string; date: string; vehicle: string; tonnage: string | null }
+  | VehicleBellAction
   | { type: 'notify_providers'; service: string; area: string }
   | { type: 'safety_flagged' }
   /** Personal / vulgar talk with an official photo: open the "+" photo box. */
   | { type: 'change_photo' }
   | { type: 'none' };
 
-export type FamilyReply = { reply: string; intent: FamilyIntent; action: FamilyAction };
+/** `lang` = the language the avatar answered in (the user's own), so the matching voice speaks it. */
+export type FamilyReply = { reply: string; intent: FamilyIntent; action: FamilyAction; lang: FamilyLang };
+
+const VULGAR_WORDS = ['sexy', 'sex', 'nude', 'porn', 'fuck', 'bitch', 'bastard', 'సెక్సీ', 'సెక్స్', 'న్యూడ్', 'పోర్న్', 'లంజ', 'దెంగ', 'బూతు బొమ్మ'];
+
+/**
+ * Own-photo mode is for decent talk with family and friends: vulgar words, or talking as a politician or film
+ * actor, get "let us talk only about decent and safe things".
+ */
+export function needsDecency({ customPhoto, text, aiIndecent, aiImpersonation }: { customPhoto: boolean; text: string; aiIndecent: boolean; aiImpersonation: boolean }) {
+  if (!customPhoto) return false;
+  const lower = text.toLowerCase();
+  return aiIndecent || aiImpersonation || VULGAR_WORDS.some(word => (/^[a-z]/.test(word) ? new RegExp(`\\b${word}`).test(lower) : lower.includes(word)));
+}
 
 /**
  * Words that point to illegal acts, theft or harm to people / the country. A match is logged for the admin with

@@ -1,9 +1,10 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { byAddress, familyAddress, type FamilyAddress } from '@/lib/family-voice';
+import { byAddress, familyAddress, type FamilyAddress, type MemberGender } from '@/lib/family-voice';
+import { callFor, FAMILY_LANGS, LANG_VOICE, line, PHOTO_RULE, type FamilyLang } from '@/lib/family-languages';
 import {
-  FAMILY_INTENTS, guessIntent, MEMORY_LIMIT, memoryFollowUp, needsOwnPhoto, newMemory, PHOTO_RULE_REPLY, placeMatches, REFERRAL_EXPLANATION, SAFETY_REPLY, safetyMatches, serviceMatches,
-  type FamilyAction, type FamilyIntent, type FamilyReply, type ServiceContact,
+  FAMILY_INTENTS, guessIntent, MEMORY_LIMIT, memoryFollowUp, needsDecency, needsOwnPhoto, newMemory, placeMatches, REFERRAL_EXPLANATION, SAFETY_REPLY, safetyMatches, serviceMatches,
+  type FamilyIntent, type FamilyReply, type ServiceContact, type ShareGate, type VehicleBellAction,
 } from '@/lib/family-assistant';
 
 const MODEL = 'google/gemini-3.5-flash-lite';
@@ -13,6 +14,10 @@ const input = z.object({
   history: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().trim().min(1).max(800) }).strict()).max(8).default([]),
   /** The member set their own photo on this phone (else one of the two official photos is shown). */
   customPhoto: z.boolean().default(false),
+  /** Name the member gave their own photo (checked against politician / film-actor impersonation). */
+  customName: z.string().trim().max(40).default(''),
+  /** The app language; the avatar still answers in whatever language the member used. */
+  lang: z.enum(FAMILY_LANGS).default('te'),
 }).strict();
 
 const understood = z.object({
@@ -29,7 +34,10 @@ const understood = z.object({
   vehicle: z.string().describe('return_vehicle: vehicle type, e.g. Tata Ace; empty if not said'),
   tonnage: z.string().describe('return_vehicle: load / tonnage, e.g. 1 టన్ను; empty if not said'),
   memory: z.string().describe('a NEW personal / family detail the user shared that a loving relative would ask about later (child\'s studies or exams, a wedding, new job, a parent\'s health, travel, new house...). One short Telugu sentence about them, e.g. "అబ్బాయి 10వ తరగతి పరీక్షలు రాస్తున్నాడు". Empty if nothing personal was shared or it is already in the remembered notes. Never store phone numbers, money, passwords or anything illegal.'),
-  reply: z.string().describe('your spoken answer in Telugu script, 1-4 short warm sentences'),
+  indecent: z.boolean().describe('true if the user uses vulgar, abusive, obscene or sexual words'),
+  impersonation: z.boolean().describe('true if the user asks you to talk or act as a politician or a film actor / actress, or the photo name is one'),
+  reply_lang: z.enum(FAMILY_LANGS).describe('language the user wrote in: te Telugu, hi Hindi, en English, ta Tamil, kn Kannada, ml Malayalam, mr Marathi, bn Bengali, or Odia, pa Punjabi, gu Gujarati, ur Urdu. Telugu written in English letters = te.'),
+  reply: z.string().describe('your spoken answer in reply_lang (its own script), 1-4 short warm sentences'),
 });
 type Understood = z.infer<typeof understood>;
 
@@ -63,7 +71,7 @@ Remember them like family: when it fits naturally, lovingly ask about one (e.g. 
 }
 
 const photoNote = (customPhoto: boolean) => customPhoto
-  ? '\nThe member put their own photo of a loved one on you: you may talk warmly and personally like that loved one, but never obscene or sexual (then reply with a gentle refusal).'
+  ? '\nThe member put their own photo of a family member, friend or loved one on you: talk warmly and personally like that person and still help with anything they need. Only decent talk: never obscene, vulgar or sexual (set indecent=true), and never talk as a politician or film actor / actress (set impersonation=true).'
   : '\nYou are shown with an official Gayatri One photo: you only give Gayatri One information and caring help. If the user tries romantic / lover talk, flirting or vulgar words, set personal_talk=true.';
 
 function addressRule(address: FamilyAddress) {
@@ -72,9 +80,18 @@ function addressRule(address: FamilyAddress) {
     : `Address the user lovingly as "${address.call}" with the warm singular: నువ్వు, బాగున్నావా?, తిన్నావా?, ఏం చేస్తున్నావు?, చెప్పు. Never call her అన్నయ్య or గారు.`;
 }
 
-function instructions(member: Member | null, address: FamilyAddress, memories: string[] = [], customPhoto = false) {
-  return `You are "గాయత్రి" — the loving voice of the Gayatri One family app (Telangana / Andhra Pradesh). Speak ONLY Telugu (Telugu script).
-Tone: very warm, smooth and emotional, like a close family member meeting after many years. ${addressRule(address)} Keep answers short (1-4 sentences) with commas where a person would pause, so they sound natural when spoken.
+function languageRule(lang: FamilyLang, member: Member | null, address: FamilyAddress) {
+  const other = lang === 'te' ? '' : ` The app is set to ${LANG_VOICE[lang].english}: use it when the language is unclear.`;
+  const call = (code: FamilyLang) => callFor(code, (member?.gender ?? null) as MemberGender, member?.name);
+  return `LANGUAGE: always understand and answer in the SAME language the user just used (Telugu, Hindi, English, Tamil, Kannada, Malayalam, Marathi, Bengali, Odia, Punjabi, Gujarati or Urdu), in its own script, and set reply_lang.${other}
+In Telugu: ${addressRule(address)}
+In other languages: always use the respectful form (आप, நீங்கள், ನೀವು, আপনি, ଆପଣ, you…)${call('hi') ? ` and call them by name, e.g. Hindi "${call('hi')}"` : ''}. Never call a man "amma" or "sister".${member?.gender === 'male' || member?.gender === 'female' ? ` The user is ${member.gender}: use matching verb forms.` : ' The user\'s gender is unknown: avoid gendered verb forms (e.g. Hindi "बना सकते हैं", not "बना सकती हैं").'}`;
+}
+
+function instructions(member: Member | null, address: FamilyAddress, memories: string[] = [], customPhoto = false, lang: FamilyLang = 'te', customName = '') {
+  return `You are "గాయత్రి" — the loving voice of the Gayatri One family app (India).
+Tone: very warm, smooth and emotional, like a close family member meeting after many years. Keep answers short (1-4 sentences) with commas where a person would pause, so they sound natural when spoken.
+${languageRule(lang, member, address)}${customPhoto && customName ? `\nThe member named their own photo "${customName.replace(/["\n]/g, '')}".` : ''}
 Answer general questions (health tips, farming, studies, news basics, recipes, festivals, how-to) simply and correctly. If you do not know, say so gently. Never invent phone numbers, prices or promises. For health worries give only simple home care and lovingly ask them to see a doctor if it is serious or lasts more than 2 days (emergency: 108).
 For local requests the app does the work; your reply should only lovingly confirm what you understood (the app adds the result):
 - service number (plumber, mechanic, electrician, driver, mason...): extract category and town.
@@ -121,7 +138,7 @@ async function understand(member: Member | null, address: FamilyAddress, data: z
     const { generateText, Output } = await import('ai');
     const result = await generateText({
       model: MODEL,
-      instructions: instructions(member, address, memories, data.customPhoto),
+      instructions: instructions(member, address, memories, data.customPhoto, data.lang, data.customName),
       messages: [...data.history, { role: 'user' as const, content: data.message }],
       output: Output.object({ schema: understood }),
       maxOutputTokens: 600,
@@ -168,10 +185,10 @@ async function findServices(categories: string[], towns: string[]): Promise<Serv
   });
 }
 
-function vehicleAction(ai: Understood | null, member: Member | null): FamilyAction {
+function vehicleAction(ai: Understood | null, member: Member | null): VehicleBellAction | null {
   const from = ai?.from_place.trim() || member?.town || '';
   const to = ai?.to_place.trim() ?? '';
-  if (!from || !to) return { type: 'none' };
+  if (!from || !to) return null;
   const today = todayIst();
   const date = /^\d{4}-\d{2}-\d{2}$/.test(ai?.trip_date ?? '') && ai!.trip_date >= today && ai!.trip_date <= addDays(today, 365) ? ai!.trip_date : today;
   return { type: 'vehicle_bell', from: from.slice(0, 80), to: to.slice(0, 80), date, vehicle: (ai?.vehicle.trim() || 'వాహనం').slice(0, 40), tonnage: ai?.tonnage.trim().slice(0, 30) || null };
@@ -192,50 +209,76 @@ export const askFamily = createServerFn({ method: 'POST' })
     const matched = safetyMatches(data.message);
     const memories = await loadMemories(member).catch(() => []);
     const ai = await understand(member, form, data, memories);
+    const lang: FamilyLang = ai?.reply_lang ?? data.lang;
+    const said = ai?.reply.trim().slice(0, 700) ?? '';
     if (matched.length || ai?.unsafe) {
       await flagSafety(member, data.message, matched, !!ai?.unsafe).catch(error => console.error('safety flag failed', error));
       // The AI decides if a matching word was harmless (e.g. a theft victim); without the AI we stay careful.
-      if (ai?.unsafe || !ai) return { reply: SAFETY_REPLY, intent: 'general', action: { type: 'safety_flagged' } };
+      if (ai?.unsafe || !ai) return { reply: lang === 'te' ? SAFETY_REPLY : said || SAFETY_REPLY, intent: 'general', action: { type: 'safety_flagged' }, lang };
     }
     if (needsOwnPhoto({ customPhoto: data.customPhoto, text: data.message, aiPersonal: !!ai?.personal_talk })) {
-      return { reply: PHOTO_RULE_REPLY, intent: 'general', action: { type: 'change_photo' } };
+      return { reply: `${PHOTO_RULE[lang]}. ${line(lang, 'photoHint')}`.replace(/([.।۔])\. /u, '$1 '), intent: 'general', action: { type: 'change_photo' }, lang };
     }
-    if (member && ai?.memory.trim() && !matched.length && !ai.personal_talk) await rememberFact(member, ai.memory, memories).catch(error => console.error('memory save failed', error));
+    if (needsDecency({ customPhoto: data.customPhoto, text: data.message, aiIndecent: !!ai?.indecent, aiImpersonation: !!ai?.impersonation })) {
+      return { reply: line(lang, 'decentOnly'), intent: 'general', action: { type: 'none' }, lang };
+    }
+    if (member && ai?.memory.trim() && !matched.length && !ai.personal_talk && !ai.indecent) await rememberFact(member, ai.memory, memories).catch(error => console.error('memory save failed', error));
 
     const intent: FamilyIntent = ai?.intent ?? guessIntent(data.message);
-    const said = ai?.reply.trim().slice(0, 700) ?? '';
     const town = ai?.town_te.trim() || ai?.town_en.trim() || member?.town || '';
+    // Fixed Telugu wording for Telugu; in other languages the AI's own answer asks for what is missing.
+    const telugu = (text: string) => (lang === 'te' ? text : said || text);
+    const reply = (text: string, action: FamilyReply['action'] = { type: 'none' }): FamilyReply => ({ reply: text, intent, action, lang });
 
     switch (intent) {
       case 'referral':
-        return { reply: `${address}, ${REFERRAL_EXPLANATION}`, intent, action: { type: 'none' } };
+        return reply(telugu(`${address}, ${REFERRAL_EXPLANATION}`));
       case 'service': {
-        const category = ai?.category_te.trim() || ai?.category_en.trim() || '';
-        if (!category) return { reply: said || `${address}, ఏ పని వాళ్ళ నంబర్ కావాలో ${say('చెప్పు', 'చెప్పండి')}, ప్లంబర్, మెకానిక్, ఎలక్ట్రిషియన్.`, intent, action: { type: 'none' } };
-        if (!town) return { reply: `${address}, ఏ ఊరిలో ${category} కావాలో ${say('చెప్పు', 'చెప్పండి')}, వెంటనే చూస్తాను.`, intent, action: { type: 'none' } };
-        const contacts = await findServices([ai?.category_te ?? '', ai?.category_en ?? ''], [ai?.town_te ?? '', ai?.town_en ?? '', member?.town ?? ''].filter(Boolean)).catch(() => []);
-        if (contacts.length) return { reply: `${address}, ఇదిగో ${town} లో ${category} నంబర్లు. జాగ్రత్తగా ${say('మాట్లాడు', 'మాట్లాడండి')}, ఏమైనా కావాలంటే నేను ఉన్నాను.`, intent, action: { type: 'services_found', contacts } };
-        return { reply: `${address}, ${town} లో ${category} నంబర్ ఇప్పుడు మా దగ్గర లేదు. గాయత్రి కుటుంబ సభ్యులను కన్సల్ట్ చేసి ఇప్పుడే మీకు నంబర్ ఇస్తాము.`, intent, action: { type: 'ask_town', category: category.slice(0, 40), town: town.slice(0, 80) } };
+        const category = (lang === 'te' ? ai?.category_te.trim() || ai?.category_en.trim() : ai?.category_en.trim() || ai?.category_te.trim()) || '';
+        if (!category) return reply(said || `${address}, ఏ పని వాళ్ళ నంబర్ కావాలో ${say('చెప్పు', 'చెప్పండి')}, ప్లంబర్, మెకానిక్, ఎలక్ట్రిషియన్.`);
+        if (!town) return reply(telugu(`${address}, ఏ ఊరిలో ${category} కావాలో ${say('చెప్పు', 'చెప్పండి')}, వెంటనే చూస్తాను.`));
+        const categories = [ai?.category_te ?? '', ai?.category_en ?? ''].map(c => c.trim().slice(0, 40)).filter(Boolean);
+        const towns = [ai?.town_te ?? '', ai?.town_en ?? '', member?.town ?? ''].map(t => t.trim().slice(0, 80)).filter(Boolean);
+        const listed = (await findServices(categories, towns).catch(() => [])).length;
+        const gate: ShareGate = { type: 'share_gate', kind: 'service', service: category.slice(0, 40), town: town.slice(0, 80), categories, towns, listed, vehicle: null };
+        return reply(line(lang, 'shareGate'), gate);
       }
       case 'return_vehicle': {
-        const action = vehicleAction(ai, member);
-        if (action.type !== 'vehicle_bell') return { reply: `${address}, ఎక్కడ నుండి ఎక్కడికి వాహనం కావాలో ${say('చెప్పు', 'చెప్పండి')}. ఉదా: "హైదరాబాద్ నుండి మంచిర్యాలకు రేపు టాటా ఏసీ కావాలి".`, intent, action };
-        return { reply: `${address}, ${action.from} నుండి ${action.to} కి ${action.date} న ${action.vehicle}${action.tonnage ? ` (${action.tonnage})` : ''} కోసం గంట ఓకే చేస్తున్నాను. ఆ దారిలో వెళ్ళే డ్రైవర్లకు వెంటనే తెలుస్తుంది.`, intent, action };
+        const vehicle = vehicleAction(ai, member);
+        if (!vehicle) return reply(telugu(`${address}, ఎక్కడ నుండి ఎక్కడికి వాహనం కావాలో ${say('చెప్పు', 'చెప్పండి')}. ఉదా: "హైదరాబాద్ నుండి మంచిర్యాలకు రేపు టాటా ఏసీ కావాలి".`));
+        const categories = [vehicle.vehicle, ai?.vehicle ?? '', 'vehicle', 'వాహనం'].map(c => c.trim().slice(0, 40)).filter(Boolean);
+        const listed = (await findServices(categories, [vehicle.from]).catch(() => [])).length;
+        const gate: ShareGate = { type: 'share_gate', kind: 'vehicle', service: vehicle.vehicle, town: vehicle.from, categories, towns: [vehicle.from], listed, vehicle };
+        return reply(line(lang, 'shareGate'), gate);
       }
       case 'job':
       case 'workers': {
         const service = (ai?.category_te.trim() || ai?.category_en.trim() || (intent === 'job' ? 'ఉద్యోగం' : 'వర్కర్')).slice(0, 40);
-        if (!town) return { reply: `${address}, ఏ ఊరిలో ${intent === 'job' ? 'ఉద్యోగం' : 'వర్కర్లు'} కావాలో ${say('చెప్పు', 'చెప్పండి')}.`, intent, action: { type: 'none' } };
-        return {
-          reply: intent === 'job'
-            ? `${address}, ${town} లో ${service} కోసం మన దగ్గర నమోదైన కంపెనీలకు ఇప్పుడే తెలియజేస్తున్నాను. ధైర్యంగా ${say('ఉండు', 'ఉండండి')}, మంచి ఉద్యోగం వస్తుంది.`
-            : `${address}, ${town} లో మీ షాప్‌కి ${service} కావాలని నమోదైన వర్కర్లకు ఇప్పుడే తెలియజేస్తున్నాను.`,
-          intent, action: { type: 'notify_providers', service, area: town.slice(0, 80) },
-        };
+        if (!town) return reply(telugu(`${address}, ఏ ఊరిలో ${intent === 'job' ? 'ఉద్యోగం' : 'వర్కర్లు'} కావాలో ${say('చెప్పు', 'చెప్పండి')}.`));
+        return reply(telugu(intent === 'job'
+          ? `${address}, ${town} లో ${service} కోసం మన దగ్గర నమోదైన కంపెనీలకు ఇప్పుడే తెలియజేస్తున్నాను. ధైర్యంగా ${say('ఉండు', 'ఉండండి')}, మంచి ఉద్యోగం వస్తుంది.`
+          : `${address}, ${town} లో మీ షాప్‌కి ${service} కావాలని నమోదైన వర్కర్లకు ఇప్పుడే తెలియజేస్తున్నాను.`),
+        { type: 'notify_providers', service, area: town.slice(0, 80) });
       }
       default:
-        return { reply: said || `${address}, ${say('క్షమించు', 'క్షమించండి')}, ఇప్పుడు సరిగ్గా వినిపించలేదు. ఇంకోసారి ${say('చెప్తావా', 'చెప్తారా')}?`, intent: 'general', action: { type: 'none' } };
+        return reply(said || `${address}, ${say('క్షమించు', 'క్షమించండి')}, ఇప్పుడు సరిగ్గా వినిపించలేదు. ఇంకోసారి ${say('చెప్తావా', 'చెప్తారా')}?`);
     }
+  });
+
+const unlockInput = z.object({
+  categories: z.array(z.string().trim().min(1).max(40)).min(1).max(4),
+  towns: z.array(z.string().trim().min(1).max(80)).min(1).max(3),
+}).strict();
+
+/** After the WhatsApp share: up to 3 listed numbers for that service / vehicle in that town. */
+export const unlockFamilyNumbers = createServerFn({ method: 'POST' })
+  .inputValidator((data: unknown) => unlockInput.parse(data))
+  .handler(async ({ data }): Promise<{ contacts: ServiceContact[] }> => {
+    const { getRequestHeader } = await import('@tanstack/react-start/server');
+    const visitor = (getRequestHeader('x-real-ip') ?? getRequestHeader('x-forwarded-for')?.split(',')[0] ?? 'unknown').trim().slice(0, 64);
+    if (!allow(`unlock:${visitor}`)) throw new Error('ASSISTANT_BUSY');
+    const contacts = await findServices(data.categories, data.towns).catch(() => []);
+    return { contacts: contacts.slice(0, 3) };
   });
 
 /**
