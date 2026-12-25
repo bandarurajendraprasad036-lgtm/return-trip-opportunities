@@ -24,6 +24,14 @@ export const LANG_VOICE: Record<FamilyLang, { locale: string; english: string; f
 
 export const neuralVoice = (lang: FamilyLang, gender: AvatarGender) => LANG_VOICE[lang][gender];
 
+/**
+ * Google Cloud TTS has no te-IN Neural2 voices; its most natural Indian voices are Chirp 3: HD
+ * (te-IN-Chirp3-HD-Kore female, te-IN-Chirp3-HD-Charon male). Odia and Punjabi are not offered: Azure / browser speak those.
+ */
+const GOOGLE_LANGS: FamilyLang[] = ['te', 'hi', 'en', 'ta', 'kn', 'ml', 'mr', 'bn', 'gu', 'ur'];
+export const googleVoice = (lang: FamilyLang, gender: AvatarGender) =>
+  GOOGLE_LANGS.includes(lang) ? `${LANG_VOICE[lang].locale}-Chirp3-HD-${gender === 'female' ? 'Kore' : 'Charon'}` : null;
+
 /** Respectful way to call someone in each language (Telugu has its own loving form for women). */
 const HONOR: Record<Exclude<FamilyLang, 'te'>, (first: string) => string> = {
   hi: first => (first ? `${first} जी` : 'जी'), mr: first => (first ? `${first} जी` : ''),

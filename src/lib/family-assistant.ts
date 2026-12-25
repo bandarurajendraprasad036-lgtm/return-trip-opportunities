@@ -1,6 +1,7 @@
 /** Shared (client + server) rules for the family voice assistant. */
 import type { FamilyAddress } from '@/lib/family-voice';
 import type { FamilyLang } from '@/lib/family-languages';
+import { hasTelugu, teluguToLatin } from '@/lib/telugu-latin';
 
 export const FAMILY_INTENTS = ['service', 'return_vehicle', 'job', 'workers', 'referral', 'general'] as const;
 export type FamilyIntent = (typeof FAMILY_INTENTS)[number];
@@ -17,6 +18,8 @@ export type VehicleBellAction = { type: 'vehicle_bell'; from: string; to: string
 export type ShareGate = {
   type: 'share_gate'; kind: 'service' | 'vehicle'; service: string; town: string;
   categories: string[]; towns: string[]; listed: number; vehicle: VehicleBellAction | null;
+  /** The service was not in the list yet and has just been added as a new category. */
+  newCategory?: boolean;
 };
 
 export type FamilyAction =
@@ -135,7 +138,46 @@ export function serviceMatches(listing: string, wanted: string[]) {
   return have.length > 1 && wanted.some(word => { const w = normalizePlace(word); return w.length > 1 && (have.includes(w) || w.includes(have)); });
 }
 
+const PLACE_SUFFIX = /(లోని|లో|నుండి|నుంచి|కు|కి|దగ్గర)$/u;
+
+/**
+ * Sound skeleton of a town in any script: "మంచిర్యాలలో", "Mancherial" and "Mancheriyal" all become "mncrl",
+ * so small spelling differences and Telugu / English listings still match.
+ */
+export function placeSkeleton(text: string) {
+  const plain = text.trim().replace(/\s+/g, '').replace(PLACE_SUFFIX, '');
+  const latin = (hasTelugu(plain) ? teluguToLatin(plain) : plain).toLowerCase().replace(/[^a-z]/g, '');
+  return latin.replace(/h/g, '').replace(/w/g, 'v').replace(/z/g, 'j').replace(/[aeiouy]/g, '').replace(/(.)\1+/g, '$1');
+}
+
+function oneEditApart(a: string, b: string) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i += 1;
+  const rest = (x: string, skip: number) => x.slice(i + skip);
+  return rest(a, 1) === rest(b, 1) || rest(a, 1) === rest(b, 0) || rest(a, 0) === rest(b, 1);
+}
+
 export function placeMatches(listing: string, wanted: string[]) {
   const have = normalizePlace(listing);
-  return have.length > 1 && wanted.some(word => { const w = normalizePlace(word); return w.length > 1 && (have === w || have.includes(w) || w.includes(have)); });
+  if (have.length < 2) return false;
+  const haveSound = placeSkeleton(listing);
+  return wanted.some(word => {
+    const w = normalizePlace(word);
+    if (w.length < 2) return false;
+    if (have === w || have.includes(w) || w.includes(have)) return true;
+    const sound = placeSkeleton(word);
+    if (sound.length < 3 || haveSound.length < 3) return false;
+    return sound === haveSound || haveSound.startsWith(sound) || sound.startsWith(haveSound) || (sound.length >= 4 && oneEditApart(sound, haveSound));
+  });
+}
+
+/** Short stems for the database pre-filter, so "Mancheriyal" still finds rows saved as "Mancherial". */
+export function placeStems(towns: string[]) {
+  const stems = towns.flatMap(town => {
+    const plain = town.replace(/[^\p{L}\p{N}]/gu, '').replace(PLACE_SUFFIX, '');
+    const latin = hasTelugu(plain) ? teluguToLatin(plain).replace(/[^a-z]/gi, '') : '';
+    return [Array.from(plain).slice(0, 3).join(''), latin.slice(0, 3)];
+  });
+  return [...new Set(stems.filter(stem => Array.from(stem).length >= 2))].slice(0, 8);
 }

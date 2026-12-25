@@ -311,6 +311,8 @@ html[lang="ur"] p, html[lang="ur"] label { unicode-bidi: plaintext; }
 .avatar-waves[data-state="speaking"]::after { animation: avatar-wave 1.6s ease-out .8s infinite; }
 .avatar-waves[data-state="listening"]::before { border-color: var(--live); animation: avatar-wave 1.2s ease-out infinite; }
 .avatar-waves[data-state="speaking"] img, .avatar-waves[data-state="listening"] img { box-shadow: 0 0 0 3px var(--gold), 0 0 28px 6px color-mix(in srgb, var(--gold) 55%, transparent); }
+.quick-pills { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.quick-pills::-webkit-scrollbar { display: none; }
 .avatar-bars { display: flex; align-items: flex-end; gap: 3px; height: 18px; }
 .avatar-bars span { width: 4px; height: 30%; border-radius: 2px; background: var(--gold); }
 .avatar-bars[data-on="true"] span { animation: avatar-bar .9s ease-in-out infinite; }

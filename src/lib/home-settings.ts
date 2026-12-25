@@ -12,6 +12,11 @@ export const homeSettingsSchema = z.object({
   showJobs: z.boolean().default(true),
   showServices: z.boolean().default(true),
   showSharing: z.boolean().default(true),
+  /**
+   * The 8 older big home boxes (local / return goods vehicles, cars, bell rings, work wanted / offered,
+   * service providers). Hidden by default for a clean home; the quick-tap pills under the search bar replace them.
+   */
+  showOldBoxes: z.boolean().default(false),
 });
 export type HomeSettings = z.infer<typeof homeSettingsSchema>;
 export const DEFAULT_HOME_SETTINGS: HomeSettings = homeSettingsSchema.parse({});

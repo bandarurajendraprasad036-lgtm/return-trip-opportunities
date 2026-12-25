@@ -150,6 +150,9 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
         ))
       : null;
 
+  // The older big boxes stay in the code but show only when the admin switches them ON.
+  const oldBoxes = settings.showOldBoxes;
+
   const focusFrom = () => {
     document.getElementById('work-area')?.focus();
   };
@@ -321,7 +324,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
         )}
         {searched && <div className="mt-2"><AvailableVehicles rows={availableVehicles} loading={isLoading} meId={me?.id} gaps={alongRoute} searchFrom={route.from} searchTo={route.to} /></div>}
 
-        {settings.showVehicles && (
+        {oldBoxes && settings.showVehicles && (
           <div className="grid grid-cols-3 gap-2 mt-2" role="group" aria-label="వాహన ఎంపికలు · Vehicle options">
             {vehicleSections.map(section => (
               <div key={section.key} className="flex min-w-0 flex-col gap-2">
@@ -358,7 +361,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
         )}
         <CustomCategoryGrid />
 
-        {settings.showVehicles && vehicleSection !== null && (
+        {oldBoxes && settings.showVehicles && vehicleSection !== null && (
           <section
             id="home-vehicle-results"
             className="home-display-column mt-2"
@@ -383,13 +386,13 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
         )}
       </section>
 
-      {(settings.showJobs || settings.showServices) && (
+      {oldBoxes && (settings.showJobs || settings.showServices) && (
         <div className="py-3">
           <WorkAreaInput id="home-work-service-area" value={workArea} onChange={setWorkArea} />
         </div>
       )}
 
-      {settings.showJobs && (
+      {oldBoxes && settings.showJobs && (
         <section className="home-market-section" aria-label="పని కావాలి / పని ఇస్తాను">
           <div className="home-job-columns">
             {(
@@ -410,7 +413,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
         </section>
       )}
 
-      {settings.showServices && (
+      {oldBoxes && settings.showServices && (
         <section className="home-market-section" aria-label="సర్వీస్ ప్రొవైడర్లు">
           <div className="grid grid-cols-2 gap-2">
             <div className="min-w-0 space-y-2">

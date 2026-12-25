@@ -1,6 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
-import { FAMILY_LANGS, LANG_VOICE, neuralVoice } from '@/lib/family-languages';
+import { FAMILY_LANGS, googleVoice, LANG_VOICE, neuralVoice } from '@/lib/family-languages';
 
 const input = z.object({
   text: z.string().trim().min(1).max(1000),
@@ -8,7 +8,10 @@ const input = z.object({
   voice: z.enum(['female', 'male']),
 }).strict();
 
-/** Azure's free F0 tier allows 500,000 Neural characters a month; this stays well below it. */
+/**
+ * Google's free tier covers 1,000,000 Chirp 3 HD characters a month and Azure F0 500,000 Neural characters;
+ * this daily cap (cached repeats excluded) keeps either one free.
+ */
 const DAILY_CHARS = 15_000;
 const PER_VISITOR = 60;
 const WINDOW_MS = 10 * 60_000;
@@ -56,24 +59,55 @@ export function neuralSsml(text: string, locale: string, voice: string) {
   return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${locale}"><voice name="${voice}"><prosody rate="-8%">${sentences}</prosody></voice></speak>`;
 }
 
+type Speech = z.infer<typeof input>;
+
+/** Google Cloud Text-to-Speech (official REST API), Chirp 3: HD voice, MP3. */
+async function googleSpeech(data: Speech, key: string, voiceName: string) {
+  const response = await fetch('https://texttospeech.googleapis.com/v1/text:synthesize', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key },
+    body: JSON.stringify({
+      input: { text: data.text },
+      voice: { languageCode: LANG_VOICE[data.lang].locale, name: voiceName },
+      audioConfig: { audioEncoding: 'MP3', speakingRate: 0.95 },
+    }),
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!response.ok) { console.error('google voice failed', response.status); return null; }
+  const body = await response.json() as { audioContent?: string };
+  return body.audioContent ? `data:audio/mpeg;base64,${body.audioContent}` : null;
+}
+
 /**
- * Microsoft Neural voice (te-IN-ShrutiNeural, or-IN-SukantNeural…) as an MP3 data URL, through the official Azure
- * Speech REST API. Returns null when no key is set, the free limit is reached or Azure fails; the browser voice
- * then speaks instead.
+ * Natural voice as an MP3 data URL: Google Chirp 3 HD when GOOGLE_TTS_API_KEY is set, else Microsoft Neural
+ * (te-IN-ShrutiNeural…) through the official Azure Speech API. Returns null when neither is set, the daily cap
+ * is reached or the service fails; the browser voice then speaks instead.
  */
 export const speakNeural = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => input.parse(data))
   .handler(async ({ data }): Promise<{ audio: string | null; configured: boolean }> => {
+    const googleKey = process.env['GOOGLE_TTS_API_KEY']?.trim();
+    const googleName = googleKey ? googleVoice(data.lang, data.voice) : null;
     const key = process.env['AZURE_SPEECH_KEY'];
     const region = process.env['AZURE_SPEECH_REGION']?.trim();
-    if (!key || !region || !/^[a-z0-9]+$/i.test(region)) return { audio: null, configured: false };
-    const voiceName = neuralVoice(data.lang, data.voice);
+    const azure = !!key && !!region && /^[a-z0-9]+$/i.test(region);
+    if (!googleName && !azure) return { audio: null, configured: false };
+    const voiceName = googleName ?? neuralVoice(data.lang, data.voice);
     const cache = cacheKey(data.text, data.lang, voiceName);
     const remembered = cachedAudio(cache);
     if (remembered) return { audio: remembered, configured: true };
     const { getRequestHeader } = await import('@tanstack/react-start/server');
     const visitor = (getRequestHeader('x-real-ip') ?? getRequestHeader('x-forwarded-for')?.split(',')[0] ?? 'unknown').trim().slice(0, 64);
     if (!allow(visitor, data.text.length)) return { audio: null, configured: true };
+    if (googleName && googleKey) {
+      try {
+        const audio = await googleSpeech(data, googleKey, googleName);
+        if (audio) { keepAudio(cache, audio); return { audio, configured: true }; }
+      } catch (error) { console.error('google voice unavailable', error instanceof Error ? error.message : error); }
+      if (!azure) return { audio: null, configured: true };
+    }
+    if (!key || !region) return { audio: null, configured: true };
+    const azureName = neuralVoice(data.lang, data.voice);
     try {
       const response = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
         method: 'POST',
@@ -83,7 +117,7 @@ export const speakNeural = createServerFn({ method: 'POST' })
           'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
           'User-Agent': 'gayatri-one',
         },
-        body: neuralSsml(data.text, LANG_VOICE[data.lang].locale, voiceName),
+        body: neuralSsml(data.text, LANG_VOICE[data.lang].locale, azureName),
         signal: AbortSignal.timeout(12_000),
       });
       if (!response.ok) { console.error('neural voice failed', response.status); return { audio: null, configured: true }; }

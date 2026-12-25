@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Camera, Lock, Mic, Phone, Share2, Square, X } from 'lucide-react';
+import { Bell, Camera, List, Lock, Mic, Phone, Share2, Square, X } from 'lucide-react';
+import { RING_BELL_EVENT } from '@/lib/competition-boxes';
+import { LIST_LABEL, type QuickListKind } from '@/lib/quick-pills';
+import { cleanSpoken, missingSteps, parseMobile, readVoiceSignup, saveSpokenProfile, saveVoiceSignup, SIGNUP_ASK, type SignupStep } from '@/lib/voice-signup';
 import { Button } from '@/components/ui/button';
 import { AvatarPhotoDialog } from '@/components/AvatarPhotoDialog';
 import { useCustomAvatar } from '@/lib/custom-avatar';
@@ -32,6 +35,16 @@ const failureText = (error: unknown) => {
 };
 
 const VOICES: { value: AvatarGender; label: string }[] = [{ value: 'female', label: 'స్త్రీ గొంతు' }, { value: 'male', label: 'పురుష గొంతు' }];
+
+/** The full list a quick-tap pill belongs to, opened for the member's own town. */
+function QuickListLink({ kind, town }: { kind: QuickListKind; town: string }) {
+  const area = town.slice(0, 80);
+  const className = 'min-h-11 self-start gap-2 border-gold text-gold';
+  const label = <><List className="size-4" aria-hidden="true" />{LIST_LABEL[kind]}</>;
+  if (kind === 'work-seeker' || kind === 'work-employer') return <Button asChild variant="outline" className={className}><Link to="/work" search={{ kind: kind === 'work-seeker' ? 'employer' : 'seeker', area }}>{label}</Link></Button>;
+  if (kind === 'services') return <Button asChild variant="outline" className={className}><Link to="/services" search={{ view: 'providers', area }}>{label}</Link></Button>;
+  return <Button asChild variant="outline" className={className}><Link to="/vehicles" search={{ category: kind, from: area, to: '' }}>{label}</Link></Button>;
+}
 
 /** After the share: the alert for this request (providers, the 100 town members, or route owners). */
 function areaAlert(gate: ShareGate, listed: number): FamilyAction {
@@ -72,6 +85,58 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
   // Hands-free: once the member talks by voice, the mic reopens after every answer until they stop or go quiet.
   const handsFree = useRef(false);
   const quietListens = useRef(0);
+  // New member on the mic: name → town → mobile, then the bell completes the registration.
+  const signupSteps = useRef<SignupStep[]>([]);
+  const [signupDone, setSignupDone] = useState(false);
+  const signupName = useRef('');
+
+  const signupAsk = async (step: SignupStep) => {
+    const question = SIGNUP_ASK[step](signupName.current);
+    setReply(question);
+    setTurns(list => [...list, { role: 'assistant', content: question }]);
+    await voice.speak(question, 'te');
+  };
+
+  /** Starts the voice registration when name, town or mobile is still missing; false = already registered. */
+  const startSignup = async () => {
+    const draft = readVoiceSignup();
+    const steps = missingSteps(!!me, me?.profile).filter(step => !(step === 'name' ? draft?.name : step === 'town' ? draft?.town : draft?.mobile));
+    if (!steps.length) return false;
+    signupName.current = draft?.name || me?.profile?.full_name?.trim().split(/\s+/)[0] || '';
+    signupSteps.current = steps;
+    greetedOnce.current = true;
+    await signupAsk(steps[0]!);
+    return true;
+  };
+
+  const answerSignup = async (said: string) => {
+    const step = signupSteps.current[0]!;
+    setTurns(list => [...list, { role: 'user', content: said }]);
+    if (step === 'mobile') {
+      const mobile = parseMobile(said);
+      if (!mobile) {
+        const again = 'క్షమించండి, నంబర్ సరిగ్గా వినిపించలేదు. 10 అంకెల మొబైల్ నంబర్ నెమ్మదిగా ఒక్కొక్క అంకె చెప్పండి.';
+        setReply(again);
+        await voice.speak(again, 'te');
+        return;
+      }
+      saveVoiceSignup({ mobile });
+    } else {
+      const value = cleanSpoken(said, step === 'name' ? 60 : 80);
+      if (Array.from(value).length < 2) { await signupAsk(step); return; }
+      if (step === 'name') signupName.current = value.split(/\s+/)[0] ?? value;
+      saveVoiceSignup(step === 'name' ? { name: value } : { town: value });
+      if (me) void saveSpokenProfile(step === 'name' ? { name: value } : { town: value });
+    }
+    signupSteps.current = signupSteps.current.slice(1);
+    const next = signupSteps.current[0];
+    if (next) { await signupAsk(next); return; }
+    handsFree.current = false;
+    setSignupDone(true);
+    const done = `ధన్యవాదాలు ${signupName.current ? `${signupName.current} గారు` : 'అండీ'}, మీ వివరాలు నమోదు చేశాను. ఇప్పుడు పైన ఉన్న గంట (Bell) కొట్టండి, మీ రిజిస్ట్రేషన్ పూర్తవుతుంది.`;
+    setReply(done);
+    await voice.speak(done, 'te');
+  };
 
   const greet = async (wait: boolean) => {
     let hello = variedGreeting(lang, gender, me?.profile?.full_name, greetingTurn.current++);
@@ -97,6 +162,12 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
     // A new question cuts the current answer short instead of waiting for it.
     voice.stopSpeaking();
     if (busy.current) { queued.current = question; return; }
+    if (signupSteps.current.length) {
+      busy.current = true;
+      try { await answerSignup(question); } finally { busy.current = false; }
+      listenAgain();
+      return;
+    }
     busy.current = true;
     setError(''); setContacts([]); setLink(null); setGate(null);
     voice.setState('thinking');
@@ -185,10 +256,17 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
     if (handled.current === start.id) return;
     handled.current = start.id;
     void (async () => {
-      if (start.mode === 'voice') await greet(true);
-      else if (!greetedOnce.current) await greet(false);
+      // The mic reopens after every answer (typed and quick-pill questions too) until the member stops or goes quiet.
+      handsFree.current = voice.canListen;
+      quietListens.current = 0;
+      // First mic touch by a new member: the avatar asks for name, town and mobile before anything else.
+      const signingUp = start.mode === 'voice' && !signupSteps.current.length && await startSignup();
+      if (!signingUp) {
+        if (start.mode === 'voice') await greet(true);
+        else if (!greetedOnce.current) await greet(false);
+      }
       if (start.mode === 'text') await ask(start.text);
-      else if (voice.canListen) await talk();
+      else if (voice.canListen) await talk(true);
       else setError('ఈ బ్రౌజర్‌లో మైక్ పని చేయదు. పైన టైప్ చేసి అడగండి.');
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per new start
@@ -270,6 +348,11 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
     </ul>}
 
     {link && <Button asChild variant="outline" className="min-h-11 self-start border-gold text-gold"><Link to={link.to}>{link.label}</Link></Button>}
+    {start.list && <QuickListLink kind={start.list} town={me?.profile?.location ?? ''} />}
+    {signupDone && <Button type="button" onClick={() => { stop(); window.dispatchEvent(new Event(RING_BELL_EVENT)); }}
+      className="min-h-12 gap-2 bg-gold text-base font-bold text-royal hover:bg-gold">
+      <Bell className="size-5" aria-hidden="true" />గంట కొట్టి రిజిస్ట్రేషన్ పూర్తి చేయండి
+    </Button>}
     {error && <p role="alert" className="rounded-lg border border-destructive p-2 text-sm leading-relaxed">{error}</p>}
 
     <div className="flex items-center gap-2">
