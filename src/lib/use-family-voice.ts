@@ -13,6 +13,23 @@ const MIC_ERRORS: Record<string, string> = {
   network: 'ఇంటర్నెట్ లేదు. ఇంటర్నెట్ ఆన్ చేసి మళ్ళీ నొక్కండి',
 };
 
+const CLIENT_CACHE_LIMIT = 60;
+const clientAudio = new Map<string, Promise<{ audio: string | null; configured: boolean }>>();
+
+/** Neural audio for this text, from this session's cache when it was already said or fetched ahead. */
+function neuralAudio(text: string, lang: FamilyLang, voice: AvatarGender) {
+  const key = `${lang}|${voice}|${text}`;
+  const cached = clientAudio.get(key);
+  if (cached) return cached;
+  const request = import('@/lib/neural-voice.functions')
+    .then(({ speakNeural }) => speakNeural({ data: { text: text.slice(0, 1000), lang, voice } }))
+    .then(result => { if (!result.audio) clientAudio.delete(key); return result; })
+    .catch(error => { clientAudio.delete(key); throw error; });
+  clientAudio.set(key, request);
+  while (clientAudio.size > CLIENT_CACHE_LIMIT) clientAudio.delete(clientAudio.keys().next().value!);
+  return request;
+}
+
 /**
  * The avatar's voice in the member's language: Microsoft Neural voice through the server when Azure is set up,
  * otherwise the most natural free browser voice. Listens with the browser's speech recognition in that language.
@@ -94,8 +111,7 @@ export function useFamilyVoice(gender: AvatarGender, lang: FamilyLang) {
     if (neuralOff.current) { browserSpeak(clean, speakLang, run, finish); return; }
     void (async () => {
       try {
-        const { speakNeural } = await import('@/lib/neural-voice.functions');
-        const result = await speakNeural({ data: { text: clean.slice(0, 1000), lang: speakLang, voice: gender } });
+        const result = await neuralAudio(clean, speakLang, gender);
         if (!result.configured) neuralOff.current = true;
         if (!result.audio || run !== speakRun.current) throw new Error('no neural audio');
         const player = new Audio(result.audio);
@@ -109,6 +125,12 @@ export function useFamilyVoice(gender: AvatarGender, lang: FamilyLang) {
       }
     })();
   }), [browserSpeak, canSpeak, gender, lang]);
+
+  /** Fetches a likely next line (next greeting, share rule) ahead, so it plays the moment it is needed. */
+  const prefetch = useCallback((text: string, speakLang: FamilyLang = lang) => {
+    const clean = naturalSpeech(text);
+    if (clean && !neuralOff.current) void neuralAudio(clean, speakLang, gender).then(result => { if (!result.configured) neuralOff.current = true; }).catch(() => {});
+  }, [gender, lang]);
 
   const stopListening = useCallback(() => { recognition.current?.stop(); }, []);
 
@@ -143,5 +165,5 @@ export function useFamilyVoice(gender: AvatarGender, lang: FamilyLang) {
     try { listener.start(); } catch { clearTimeout(timer); setState('idle'); reject(new Error('మైక్ మొదలు కాలేదు. మళ్ళీ నొక్కండి')); }
   }), [lang, stopSpeaking]);
 
-  return { state, setState, heard, setHeard, speak, stopSpeaking, listen, stopListening, canSpeak, canListen };
+  return { state, setState, heard, setHeard, speak, prefetch, stopSpeaking, listen, stopListening, canSpeak, canListen };
 }
