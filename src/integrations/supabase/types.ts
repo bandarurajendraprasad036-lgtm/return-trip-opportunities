@@ -2653,6 +2653,7 @@ export type Database = {
           referred_at: string | null
           referred_by: string | null
           show_public: boolean
+          work_category: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2678,6 +2679,7 @@ export type Database = {
           referred_at?: string | null
           referred_by?: string | null
           show_public?: boolean
+          work_category?: string | null
         }
         Update: {
           email?: string | null
@@ -2702,6 +2704,7 @@ export type Database = {
           referred_at?: string | null
           referred_by?: string | null
           show_public?: boolean
+          work_category?: string | null
         }
         Relationships: []
       }

@@ -83,7 +83,7 @@ function Index() {
             <SafeSection name="admin-chat"><AssistantPill /></SafeSection>
           </div>
           <div className="absolute right-0 top-2 z-10 max-w-[34%]"><WhatsAppPill /></div>
-          {profileReady ? <BellJoin redirectTo="/competition" actionRow={sections.bellActions} foundingOffer={sections.foundingOffer} belowTitle={<SafeSection name="home-ask"><HomeAsk /></SafeSection>}>
+          {profileReady ? <BellJoin voiceSignup actionRow={sections.bellActions} foundingOffer={sections.foundingOffer} belowTitle={<SafeSection name="home-ask"><HomeAsk /></SafeSection>}>
             <img key={day} src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత చెక్కిన బంగారు గుడి గంట · Gayatri Mata engraved gold temple bell" className="home-engraved-bell" width={768} height={768} onError={event => { const el = event.currentTarget; const tried = (el.dataset["tried"] ?? "").split("|").filter(Boolean); const next = devotionalFallback(el.src, [mata, mataGreen, mataIvory], devotional, tried); if (next) { el.dataset["tried"] = [...tried, el.src].join("|"); el.src = next; } else el.style.visibility = "hidden"; }} />
           </BellJoin> : <img src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత బంగారు గంట" className="home-engraved-bell" width={768} height={768} />}
         </div>

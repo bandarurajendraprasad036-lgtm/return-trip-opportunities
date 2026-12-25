@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Bell, Camera, List, Lock, Mic, MicOff, Phone, SendHorizontal, Share2, Square } from 'lucide-react';
-import { RING_BELL_EVENT } from '@/lib/competition-boxes';
+import { Camera, List, Lock, Mic, MicOff, Phone, SendHorizontal, Share2, Square } from 'lucide-react';
 import { LIST_LABEL, type QuickListKind } from '@/lib/quick-pills';
-import { cleanSpoken, isRequestNotAnswer, missingSteps, parseMobile, readVoiceSignup, saveSpokenProfile, saveVoiceSignup, SIGNUP_ASK, type SignupStep } from '@/lib/voice-signup';
+import { BELL_FIRST, BELL_SIGNUP_EVENT, cleanSpoken, isRequestNotAnswer, missingSteps, parseMobile, readVoiceSignup, registerByVoice, saveVoiceSignup, SIGNUP_ASK, signupDoneLine, VOICE_LOGIN_EVENT, VOICE_REGISTERED_EVENT, type SignupStep } from '@/lib/voice-signup';
+import { useHomeBellRung } from '@/lib/home-bell';
 import { Button } from '@/components/ui/button';
 import { AvatarPhotoDialog } from '@/components/AvatarPhotoDialog';
 import { useCustomAvatar } from '@/lib/custom-avatar';
@@ -98,28 +98,70 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
   // Hands-free: once the member talks by voice, the mic reopens after every answer until they stop or go quiet.
   const handsFree = useRef(false);
   const quietListens = useRef(0);
-  // New member on the mic: name → town → mobile, then the bell completes the registration.
+  // New member: bell first, then name → mobile → work → town by voice; the account is saved right after.
   const signupSteps = useRef<SignupStep[]>([]);
-  const [signupDone, setSignupDone] = useState(false);
   const signupName = useRef('');
+  const homeBellRung = useHomeBellRung();
+  /** The "ring the bell first" line was said once already this visit. */
+  const bellPrompted = useRef(false);
 
-  const signupAsk = async (step: SignupStep) => {
-    const question = SIGNUP_ASK[step](signupName.current);
-    setReply(question);
-    setTurns(list => [...list, { role: 'assistant', content: question }]);
-    await voice.speak(question, 'te');
+  const say = async (text: string) => {
+    setReply(text);
+    setTurns(list => [...list, { role: 'assistant', content: text }]);
+    await voice.speak(text, 'te');
   };
 
-  /** Starts the voice registration when name, town or mobile is still missing; false = already registered. */
+  const signupAsk = (step: SignupStep) => say(SIGNUP_ASK[step](signupName.current));
+
+  /** Step 1: someone not signed in touched the box or the mic: ring the bell first, then say the name. */
+  const bellFirst = async () => {
+    bellPrompted.current = true;
+    greetedOnce.current = true;
+    card.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    await say(BELL_FIRST);
+  };
+  const needsBellFirst = () => !me && !homeBellRung && !bellPrompted.current && !signupSteps.current.length;
+
+  /** Starts the voice registration when a detail is still missing; false = already registered. */
   const startSignup = async () => {
     const draft = readVoiceSignup();
-    const steps = missingSteps(!!me, me?.profile).filter(step => !(step === 'name' ? draft?.name : step === 'town' ? draft?.town : draft?.mobile));
-    if (!steps.length) return false;
-    signupName.current = draft?.name || me?.profile?.full_name?.trim().split(/\s+/)[0] || '';
+    const steps = missingSteps(!!me, me?.profile).filter(step => !draft?.[step]);
+    if (!steps.length) {
+      // Everything was already said earlier (e.g. the save failed): save it now.
+      if (draft && (!me || missingSteps(true, me.profile).length)) { signupSteps.current = []; await finishSignup(); return true; }
+      return false;
+    }
+    signupName.current = draft?.name?.split(/\s+/)[0] || me?.profile?.full_name?.trim().split(/\s+/)[0] || '';
     signupSteps.current = steps;
     greetedOnce.current = true;
     await signupAsk(steps[0]!);
     return true;
+  };
+
+  /** All four details told: save the account (new one when not signed in) and stay ready for the next question. */
+  const finishSignup = async () => {
+    const draft = readVoiceSignup() ?? { name: '', mobile: '', category: '', town: '' };
+    voice.setState('thinking');
+    const saved = await registerByVoice(draft).catch(() => ({ ok: false as const, reason: 'failed' as const }));
+    voice.setState('idle');
+    if (saved.ok) {
+      window.dispatchEvent(new Event(VOICE_REGISTERED_EVENT));
+      await say(signupDoneLine(signupName.current));
+      return;
+    }
+    if (saved.reason === 'mobile_taken') {
+      handsFree.current = false;
+      await say('ఈ మొబైల్ నంబర్‌తో ఇప్పటికే అకౌంట్ ఉంది. మీ అకౌంట్‌లోకి WhatsApp కోడ్ లేదా Google తో లాగిన్ అవ్వండి — మీరు చెప్పిన వివరాలు అక్కడ సేవ్ అవుతాయి.');
+      window.dispatchEvent(new Event(VOICE_LOGIN_EVENT));
+      return;
+    }
+    if (saved.reason === 'login_needed') {
+      handsFree.current = false;
+      await say('మీ వివరాలు గుర్తుంచుకున్నాను. ఒక్కసారి Google లేదా WhatsApp కోడ్‌తో లాగిన్ అవ్వండి, వెంటనే నమోదవుతాయి.');
+      window.dispatchEvent(new Event(VOICE_LOGIN_EVENT));
+      return;
+    }
+    await say('క్షమించండి, ఇప్పుడు సేవ్ కాలేదు. మీ వివరాలు గుర్తుంచుకున్నాను, కొద్దిసేపట్లో మళ్ళీ గంట కొట్టండి.');
   };
 
   const answerSignup = async (said: string) => {
@@ -128,28 +170,41 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
     if (step === 'mobile') {
       const mobile = parseMobile(said);
       if (!mobile) {
-        const again = 'క్షమించండి, నంబర్ సరిగ్గా వినిపించలేదు. 10 అంకెల మొబైల్ నంబర్ నెమ్మదిగా ఒక్కొక్క అంకె చెప్పండి.';
-        setReply(again);
-        await voice.speak(again, 'te');
+        await say('క్షమించండి, నంబర్ సరిగ్గా వినిపించలేదు. 10 అంకెల మొబైల్ నంబర్ నెమ్మదిగా ఒక్కొక్క అంకె చెప్పండి.');
         return;
       }
       saveVoiceSignup({ mobile });
     } else {
-      const value = cleanSpoken(said, step === 'name' ? 60 : 80);
+      const value = cleanSpoken(said, step === 'town' ? 80 : 60);
       if (Array.from(value).length < 2) { await signupAsk(step); return; }
       if (step === 'name') signupName.current = value.split(/\s+/)[0] ?? value;
-      saveVoiceSignup(step === 'name' ? { name: value } : { town: value });
-      if (me) void saveSpokenProfile(step === 'name' ? { name: value } : { town: value });
+      saveVoiceSignup({ [step]: value });
     }
     signupSteps.current = signupSteps.current.slice(1);
     const next = signupSteps.current[0];
     if (next) { await signupAsk(next); return; }
-    handsFree.current = false;
-    setSignupDone(true);
-    const done = `ధన్యవాదాలు ${signupName.current ? `${signupName.current} గారు` : 'అండీ'}, మీ వివరాలు నమోదు చేశాను. ఇప్పుడు పైన ఉన్న గంట (Bell) కొట్టండి, మీ రిజిస్ట్రేషన్ పూర్తవుతుంది.`;
-    setReply(done);
-    await voice.speak(done, 'te');
+    await finishSignup();
   };
+
+  /** Step 2: the bell above was rung and Allow pressed: the mic opens and the details are asked one by one. */
+  const afterBell = async () => {
+    voice.stopSpeaking();
+    handsFree.current = voice.canListen;
+    quietListens.current = 0;
+    bellPrompted.current = true;
+    card.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const asking = signupSteps.current.length ? (await signupAsk(signupSteps.current[0]!), true) : await startSignup();
+    if (!asking || !signupSteps.current.length || !voice.canListen) return;
+    await new Promise(resolve => setTimeout(resolve, REOPEN_MIC_MS));
+    await talk(true);
+  };
+  const latestAfterBell = useRef(afterBell);
+  latestAfterBell.current = afterBell;
+  useEffect(() => {
+    const onBell = () => { void latestAfterBell.current(); };
+    window.addEventListener(BELL_SIGNUP_EVENT, onBell);
+    return () => window.removeEventListener(BELL_SIGNUP_EVENT, onBell);
+  }, []);
 
   const greet = async (wait: boolean) => {
     let hello = variedGreeting(lang, gender, me?.profile?.full_name, greetingTurn.current++);
@@ -337,6 +392,7 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
   const micTap = () => {
     // Second tap while recording: stop and send what was said.
     if (voice.state === 'listening') { voice.stopListening(); return; }
+    if (needsBellFirst()) { void bellFirst(); return; }
     if (guide.current || signupSteps.current.length || handsFree.current) { void talk(); return; }
     void begin({ id: Date.now(), mode: 'voice', text: '' });
   };
@@ -346,7 +402,9 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
     handsFree.current = voice.canListen;
     quietListens.current = 0;
     card.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    // First mic touch by a new member: the avatar asks for name, town and mobile before anything else.
+    // Not signed in and the bell not rung yet: ring the bell first; the bell opens the mic for the details.
+    if (next.mode === 'voice' && needsBellFirst()) { handsFree.current = false; await bellFirst(); return; }
+    // First mic touch by a new member: the avatar asks name, mobile, work and town before anything else.
     const signingUp = next.mode === 'voice' && !signupSteps.current.length && await startSignup();
     if (!signingUp) {
       if (next.mode === 'voice' && voice.canListen) await guideHello();
@@ -382,7 +440,8 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
     ? `https://wa.me/?text=${encodeURIComponent(shareMessage(gate.lang, window.location.origin))}`
     : 'https://wa.me/';
 
-  return <section ref={card} aria-label={`${avatarName} — మీ AI కుటుంబ సహాయకులు`} className="flex scroll-mt-4 flex-col gap-3 rounded-2xl border-2 border-gold bg-royal p-4 text-on-royal">
+  // Any touch on the box by someone not signed in (the mic button handles its own tap first).
+  return <section ref={card} onClick={() => { if (needsBellFirst()) void bellFirst(); }} aria-label={`${avatarName} — మీ AI కుటుంబ సహాయకులు`} className="flex scroll-mt-4 flex-col gap-3 rounded-2xl border-2 border-gold bg-royal p-4 text-on-royal">
     <div className="flex items-start gap-4">
       <div className="flex shrink-0 flex-col items-center gap-2">
         <div className="avatar-waves" data-state={state}>
@@ -439,10 +498,7 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
 
     {link && <Button asChild variant="outline" className="min-h-11 self-start border-gold text-gold"><Link to={link.to}>{link.label}</Link></Button>}
     {start?.list && <QuickListLink kind={start.list} town={me?.profile?.location ?? ''} />}
-    {signupDone && <Button type="button" onClick={() => { stop(); window.dispatchEvent(new Event(RING_BELL_EVENT)); }}
-      className="min-h-12 gap-2 bg-gold text-base font-bold text-royal hover:bg-gold">
-      <Bell className="size-5" aria-hidden="true" />గంట కొట్టి రిజిస్ట్రేషన్ పూర్తి చేయండి
-    </Button>}
+
     {error && <p role="alert" className="rounded-lg border border-destructive p-2 text-sm leading-relaxed">{error}</p>}
 
     {micBlocked && <Button type="button" onClick={() => void allowMic()} className="min-h-12 gap-2 bg-gold text-base font-bold text-royal hover:bg-gold">
