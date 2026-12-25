@@ -10,7 +10,13 @@ export type FamilyIntent = (typeof FAMILY_INTENTS)[number];
 export type ServiceContact = { userId: string; name: string; service: string; town: string; phone: string | null; external?: boolean };
 
 /** What the browser does next with the member's own session (the server never acts as the member). */
-export type VehicleBellAction = { type: 'vehicle_bell'; from: string; to: string; date: string; vehicle: string; tonnage: string | null };
+/** `role` = the old bell's choice: 'owner' for a driver going that way who wants a (return) load, else a customer. */
+export type VehicleBellAction = { type: 'vehicle_bell'; from: string; to: string; date: string; vehicle: string; tonnage: string | null; role?: 'owner' | 'customer' };
+
+/** "నేను మంచిర్యాల నుండి హైదరాబాద్ పోతున్నా, రిటర్న్ లోడ్ కావాలి": a driver offering the trip, not a customer. */
+export function isDriverOffer(text: string) {
+  return /లోడ్\s*(కావాలి|కావాల|ఉందా|ఉంటే|కోసం|ఇవ్వండి)|(need|want|any)\s+(a\s+)?(return\s+)?load|return\s+load|load\s+(kavali|undha|kosam)/iu.test(text);
+}
 
 /**
  * Before numbers show: "share with 10 more WhatsApp groups". After the share, up to 3 numbers unlock and the

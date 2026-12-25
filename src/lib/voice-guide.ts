@@ -1,9 +1,11 @@
+import { isDriverOffer } from '@/lib/family-assistant';
+
 /**
  * The avatar's 3-step mic conversation: 1) greeting + "what do you need?", 2) the details for that need,
  * 3) the same request a home quick button sends (with the details), so the existing numbers and
  * notification flow runs unchanged.
  */
-export type GuideKind = 'vehicle' | 'return' | 'plumber' | 'electrician' | 'job' | 'hire';
+export type GuideKind = 'vehicle' | 'return' | 'load' | 'plumber' | 'electrician' | 'job' | 'hire';
 export type GuideState = { step: 'kind' } | { step: 'details'; kind: GuideKind };
 export type GuideNext = { say: string; state: GuideState } | { send: string } | { free: true };
 
@@ -17,6 +19,7 @@ export const GUIDE_THANKS = 'ధన్యవాదాలు అండి! మీ
 const DETAILS_ASK: Record<GuideKind, string> = {
   vehicle: 'సరే అండీ. ఎన్ని టన్నుల వాహనం కావాలి, ఏ ఊరి నుండి ఏ ఊరికి? ఉదాహరణకు: రెండు టన్నులు, హైదరాబాద్ నుండి మంచిర్యాల.',
   return: 'సరే అండీ. ఎన్ని టన్నుల రిటర్న్ వాహనం కావాలి, ఏ ఊరి నుండి ఏ ఊరికి? ఉదాహరణకు: రెండు టన్నులు, హైదరాబాద్ నుండి మంచిర్యాల.',
+  load: 'సరే అండీ. మీ వాహనం ఏ ఊరి నుండి ఏ ఊరికి వెళ్తోంది? ఉదాహరణకు: మంచిర్యాల నుండి హైదరాబాద్.',
   plumber: 'సరే అండీ. ఏ ఊరిలో ప్లంబర్ కావాలి? మీ ఊరు పేరు చెప్పండి.',
   electrician: 'సరే అండీ. ఏ ఊరిలో ఎలక్ట్రీషియన్ కావాలి? మీ ఊరు పేరు చెప్పండి.',
   job: 'సరే అండీ. ఏ ఊరిలో జాబ్ కావాలి? మీ ఊరు పేరు చెప్పండి.',
@@ -26,6 +29,8 @@ const DETAILS_ASK: Record<GuideKind, string> = {
 /** What the member needs, from their own words; null = something else (the AI answers it normally). */
 export function guideKind(text: string): GuideKind | null {
   const said = text.toLowerCase();
+  // A driver asking for a (return) load, before "రిటర్న్ వెహికల్ కావాలి" (a customer).
+  if (isDriverOffer(said) || /^\s*(రిటర్న్\s*)?లోడ్\s*$|^\s*(return\s+)?load\s*$/u.test(said)) return 'load';
   if (/రిటర్న్|రిటన్|return/u.test(said)) return 'return';
   if (/ప్లంబ|plumb/u.test(said)) return 'plumber';
   if (/ఎలక్ట్ర|ఎలెక్ట్ర|ఎలక్ట్రి|కరెంట్ పని|electric/u.test(said)) return 'electrician';
@@ -37,7 +42,7 @@ export function guideKind(text: string): GuideKind | null {
 
 /** "మంచిర్యాలలో ప్లంబర్ కావాలి" / "హైదరాబాద్ నుండి మంచిర్యాల" already carries the place: no need to ask again. */
 function hasDetails(kind: GuideKind, text: string) {
-  if (kind === 'vehicle' || kind === 'return') return /నుండి|నుంచి|\bfrom\b/iu.test(text);
+  if (kind === 'vehicle' || kind === 'return' || kind === 'load') return /నుండి|నుంచి|\bfrom\b/iu.test(text);
   return /\S{2,}(లో|లోని)(\s|$)|\bin\s+[a-z]{3,}/iu.test(text);
 }
 
@@ -48,6 +53,7 @@ export function guideRequest(kind: GuideKind, details: string) {
   switch (kind) {
     case 'vehicle': return `${place}, నాకు సరుకు వాహనం కావాలి`;
     case 'return': return `${place}, నాకు రిటర్న్ వాహనం కావాలి`;
+    case 'load': return `నేను ${place} పోతున్నా, రిటర్న్ లోడ్ కావాలి`;
     case 'plumber': return `${place} లో నాకు ప్లంబర్ కావాలి`;
     case 'electrician': return `${place} లో నాకు ఎలక్ట్రీషియన్ కావాలి`;
     case 'job': return `${place} లో నాకు పని కావాలి`;

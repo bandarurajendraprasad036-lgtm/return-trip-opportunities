@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Bell, Camera, List, Lock, Mic, Phone, Share2, Square, X } from 'lucide-react';
+import { Bell, Camera, List, Lock, Mic, MicOff, Phone, SendHorizontal, Share2, Square } from 'lucide-react';
 import { RING_BELL_EVENT } from '@/lib/competition-boxes';
 import { LIST_LABEL, type QuickListKind } from '@/lib/quick-pills';
 import { cleanSpoken, isRequestNotAnswer, missingSteps, parseMobile, readVoiceSignup, saveSpokenProfile, saveVoiceSignup, SIGNUP_ASK, type SignupStep } from '@/lib/voice-signup';
@@ -59,15 +59,24 @@ function areaAlert(gate: ShareGate, listed: number): FamilyAction {
  * women and transgender members the male one, unless the member picks a voice. Microsoft Neural voices when the
  * free Azure key is set, else the free browser voice.
  */
-export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose: () => void }) {
+export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
   const { data: me } = useMe();
   const gender = (me?.profile?.gender ?? null) as MemberGender;
   const appLang = useLanguage();
   const lang: FamilyLang = isFamilyLang(appLang) ? appLang : 'te';
-  const custom = useCustomAvatar();
-  const voiceChoice = useVoiceChoice();
+  // Photo and voice choices are admin-only; everyone else gets the avatar for their profile (male → female voice…).
+  const isAdmin = !!me?.isAdmin;
+  const savedCustom = useCustomAvatar();
+  const custom = isAdmin ? savedCustom : null;
+  const savedVoice = useVoiceChoice();
+  const voiceChoice = isAdmin ? savedVoice : null;
   const [photoOpen, setPhotoOpen] = useState(false);
   const [photoRule, setPhotoRule] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [micBlocked, setMicBlocked] = useState(false);
+  const typeId = useId();
+  const typeBox = useRef<HTMLInputElement>(null);
+  const card = useRef<HTMLElement>(null);
   const avatar = voiceChoice ?? custom?.voice ?? avatarFor(gender);
   const voice = useFamilyVoice(avatar, lang);
   const avatarName = custom ? (custom.name || 'నా ఆత్మీయులు') : AVATAR_NAME[avatar];
@@ -220,7 +229,7 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
       if (answer.action.type === 'services_found') setContacts(answer.action.contacts);
       if (answer.action.type === 'share_gate') { setGate({ action: answer.action, lang: answer.lang, thanks }); gated = true; }
       // Personal / vulgar talk with an official photo: say the rule and open the "+" photo box right away.
-      if (answer.action.type === 'change_photo') { setPhotoRule(true); setPhotoOpen(true); }
+      if (answer.action.type === 'change_photo' && isAdmin) { setPhotoRule(true); setPhotoOpen(true); }
       setTurns(list => [...list, { role: 'assistant', content: answer.reply }]);
       voice.setState('idle');
       const speaking = voice.speak(answer.reply, answer.lang);
@@ -297,34 +306,72 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
       // Two quiet turns in a row: stop listening on its own.
       if (handsFree.current && quietListens.current < 2) { void talk(true); return; }
       handsFree.current = false;
-      setError('ఏమీ వినిపించలేదు. మైక్ నొక్కి మళ్ళీ చెప్పండి, లేదా పైన టైప్ చేయండి.');
+      setError('ఏమీ వినిపించలేదు. మైక్ నొక్కి మళ్ళీ చెప్పండి, లేదా కింద టైప్ చేయండి.');
     } catch (failure) {
       handsFree.current = false;
-      setError(failure instanceof Error ? failure.message : 'మైక్ పని చేయలేదు');
+      const message = failure instanceof Error ? failure.message : 'మైక్ పని చేయలేదు';
+      // Mic permission blocked: a clear "allow" button, and the typing box right here keeps the talk going.
+      if (message.includes('మైక్ అనుమతి')) { setMicBlocked(true); typeBox.current?.focus(); }
+      setError(message);
     }
   };
 
-  // Each search / mic tap on the bar starts here; every mic start gets a fresh greeting.
+  /** Asks the phone for the mic again (works when the block was only "ask"), then listens. */
+  const allowMic = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach(track => track.stop());
+      setMicBlocked(false);
+      setError('');
+      void talk();
+    } catch {
+      setError('మైక్ ఇంకా బ్లాక్‌లో ఉంది: బ్రౌజర్ పైన తాళం గుర్తు నొక్కి Microphone → Allow చేసి పేజీ రీలోడ్ చేయండి. అప్పటివరకు కింద టైప్ చేసి అడగండి.');
+      typeBox.current?.focus();
+    }
+  };
+
+  /** Typed in the avatar box: answered by voice at once, like a spoken question. */
+  const askTyped = () => {
+    const question = typed.trim();
+    if (!question) return;
+    setTyped('');
+    handsFree.current = voice.canListen && !micBlocked;
+    quietListens.current = 0;
+    void ask(question);
+  };
+
+  /** Mic in the box: continues a conversation already going, otherwise starts with the greeting. */
+  const micTap = () => {
+    if (guide.current || signupSteps.current.length || handsFree.current) { void talk(); return; }
+    void begin({ id: Date.now(), mode: 'voice', text: '' });
+  };
+
+  const begin = async (next: AskStart) => {
+    // The mic reopens after every answer (typed and quick-pill questions too) until the member stops or goes quiet.
+    handsFree.current = voice.canListen;
+    quietListens.current = 0;
+    card.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    // First mic touch by a new member: the avatar asks for name, town and mobile before anything else.
+    const signingUp = next.mode === 'voice' && !signupSteps.current.length && await startSignup();
+    if (!signingUp) {
+      if (next.mode === 'voice' && voice.canListen) await guideHello();
+      else if (next.mode === 'voice') await greet(true);
+      else if (!greetedOnce.current) await greet(false);
+    }
+    if (next.mode === 'text') { await ask(next.text); return; }
+    if (!voice.canListen) { setError('ఈ బ్రౌజర్‌లో మైక్ పని చేయదు. కింద టైప్ చేసి అడగండి, నేను మాట్లాడి జవాబిస్తాను.'); return; }
+    // Half a second after the avatar's last word, the mic opens by itself.
+    await new Promise(resolve => setTimeout(resolve, REOPEN_MIC_MS));
+    await talk(true);
+  };
+
+  // Each quick button starts here (the mic in the box calls begin directly).
   useEffect(() => {
-    if (handled.current === start.id) return;
+    if (!start || handled.current === start.id) return;
     handled.current = start.id;
-    void (async () => {
-      // The mic reopens after every answer (typed and quick-pill questions too) until the member stops or goes quiet.
-      handsFree.current = voice.canListen;
-      quietListens.current = 0;
-      // First mic touch by a new member: the avatar asks for name, town and mobile before anything else.
-      const signingUp = start.mode === 'voice' && !signupSteps.current.length && await startSignup();
-      if (!signingUp) {
-        if (start.mode === 'voice' && voice.canListen) await guideHello();
-        else if (start.mode === 'voice') await greet(true);
-        else if (!greetedOnce.current) await greet(false);
-      }
-      if (start.mode === 'text') await ask(start.text);
-      else if (voice.canListen) await talk(true);
-      else setError('ఈ బ్రౌజర్‌లో మైక్ పని చేయదు. పైన టైప్ చేసి అడగండి.');
-    })();
+    void begin(start);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per new start
-  }, [start.id]);
+  }, [start?.id]);
 
   const forget = async () => {
     try {
@@ -334,38 +381,32 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
   };
 
   const stop = () => { handsFree.current = false; voice.stopSpeaking(); voice.stopListening(); };
-  const close = () => { stop(); onClose(); };
   const state = voice.state;
   const active = state === 'speaking' || state === 'listening';
   const shareHref = gate && typeof window !== 'undefined'
     ? `https://wa.me/?text=${encodeURIComponent(shareMessage(gate.lang, window.location.origin))}`
     : 'https://wa.me/';
 
-  return <section aria-label={`${avatarName} — మీ AI కుటుంబ సహాయకులు`} className="flex flex-col gap-3 rounded-2xl border-2 border-gold bg-royal p-4 text-on-royal">
+  return <section ref={card} aria-label={`${avatarName} — మీ AI కుటుంబ సహాయకులు`} className="flex scroll-mt-4 flex-col gap-3 rounded-2xl border-2 border-gold bg-royal p-4 text-on-royal">
     <div className="flex items-start gap-4">
       <div className="flex shrink-0 flex-col items-center gap-2">
         <div className="avatar-waves" data-state={state}>
           <img src={avatarPhoto} alt={`${avatarName} ఫోటో`} width={88} height={88} className="size-22 rounded-full object-cover" />
         </div>
-        <button type="button" onClick={() => setPhotoOpen(true)}
+        {isAdmin && <button type="button" onClick={() => setPhotoOpen(true)}
           className="flex min-h-9 items-center gap-1 rounded-full border border-gold px-2.5 text-xs font-bold text-gold focus-visible:outline-2 focus-visible:outline-gold">
           <Camera className="size-3.5" aria-hidden="true" />ఫోటో మార్చుకోండి
-        </button>
+        </button>}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <p className="min-w-0 truncate text-lg font-extrabold text-gold">{avatarName}</p>
-          <button type="button" onClick={close} aria-label="మూసివేయండి" className="grid size-9 place-items-center rounded-full border border-gold text-gold focus-visible:outline-2 focus-visible:outline-gold">
-            <X className="size-4" aria-hidden="true" />
-          </button>
-        </div>
-        <div role="radiogroup" aria-label="అవతార్ గొంతు" className="flex gap-1 self-start rounded-full border border-gold p-0.5">
+        <p className="min-w-0 truncate text-lg font-extrabold text-gold">{avatarName}</p>
+        {isAdmin && <div role="radiogroup" aria-label="అవతార్ గొంతు (అడ్మిన్)" className="flex gap-1 self-start rounded-full border border-gold p-0.5">
           {VOICES.map(option => <button key={option.value} type="button" role="radio" aria-checked={avatar === option.value}
             onClick={() => { voice.stopSpeaking(); setVoiceChoice(option.value); }}
             className="min-h-8 rounded-full px-2.5 text-xs font-bold text-gold aria-checked:bg-gold aria-checked:text-royal focus-visible:outline-2 focus-visible:outline-gold">
             {option.label}
           </button>)}
-        </div>
+        </div>}
         <p className="flex items-center gap-2 text-sm" aria-live="polite">
           <span className="avatar-bars" data-on={active} aria-hidden="true"><span /><span /><span /><span /></span>
           {STATUS[state]}
@@ -402,19 +443,34 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
     </ul>}
 
     {link && <Button asChild variant="outline" className="min-h-11 self-start border-gold text-gold"><Link to={link.to}>{link.label}</Link></Button>}
-    {start.list && <QuickListLink kind={start.list} town={me?.profile?.location ?? ''} />}
+    {start?.list && <QuickListLink kind={start.list} town={me?.profile?.location ?? ''} />}
     {signupDone && <Button type="button" onClick={() => { stop(); window.dispatchEvent(new Event(RING_BELL_EVENT)); }}
       className="min-h-12 gap-2 bg-gold text-base font-bold text-royal hover:bg-gold">
       <Bell className="size-5" aria-hidden="true" />గంట కొట్టి రిజిస్ట్రేషన్ పూర్తి చేయండి
     </Button>}
     {error && <p role="alert" className="rounded-lg border border-destructive p-2 text-sm leading-relaxed">{error}</p>}
 
+    {micBlocked && <Button type="button" onClick={() => void allowMic()} className="min-h-12 gap-2 bg-gold text-base font-bold text-royal hover:bg-gold">
+      <MicOff className="size-5" aria-hidden="true" />మైక్ అనుమతి ఇవ్వండి · Allow mic
+    </Button>}
     <div className="flex items-center gap-2">
-      <Button type="button" onClick={() => void talk()} disabled={state === 'thinking' || state === 'listening'} className="min-h-12 flex-1 gap-2 bg-gold text-base font-bold text-royal hover:bg-gold">
+      <Button type="button" onClick={micTap} disabled={state === 'thinking' || state === 'listening'} className="min-h-12 flex-1 gap-2 bg-gold text-base font-bold text-royal hover:bg-gold">
         <Mic className="size-5" aria-hidden="true" />{state === 'listening' ? 'వింటున్నాను…' : 'మాట్లాడండి'}
       </Button>
       {(active || handsFree.current) && <Button type="button" variant="outline" onClick={stop} className="min-h-12 gap-2 border-gold text-gold"><Square className="size-4" aria-hidden="true" />ఆపండి</Button>}
     </div>
+    <form className="flex items-center gap-2 rounded-full border border-gold py-1 pl-4 pr-1" onSubmit={event => { event.preventDefault(); askTyped(); }}>
+      <label htmlFor={`${typeId}-type`} className="sr-only">ఇక్కడ టైప్ చేసి అడగండి</label>
+      <input ref={typeBox} id={`${typeId}-type`} type="text" enterKeyHint="send" autoComplete="off" maxLength={500} value={typed}
+        onChange={event => setTyped(event.target.value)}
+        onKeyDown={event => { if (event.key === 'Enter' && (event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault(); }}
+        placeholder="ఇక్కడ టైప్ చేసి అడగండి..."
+        className="min-h-11 min-w-0 flex-1 bg-transparent text-base leading-normal text-on-royal outline-none placeholder:text-on-royal/70" />
+      <button type="submit" aria-label="పంపండి · Send" disabled={!typed.trim() || state === 'thinking'}
+        className="grid size-11 shrink-0 place-items-center rounded-full bg-gold text-royal disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold">
+        <SendHorizontal className="size-5" aria-hidden="true" />
+      </button>
+    </form>
     <p className="text-xs leading-relaxed text-muted-foreground">
       {me ? 'మీరు చెప్పే కుటుంబ విషయాలు (పిల్లల చదువు, పరీక్షలు వంటివి) గుర్తుంచుకుని మళ్ళీ ఆప్యాయంగా అడుగుతాను. ' : ''}
       మీ భాషలోనే మాట్లాడండి, అదే భాషలో జవాబిస్తాను. మైక్ ఒక్కసారి నొక్కితే చాలు, ప్రతి జవాబు తర్వాత మళ్ళీ వింటాను. అందరి భద్రత కోసం చట్టవిరుద్ధమైన విషయాల గురించిన మాటలు నిర్వాహకులకు తెలియజేయబడతాయి.

@@ -10,7 +10,14 @@ export const SILENCE_MS = 1500;
 /** After stopping the mic, answer at most this long later even if the browser never sends "end". */
 const END_WAIT_MS = 700;
 /** Pause between the avatar's last word and the mic reopening, so the phone frees its audio for the mic. */
-export const REOPEN_MIC_MS = 350;
+export const REOPEN_MIC_MS = 500;
+
+/** No voice for the avatar's language: any Telugu, then Indian English, then English voice, so a reply is always heard. */
+export function anyIndianVoice(voices: SpeechSynthesisVoice[]) {
+  const lang = (voice: SpeechSynthesisVoice) => voice.lang.toLowerCase().replace('_', '-');
+  return voices.find(voice => lang(voice).startsWith('te')) ?? voices.find(voice => lang(voice) === 'en-in')
+    ?? voices.find(voice => lang(voice).startsWith('en')) ?? voices[0] ?? null;
+}
 
 const MIC_ERRORS: Record<string, string> = {
   'not-allowed': 'మైక్ అనుమతి ఇవ్వండి: బ్రౌజర్ పైన తాళం గుర్తు నొక్కి Microphone → Allow చేయండి',
@@ -79,7 +86,8 @@ export function useFamilyVoice(gender: AvatarGender, lang: FamilyLang) {
   const browserSpeak = useCallback((text: string, speakLang: FamilyLang, run: number, finish: () => void) => {
     if (!canSpeak || run !== speakRun.current) { finish(); return; }
     window.speechSynthesis.cancel();
-    const voice = pickVoice(voices.current.length ? voices.current : window.speechSynthesis.getVoices(), gender, speakLang);
+    const list = voices.current.length ? voices.current : window.speechSynthesis.getVoices();
+    const voice = pickVoice(list, gender, speakLang) ?? anyIndianVoice(list);
     const tone = voiceTone(gender, voice);
     const chunks = speechChunks(text);
     if (!chunks.length) { finish(); return; }
@@ -117,7 +125,8 @@ export function useFamilyVoice(gender: AvatarGender, lang: FamilyLang) {
     };
     const limit = setTimeout(finish, 8000 + clean.length * 160);
     pending.current = finish;
-    if (neuralOff.current) { browserSpeak(clean, speakLang, run, finish); return; }
+    // The phone's own voice answers at once; the server voice is only for phones that cannot speak at all.
+    if (canSpeak || neuralOff.current) { browserSpeak(clean, speakLang, run, finish); return; }
     void (async () => {
       try {
         const result = await neuralAudio(clean, speakLang, gender);
@@ -138,8 +147,8 @@ export function useFamilyVoice(gender: AvatarGender, lang: FamilyLang) {
   /** Fetches a likely next line (next greeting, share rule) ahead, so it plays the moment it is needed. */
   const prefetch = useCallback((text: string, speakLang: FamilyLang = lang) => {
     const clean = naturalSpeech(text);
-    if (clean && !neuralOff.current) void neuralAudio(clean, speakLang, gender).then(result => { if (!result.configured) neuralOff.current = true; }).catch(() => {});
-  }, [gender, lang]);
+    if (clean && !canSpeak && !neuralOff.current) void neuralAudio(clean, speakLang, gender).then(result => { if (!result.configured) neuralOff.current = true; }).catch(() => {});
+  }, [canSpeak, gender, lang]);
 
   const stopListening = useCallback(() => { recognition.current?.stop(); }, []);
 
