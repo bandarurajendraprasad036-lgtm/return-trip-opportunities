@@ -16,7 +16,8 @@ import { GREETING_COUNT, isFamilyLang, line, shareMessage, variedGreeting, type 
 import type { ActionOutcome } from '@/lib/family-actions';
 import { useLanguage } from '@/lib/language';
 import { useMe } from '@/lib/session';
-import { useFamilyVoice } from '@/lib/use-family-voice';
+import { REOPEN_MIC_MS, useFamilyVoice } from '@/lib/use-family-voice';
+import { telHref } from '@/lib/india-search';
 import { setVoiceChoice, useVoiceChoice } from '@/lib/voice-choice';
 
 type Turn = { role: 'user' | 'assistant'; content: string };
@@ -153,8 +154,10 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
     if (wait) await speaking;
   };
 
+  /** After the spoken answer has ended: reopen the mic for the next turn (a short pause frees the phone's audio). */
   const listenAgain = () => {
-    if (handsFree.current && voice.canListen) void talk(true);
+    if (!handsFree.current || !voice.canListen) return;
+    setTimeout(() => { if (handsFree.current && !busy.current) void talk(true); }, REOPEN_MIC_MS);
   };
 
   const ask = async (question: string) => {
@@ -226,6 +229,10 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
       if (outcome?.link) setLink(outcome.link);
       setReply(said);
       await voice.speak(said, outcome && !outcome.ok ? 'te' : replyLang);
+      // Read the numbers out slowly, digit by digit, so they can be noted down.
+      const spoken = found.filter(contact => contact.phone).slice(0, 3)
+        .map(contact => `${contact.name}: ${contact.phone!.split('').join(' ')}`).join('. ');
+      if (spoken) await voice.speak(spoken, replyLang);
       listenAgain();
     } catch (failure) {
       const message = failureText(failure);
@@ -339,11 +346,11 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
       {contacts.map(contact => <li key={contact.userId} className="flex items-center justify-between gap-2 rounded-xl border border-gold p-2">
         <span className="min-w-0">
           <span className="block truncate font-bold">{contact.name}</span>
-          <span className="block truncate text-sm">{contact.service} · {contact.town}</span>
+          <span className="block truncate text-sm">{contact.service} · {contact.town}{contact.external ? ' · Google Business' : ''}</span>
         </span>
         {contact.phone
-          ? <a href={`tel:+91${contact.phone}`} className="flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-gold px-3 font-bold text-royal"><Phone className="size-4" aria-hidden="true" />{contact.phone}</a>
-          : <Link to="/profile/$userId" params={{ userId: contact.userId }} className="min-h-11 shrink-0 content-center rounded-full border border-gold px-3 text-sm font-bold text-gold">ప్రొఫైల్</Link>}
+          ? <a href={telHref(contact.phone)} className="flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-gold px-3 font-bold text-royal"><Phone className="size-4" aria-hidden="true" />{contact.phone}</a>
+          : contact.external ? null : <Link to="/profile/$userId" params={{ userId: contact.userId }} className="min-h-11 shrink-0 content-center rounded-full border border-gold px-3 text-sm font-bold text-gold">ప్రొఫైల్</Link>}
       </li>)}
     </ul>}
 

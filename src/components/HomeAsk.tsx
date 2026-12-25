@@ -1,6 +1,7 @@
 import { lazy, Suspense, useId, useState } from 'react';
 import { Mic, Search } from 'lucide-react';
 import { QUICK_PILLS, type QuickListKind } from '@/lib/quick-pills';
+import { AssistantMiniBar } from '@/components/AssistantMiniBar';
 
 const FamilyAvatarCard = lazy(() => import('@/components/FamilyAvatarCard').then(m => ({ default: m.FamilyAvatarCard })));
 
@@ -46,8 +47,11 @@ export function HomeAsk() {
         </button>
       </li>)}
     </ul>
-    {start && <Suspense fallback={<p role="status" className="text-center text-sm">వస్తున్నాను…</p>}>
-      <FamilyAvatarCard start={start} onClose={() => setStart(null)} />
-    </Suspense>}
+    {/* The full assistant card sits right under the search bar and quick buttons; closed, its mini bar stays. */}
+    {start
+      ? <Suspense fallback={<p role="status" className="text-center text-sm">వస్తున్నాను…</p>}>
+          <FamilyAvatarCard start={start} onClose={() => setStart(null)} />
+        </Suspense>
+      : <AssistantMiniBar onOpen={() => ask('voice')} />}
   </div>;
 }

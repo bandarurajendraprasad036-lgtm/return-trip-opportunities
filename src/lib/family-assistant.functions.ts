@@ -194,17 +194,27 @@ async function findServices(categories: string[], towns: string[]): Promise<Serv
   const terms = placeStems(towns.map(searchTerm)).map(searchTerm).filter(term => term.length > 1);
   if (!terms.length || !categories.some(c => c.trim().length > 1)) return [];
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-  const { data, error } = await supabaseAdmin.from('service_profiles').select('user_id, display_name, service, category, town')
-    .eq('published', true).or(terms.map(term => `town.ilike.*${term}*`).join(',')).limit(500);
-  if (error || !data) return [];
-  const picked = data.filter(row => placeMatches(row.town ?? '', towns) && serviceMatches(`${row.service ?? ''} ${row.category ?? ''}`, categories)).slice(0, 5);
-  if (!picked.length) return [];
-  const { data: profiles } = await supabaseAdmin.from('profiles').select('id, phone, hide_phone').in('id', picked.map(row => row.user_id));
-  return picked.map(row => {
+  // Members' own listings first, then original Google Business numbers saved by earlier searches (tier 2 cache).
+  const [{ data, error }, { data: saved }] = await Promise.all([
+    supabaseAdmin.from('service_profiles').select('user_id, display_name, service, category, town')
+      .eq('published', true).or(terms.map(term => `town.ilike.*${term}*`).join(',')).limit(500),
+    supabaseAdmin.from('india_numbers').select('id, name, phone, category, town')
+      .or(terms.map(term => `town.ilike.*${term}*`).join(',')).limit(300),
+  ]);
+  const picked = error || !data ? [] : data.filter(row => placeMatches(row.town ?? '', towns) && serviceMatches(`${row.service ?? ''} ${row.category ?? ''}`, categories)).slice(0, 5);
+  const { data: profiles } = picked.length
+    ? await supabaseAdmin.from('profiles').select('id, phone, hide_phone').in('id', picked.map(row => row.user_id))
+    : { data: [] };
+  const members: ServiceContact[] = picked.map(row => {
     const profile = profiles?.find(p => p.id === row.user_id);
     const phone = profile && !profile.hide_phone && /^[6-9]\d{9}$/.test(String(profile.phone ?? '').replace(/\D/g, '').slice(-10)) ? String(profile.phone).replace(/\D/g, '').slice(-10) : null;
     return { userId: row.user_id, name: row.display_name?.trim() || row.service, service: row.service, town: row.town ?? '', phone };
   });
+  const seen = new Set(members.map(member => member.phone).filter(Boolean));
+  const business: ServiceContact[] = (saved ?? [])
+    .filter(row => placeMatches(row.town, towns) && serviceMatches(row.category, categories) && !seen.has(row.phone) && (seen.add(row.phone), true))
+    .map(row => ({ userId: `place:${row.id}`, name: row.name, service: row.category, town: row.town, phone: row.phone, external: true }));
+  return [...members, ...business].slice(0, 5);
 }
 
 function vehicleAction(ai: Understood | null, member: Member | null): VehicleBellAction | null {
@@ -261,10 +271,18 @@ export const askFamily = createServerFn({ method: 'POST' })
         if (!town) return reply(telugu(`${address}, ఏ ఊరిలో ${category} కావాలో ${say('చెప్పు', 'చెప్పండి')}, వెంటనే చూస్తాను.`));
         const categories = [ai?.category_te ?? '', ai?.category_en ?? ''].map(c => c.trim().slice(0, 40)).filter(Boolean);
         const towns = [ai?.town_te ?? '', ai?.town_en ?? '', member?.town ?? ''].map(t => t.trim().slice(0, 80)).filter(Boolean);
-        const [listed, added] = await Promise.all([
+        const [firstFound, added] = await Promise.all([
           findServices(categories, towns).then(found => found.length).catch(() => 0),
           addNewCategory(member, ai?.category_te ?? '', ai?.category_en ?? '').catch(() => false),
         ]);
+        // Tier 2, any town in India: the owner's own Google Business number, saved so the next ask is free.
+        // Nothing found (or the free searches used up) leaves 0, and the share unlock alerts 100 town members (tier 3).
+        let listed = firstFound;
+        if (!listed) {
+          const { searchGoogleBusiness } = await import('@/lib/india-search.server');
+          const saved = await searchGoogleBusiness(ai?.category_en ?? '', ai?.category_te ?? '', ai?.town_en ?? '', ai?.town_te || town);
+          if (saved) listed = (await findServices(categories, towns).catch(() => [])).length;
+        }
         const gate: ShareGate = { type: 'share_gate', kind: 'service', service: category.slice(0, 40), town: town.slice(0, 80), categories, towns, listed, vehicle: null, newCategory: added };
         const note = added && lang === 'te' ? `${address}, "${category}" మా లిస్టులో కొత్త సేవగా చేర్చాను. ${town} లోని 100 మంది సభ్యులను అడిగి నంబర్ తెప్పిస్తాను. ` : '';
         return reply(`${note}${line(lang, 'shareGate')}`, gate);
