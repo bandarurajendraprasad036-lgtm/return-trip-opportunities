@@ -16,6 +16,23 @@ describe('clean home', () => {
     expect(readFileSync('src/routes/_authenticated/admin-settings.tsx', 'utf8')).toContain("key: 'showOldBoxes'");
   });
 
+  it('keeps only the bell, voice search, quick buttons and two videos ON by default', () => {
+    const on = Object.entries(DEFAULT_HOME_SETTINGS.sections).filter(([, value]) => value).map(([key]) => key);
+    expect(on).toEqual(['video1', 'video2']);
+    // Settings saved before this switch panel existed still parse with every extra block OFF.
+    expect(parseHomeSettings(JSON.stringify({ showLocation: true, showJobs: true })).sections.areaBox).toBe(false);
+    expect(parseHomeSettings(JSON.stringify({ sections: { routeSearch: true } })).sections).toMatchObject({ routeSearch: true, jobsOffer: false, video1: true });
+    expect(readFileSync('src/routes/_authenticated/admin.tsx', 'utf8')).toMatch(/<\/AdminFoldSearch>\s*<AdminHomeSections \/>/);
+  });
+
+  it('stacks the quick buttons in a column under a black and gold search box', () => {
+    const ask = readFileSync('src/components/HomeAsk.tsx', 'utf8');
+    expect(ask).toContain('className="flex flex-col gap-2"');
+    expect(ask).not.toContain('overflow-x-auto');
+    expect(ask).not.toContain('bg-on-royal');
+    expect(readFileSync('src/styles.css', 'utf8')).toContain('--gold-metal: #d4af37');
+  });
+
   it('offers the nine quick-tap pills under the search bar', () => {
     expect(QUICK_PILLS.map(pill => pill.label)).toEqual(['పని కావాలి', 'పని ఇస్తాను', 'వెహికల్ కావాలి', 'రిటర్న్ వెహికల్', 'కార్ బుకింగ్', 'ప్లంబర్ కావాలి', 'ఎలక్ట్రీషియన్', 'ఏసీ మెకానిక్', 'సర్వీస్ ప్రొవైడర్']);
     expect(readFileSync('src/components/HomeAsk.tsx', 'utf8')).toContain('QUICK_PILLS.map');

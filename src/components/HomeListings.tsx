@@ -152,6 +152,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
 
   // The older big boxes stay in the code but show only when the admin switches them ON.
   const oldBoxes = settings.showOldBoxes;
+  const { areaBox, pioneerBox, helpVideo, routeSearch, customCategories } = settings.sections;
 
   const focusFrom = () => {
     document.getElementById('work-area')?.focus();
@@ -160,7 +161,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
   return (
     <>
       <section className="home-market-section border-t-0! pt-0!" aria-label="ఒకే వెతుకులాట · Shared search">
-        {settings.showLocation && (
+        {areaBox && settings.showLocation && (
           <div className="home-quick-grid grid-cols-1!">
             {settings.showLocation && (
               <div className="home-quick-box home-location-box">
@@ -192,11 +193,11 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
             )}
           </div>
         )}
-        {!actualArea && areaMessage && <p className="pb-1 text-xs text-muted-foreground">{areaMessage}</p>}
-        {activeLandmark && <VillageTopList town={activeLandmark} />}
-        <HomeHelpVideoBox />
+        {areaBox && !actualArea && areaMessage && <p className="pb-1 text-xs text-muted-foreground">{areaMessage}</p>}
+        {pioneerBox && activeLandmark && <VillageTopList town={activeLandmark} />}
+        {helpVideo && <HomeHelpVideoBox />}
 
-        <form
+        {routeSearch && <form
           className="home-location-form"
           onSubmit={event => {
             event.preventDefault();
@@ -277,9 +278,9 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
             <Search />
             వెతకండి · SEARCH
           </Button>
-        </form>
+        </form>}
 
-        {(searched || displayKm !== null || activeLandmark) && (
+        {routeSearch && (searched || displayKm !== null || activeLandmark) && (
           <div className="mt-2 rounded-md border bg-muted/20 p-2 text-xs space-y-1">
             {activeLandmark && (
               <p className="break-words">
@@ -322,7 +323,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
             {searched && roadQuery.data && <RouteMapView route={roadQuery.data} notes={mapNotes} />}
           </div>
         )}
-        {searched && <div className="mt-2"><AvailableVehicles rows={availableVehicles} loading={isLoading} meId={me?.id} gaps={alongRoute} searchFrom={route.from} searchTo={route.to} /></div>}
+        {routeSearch && searched && <div className="mt-2"><AvailableVehicles rows={availableVehicles} loading={isLoading} meId={me?.id} gaps={alongRoute} searchFrom={route.from} searchTo={route.to} /></div>}
 
         {oldBoxes && settings.showVehicles && (
           <div className="grid grid-cols-3 gap-2 mt-2" role="group" aria-label="వాహన ఎంపికలు · Vehicle options">
@@ -359,7 +360,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
             ))}
           </div>
         )}
-        <CustomCategoryGrid />
+        {customCategories && <CustomCategoryGrid />}
 
         {oldBoxes && settings.showVehicles && vehicleSection !== null && (
           <section
