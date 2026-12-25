@@ -6,7 +6,8 @@ import { hasTelugu, teluguToLatin } from '@/lib/telugu-latin';
 export const FAMILY_INTENTS = ['service', 'return_vehicle', 'job', 'workers', 'referral', 'general'] as const;
 export type FamilyIntent = (typeof FAMILY_INTENTS)[number];
 
-export type ServiceContact = { userId: string; name: string; service: string; town: string; phone: string | null };
+/** `external` = the owner's own Google Business number (not a Gayatri One member); there is no profile to open. */
+export type ServiceContact = { userId: string; name: string; service: string; town: string; phone: string | null; external?: boolean };
 
 /** What the browser does next with the member's own session (the server never acts as the member). */
 export type VehicleBellAction = { type: 'vehicle_bell'; from: string; to: string; date: string; vehicle: string; tonnage: string | null };

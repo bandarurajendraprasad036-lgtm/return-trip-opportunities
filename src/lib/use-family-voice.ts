@@ -5,6 +5,12 @@ import { LANG_VOICE, type FamilyLang } from '@/lib/family-languages';
 export type VoiceState = 'idle' | 'speaking' | 'listening' | 'thinking';
 
 const LISTEN_MS = 10_000;
+/** Words heard, then this much silence: the turn is over. */
+export const SILENCE_MS = 1500;
+/** After stopping the mic, answer at most this long later even if the browser never sends "end". */
+const END_WAIT_MS = 700;
+/** Pause between the avatar's last word and the mic reopening, so the phone frees its audio for the mic. */
+export const REOPEN_MIC_MS = 350;
 
 const MIC_ERRORS: Record<string, string> = {
   'not-allowed': 'మైక్ అనుమతి ఇవ్వండి: బ్రౌజర్ పైన తాళం గుర్తు నొక్కి Microphone → Allow చేయండి',
@@ -98,10 +104,13 @@ export function useFamilyVoice(gender: AvatarGender, lang: FamilyLang) {
     audio.current?.pause();
     setState('speaking');
     let done = false;
+    // Chrome pauses long browser speech after ~15 s and then never fires "end"; a gentle resume keeps it going.
+    const keepAlive = canSpeak ? setInterval(() => { if (window.speechSynthesis.paused) window.speechSynthesis.resume(); }, 4000) : undefined;
     const finish = () => {
       if (done) return;
       done = true;
       clearTimeout(limit);
+      clearInterval(keepAlive);
       if (pending.current === finish) pending.current = null;
       if (run === speakRun.current) setState('idle');
       resolve();
@@ -143,26 +152,44 @@ export function useFamilyVoice(gender: AvatarGender, lang: FamilyLang) {
     const listener = new Speech();
     let text = '';
     let failed: string | null = null;
+    let settled = false;
+    let silence: ReturnType<typeof setTimeout> | undefined;
+    let endWait: ReturnType<typeof setTimeout> | undefined;
     listener.lang = LANG_VOICE[lang].locale;
     listener.interimResults = true;
     listener.continuous = false;
     listener.maxAlternatives = 1;
-    listener.onresult = event => {
-      text = Array.from(event.results).map(result => result[0]?.transcript ?? '').join(' ').replace(/\s+/g, ' ').trim();
-      setHeard(text);
-    };
-    listener.onerror = event => { if (event.error !== 'no-speech' && event.error !== 'aborted') failed = MIC_ERRORS[event.error] ?? 'వినిపించలేదు. మైక్ నొక్కి మళ్ళీ చెప్పండి'; };
-    const timer = setTimeout(() => listener.stop(), LISTEN_MS);
-    listener.onend = () => {
-      clearTimeout(timer);
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer); clearTimeout(silence); clearTimeout(endWait);
       if (recognition.current === listener) recognition.current = null;
       setState(current => (current === 'listening' ? 'idle' : current));
       if (failed && !text) reject(new Error(failed)); else resolve(text);
     };
+    // Android Chrome often fires "end" late or never after the last words: stop the mic, then answer without waiting.
+    const wrapUp = () => {
+      if (settled) return;
+      try { listener.stop(); } catch { /* already stopped */ }
+      clearTimeout(endWait);
+      endWait = setTimeout(finish, END_WAIT_MS);
+    };
+    listener.onresult = event => {
+      text = Array.from(event.results).map(result => result[0]?.transcript ?? '').join(' ').replace(/\s+/g, ' ').trim();
+      setHeard(text);
+      const final = Array.from(event.results).some(result => result.isFinal);
+      clearTimeout(silence);
+      if (final && text) { wrapUp(); return; }
+      // Words heard but no final result yet: 1.5 seconds of silence ends the turn.
+      if (text) silence = setTimeout(wrapUp, SILENCE_MS);
+    };
+    listener.onerror = event => { if (event.error !== 'no-speech' && event.error !== 'aborted') failed = MIC_ERRORS[event.error] ?? 'వినిపించలేదు. మైక్ నొక్కి మళ్ళీ చెప్పండి'; };
+    const timer = setTimeout(wrapUp, LISTEN_MS);
+    listener.onend = finish;
     recognition.current = listener;
     setHeard('');
     setState('listening');
-    try { listener.start(); } catch { clearTimeout(timer); setState('idle'); reject(new Error('మైక్ మొదలు కాలేదు. మళ్ళీ నొక్కండి')); }
+    try { listener.start(); } catch { settled = true; clearTimeout(timer); setState('idle'); reject(new Error('మైక్ మొదలు కాలేదు. మళ్ళీ నొక్కండి')); }
   }), [lang, stopSpeaking]);
 
   return { state, setState, heard, setHeard, speak, prefetch, stopSpeaking, listen, stopListening, canSpeak, canListen };

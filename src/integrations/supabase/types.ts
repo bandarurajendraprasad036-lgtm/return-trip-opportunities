@@ -122,6 +122,18 @@ export type Database = {
         }
         Relationships: []
       }
+      india_numbers: {
+        Row: { id: number; name: string; phone: string; category: string; town: string; address: string | null; place_cid: string | null; source: string; created_at: string }
+        Insert: { id?: never; name: string; phone: string; category: string; town: string; address?: string | null; place_cid?: string | null; source?: string; created_at?: string }
+        Update: { id?: never; name?: string; phone?: string; category?: string; town?: string; address?: string | null; place_cid?: string | null; source?: string; created_at?: string }
+        Relationships: []
+      }
+      india_lookups: {
+        Row: { id: number; lookup_key: string; found: number; status: string; created_at: string }
+        Insert: { id?: never; lookup_key: string; found?: number; status?: string; created_at?: string }
+        Update: { id?: never; lookup_key?: string; found?: number; status?: string; created_at?: string }
+        Relationships: []
+      }
       member_memories: {
         Row: { id: number; user_id: string; fact: string; created_at: string; last_asked_at: string | null }
         Insert: { id?: number; user_id: string; fact: string; created_at?: string; last_asked_at?: string | null }
