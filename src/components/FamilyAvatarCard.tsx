@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Mic, Phone, Square, X } from 'lucide-react';
+import { Camera, Mic, Phone, Square, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { AvatarPhotoDialog } from '@/components/AvatarPhotoDialog';
+import { useCustomAvatar } from '@/lib/custom-avatar';
 import type { AskStart } from '@/components/HomeAsk';
 import { askFamily, familyHello, forgetFamilyMemories } from '@/lib/family-assistant.functions';
 import { toast } from 'sonner';
@@ -33,8 +35,13 @@ const failureText = (error: unknown) => {
 export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose: () => void }) {
   const { data: me } = useMe();
   const gender = (me?.profile?.gender ?? null) as MemberGender;
-  const avatar = avatarFor(gender);
+  const custom = useCustomAvatar();
+  const [photoOpen, setPhotoOpen] = useState(false);
+  // The member's own photo (kept only on this phone) speaks with the voice they chose for it.
+  const avatar = custom?.voice ?? avatarFor(gender);
   const voice = useFamilyVoice(avatar);
+  const avatarName = custom ? (custom.name || 'నా ఆత్మీయులు') : AVATAR_NAME[avatar];
+  const avatarPhoto = custom?.photo ?? AVATAR_PHOTO[avatar];
   const [turns, setTurns] = useState<Turn[]>([]);
   const [reply, setReply] = useState('');
   const [contacts, setContacts] = useState<ServiceContact[]>([]);
@@ -128,14 +135,20 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
   const state = voice.state;
   const active = state === 'speaking' || state === 'listening';
 
-  return <section aria-label={`${AVATAR_NAME[avatar]} — మీ AI కుటుంబ సహాయకులు`} className="flex flex-col gap-3 rounded-2xl border-2 border-gold bg-royal p-4 text-on-royal">
+  return <section aria-label={`${avatarName} — మీ AI కుటుంబ సహాయకులు`} className="flex flex-col gap-3 rounded-2xl border-2 border-gold bg-royal p-4 text-on-royal">
     <div className="flex items-start gap-4">
-      <div className="avatar-waves shrink-0" data-state={state}>
-        <img src={AVATAR_PHOTO[avatar]} alt={`${AVATAR_NAME[avatar]} ఫోటో`} width={88} height={88} className="size-22 rounded-full object-cover" />
+      <div className="flex shrink-0 flex-col items-center gap-2">
+        <div className="avatar-waves" data-state={state}>
+          <img src={avatarPhoto} alt={`${avatarName} ఫోటో`} width={88} height={88} className="size-22 rounded-full object-cover" />
+        </div>
+        <button type="button" onClick={() => setPhotoOpen(true)}
+          className="flex min-h-9 items-center gap-1 rounded-full border border-gold px-2.5 text-xs font-bold text-gold focus-visible:outline-2 focus-visible:outline-gold">
+          <Camera className="size-3.5" aria-hidden="true" />ఫోటో మార్చుకోండి
+        </button>
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-lg font-extrabold text-gold">{AVATAR_NAME[avatar]}</p>
+          <p className="min-w-0 truncate text-lg font-extrabold text-gold">{avatarName}</p>
           <button type="button" onClick={close} aria-label="మూసివేయండి" className="grid size-9 place-items-center rounded-full border border-gold text-gold focus-visible:outline-2 focus-visible:outline-gold">
             <X className="size-4" aria-hidden="true" />
           </button>
@@ -175,6 +188,7 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
       {me ? 'నువ్వు చెప్పే కుటుంబ విషయాలు (పిల్లల చదువు, పరీక్షలు వంటివి) గుర్తుంచుకుని మళ్ళీ ఆప్యాయంగా అడుగుతాను. ' : ''}
       ఉచిత బ్రౌజర్ వాయిస్ వాడుతున్నాం. అందరి భద్రత కోసం చట్టవిరుద్ధమైన విషయాల గురించిన మాటలు నిర్వాహకులకు తెలియజేయబడతాయి.
     </p>
+    <AvatarPhotoDialog open={photoOpen} onOpenChange={setPhotoOpen} current={custom} defaultVoice={avatarFor(gender)} />
     {me && <button type="button" onClick={() => void forget()} className="min-h-11 self-start text-sm font-bold text-gold underline underline-offset-4">నా విషయాలు మర్చిపో · Forget what I shared</button>}
   </section>;
 }
