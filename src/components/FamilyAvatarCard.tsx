@@ -82,7 +82,10 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
     }
     greetedOnce.current = true;
     setReply(hello);
-    if (wait) await voice.speak(hello); else void voice.speak(hello);
+    const speaking = voice.speak(hello);
+    voice.prefetch(variedGreeting(lang, gender, me?.profile?.full_name, greetingTurn.current));
+    voice.prefetch(line(lang, 'shareGate'));
+    if (wait) await speaking;
   };
 
   const listenAgain = () => {

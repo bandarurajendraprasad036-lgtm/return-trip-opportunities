@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { callFor, FAMILY_LANGS, LANG_VOICE, line, neuralVoice, PHOTO_RULE, shareMessage, variedGreeting } from '@/lib/family-languages';
 import { needsDecency } from '@/lib/family-assistant';
 import { pickVoice } from '@/lib/family-voice';
-import { neuralSsml } from '@/lib/neural-voice.functions';
+import { cachedAudio, cacheKey, keepAudio, neuralSsml } from '@/lib/neural-voice.functions';
 
 describe('multi-language family avatar', () => {
   it('greets afresh each time, respectfully for men and lovingly for women', () => {
@@ -49,6 +49,17 @@ describe('multi-language family avatar', () => {
     expect(line('te', 'unlocked', 'ప్లంబర్స్')).toMatch(/^మీకు సంబంధించిన ప్లంబర్స్ మా దగ్గర లిస్టులో ఉన్నారు చూడండి, మీరు కాల్ చేయండి\. అలాగే ఆ ప్రాంతంలో ఉన్న వారందరికీ ఆటోమేటిక్‌గా బెల్ నోటిఫికేషన్ వెళ్లడం జరిగింది/);
     expect(line('te', 'unlocked')).toContain('వెహికల్ ఓనర్స్');
     expect(shareMessage('en', 'https://gayatrione.com')).toMatch(/https:\/\/gayatrione\.com$/);
+  });
+
+  it('caches spoken audio by text and voice, dropping the oldest beyond the limit', () => {
+    const greeting = cacheKey('  చెప్పండి   గారు ', 'te', 'te-IN-MohanNeural');
+    expect(greeting).toBe(cacheKey('చెప్పండి గారు', 'te', 'te-IN-MohanNeural'));
+    expect(greeting).not.toBe(cacheKey('చెప్పండి గారు', 'te', 'te-IN-ShrutiNeural'));
+    keepAudio(greeting, 'data:audio/mpeg;base64,AAA');
+    expect(cachedAudio(greeting)).toBe('data:audio/mpeg;base64,AAA');
+    for (let index = 0; index < 300; index += 1) keepAudio(`k${index}`, 'x');
+    expect(cachedAudio(greeting)).toBeNull();
+    expect(cachedAudio('k299')).toBe('x');
   });
 
   it('keeps own-photo talk decent', () => {

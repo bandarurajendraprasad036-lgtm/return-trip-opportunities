@@ -28,6 +28,26 @@ function allow(visitor: string, chars: number) {
   return true;
 }
 
+/**
+ * Greetings, the share line and other frequent answers repeat word for word: the same text + voice is spoken
+ * from memory instantly and does not use the free Azure characters again. Oldest entries leave first.
+ */
+const CACHE_LIMIT = 300;
+const audioCache = new Map<string, string>();
+
+export const cacheKey = (text: string, lang: string, voice: string) => `${lang}|${voice}|${text.trim().replace(/\s+/g, ' ')}`;
+
+export function cachedAudio(key: string) {
+  const audio = audioCache.get(key);
+  if (audio) { audioCache.delete(key); audioCache.set(key, audio); }
+  return audio ?? null;
+}
+
+export function keepAudio(key: string, audio: string) {
+  audioCache.set(key, audio);
+  while (audioCache.size > CACHE_LIMIT) audioCache.delete(audioCache.keys().next().value!);
+}
+
 const xml = (text: string) => text.replace(/[<>&'"]/g, char => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[char]!);
 
 /** SSML with the calm 0.92 pace (-8%) and a short breath after each sentence. */
@@ -47,6 +67,10 @@ export const speakNeural = createServerFn({ method: 'POST' })
     const key = process.env['AZURE_SPEECH_KEY'];
     const region = process.env['AZURE_SPEECH_REGION']?.trim();
     if (!key || !region || !/^[a-z0-9]+$/i.test(region)) return { audio: null, configured: false };
+    const voiceName = neuralVoice(data.lang, data.voice);
+    const cache = cacheKey(data.text, data.lang, voiceName);
+    const remembered = cachedAudio(cache);
+    if (remembered) return { audio: remembered, configured: true };
     const { getRequestHeader } = await import('@tanstack/react-start/server');
     const visitor = (getRequestHeader('x-real-ip') ?? getRequestHeader('x-forwarded-for')?.split(',')[0] ?? 'unknown').trim().slice(0, 64);
     if (!allow(visitor, data.text.length)) return { audio: null, configured: true };
@@ -59,12 +83,14 @@ export const speakNeural = createServerFn({ method: 'POST' })
           'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
           'User-Agent': 'gayatri-one',
         },
-        body: neuralSsml(data.text, LANG_VOICE[data.lang].locale, neuralVoice(data.lang, data.voice)),
+        body: neuralSsml(data.text, LANG_VOICE[data.lang].locale, voiceName),
         signal: AbortSignal.timeout(12_000),
       });
       if (!response.ok) { console.error('neural voice failed', response.status); return { audio: null, configured: true }; }
       const bytes = Buffer.from(await response.arrayBuffer());
-      return { audio: `data:audio/mpeg;base64,${bytes.toString('base64')}`, configured: true };
+      const audio = `data:audio/mpeg;base64,${bytes.toString('base64')}`;
+      keepAudio(cache, audio);
+      return { audio, configured: true };
     } catch (error) {
       console.error('neural voice unavailable', error instanceof Error ? error.message : error);
       return { audio: null, configured: true };
