@@ -15,7 +15,7 @@ vi.mock('@tanstack/react-router', () => ({
 
 import { HomeScoreboard } from '@/components/HomeScoreboard';
 import { AVATAR_PHOTO, avatarFor, familyGreeting, speechChunks, pickVoice } from '@/lib/family-voice';
-import { guessIntent, memoryFollowUp, newMemory, placeMatches, safetyMatches, serviceMatches } from '@/lib/family-assistant';
+import { guessIntent, memoryFollowUp, needsOwnPhoto, newMemory, PHOTO_RULE_REPLY, placeMatches, safetyMatches, serviceMatches } from '@/lib/family-assistant';
 import { parseHomeScoreboard } from '@/lib/home-scoreboard';
 
 beforeEach(() => { state.board = { enabled: true, title: 'స్కోర్‌బోర్డ్ · Scoreboard', text: 'ఫైనల్ గడువు మార్చ్ 31' }; state.competition = true; });
@@ -106,6 +106,24 @@ describe('personal family memory', () => {
   });
   it('uses the uploaded photos as the two avatars', () => {
     expect(AVATAR_PHOTO).toEqual({ female: '/images/avatar-female-face.jpg', male: '/images/avatar-male-face.jpg' });
+  });
+});
+
+describe('official photos are only for Gayatri One information', () => {
+  it('lover / vulgar talk with an official photo asks to change the photo', () => {
+    expect(needsOwnPhoto({ customPhoto: false, text: 'ఐ లవ్ యూ అక్కా', aiPersonal: false })).toBe(true);
+    expect(needsOwnPhoto({ customPhoto: false, text: 'నువ్వు నా గర్ల్ ఫ్రెండ్ గా ఉంటావా', aiPersonal: false })).toBe(true);
+    expect(needsOwnPhoto({ customPhoto: false, text: 'something the AI caught', aiPersonal: true })).toBe(true);
+  });
+  it('normal family warmth and app questions are fine', () => {
+    expect(needsOwnPhoto({ customPhoto: false, text: 'అమ్మా బాగున్నావా? మంచిర్యాల ప్లంబర్ నంబర్ కావాలి', aiPersonal: false })).toBe(false);
+    expect(needsOwnPhoto({ customPhoto: false, text: 'మా పాప చాలా ముద్దుగా ఉంది', aiPersonal: false })).toBe(false);
+  });
+  it("a member's own photo may talk personally", () => {
+    expect(needsOwnPhoto({ customPhoto: true, text: 'లవ్ యూ అమ్మా', aiPersonal: true })).toBe(false);
+  });
+  it('says exactly the agreed sentence', () => {
+    expect(PHOTO_RULE_REPLY).toBe('దయచేసి ఫోటో మార్చుకోండి, ఈ రెండు ఫోటోలు కేవలం గాయత్రి వన్ సమాచారం ఇవ్వడం కొరకు మాత్రమే');
   });
 });
 

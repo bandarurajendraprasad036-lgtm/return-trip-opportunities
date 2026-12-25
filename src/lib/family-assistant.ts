@@ -12,6 +12,8 @@ export type FamilyAction =
   | { type: 'vehicle_bell'; from: string; to: string; date: string; vehicle: string; tonnage: string | null }
   | { type: 'notify_providers'; service: string; area: string }
   | { type: 'safety_flagged' }
+  /** Personal / vulgar talk with an official photo: open the "+" photo box. */
+  | { type: 'change_photo' }
   | { type: 'none' };
 
 export type FamilyReply = { reply: string; intent: FamilyIntent; action: FamilyAction };
@@ -33,6 +35,29 @@ const SAFETY_WORDS = [
 export function safetyMatches(text: string): string[] {
   const lower = text.toLowerCase();
   return SAFETY_WORDS.filter(word => lower.includes(word.toLowerCase()));
+}
+
+/**
+ * The two official photos only give Gayatri One information. Romantic / lover talk, flirting or vulgar words
+ * with them get this answer and the "+" photo box (members may chat personally with a photo of their own).
+ */
+export const PHOTO_RULE_REPLY = 'దయచేసి ఫోటో మార్చుకోండి, ఈ రెండు ఫోటోలు కేవలం గాయత్రి వన్ సమాచారం ఇవ్వడం కొరకు మాత్రమే';
+
+const PERSONAL_WORDS = [
+  'i love you', 'love you', 'luv u', 'ఐ లవ్ యూ', 'లవ్ యూ', 'లవ్ యు', 'ప్రేమిస్తున్నా', 'నన్ను ప్రేమించు', 'ప్రేమించవా',
+  'girlfriend', 'boyfriend', 'gf ', 'గర్ల్ ఫ్రెండ్', 'గర్ల్‌ఫ్రెండ్', 'బాయ్ ఫ్రెండ్', 'బాయ్‌ఫ్రెండ్', 'లవర్', 'lover',
+  'darling', 'డార్లింగ్', 'sweetheart', 'kiss', 'కిస్', 'ముద్దు పెట్టు', 'ముద్దివ్వు', 'ముద్దు ఇవ్వు',
+  'sexy', 'సెక్సీ', 'sex', 'సెక్స్', 'nude', 'న్యూడ్', 'హాట్ గా', 'marry me', 'నన్ను పెళ్లి చేసుకో', 'పెళ్లి చేసుకుంటావా', 'date కి వస్తావా',
+];
+
+export function personalTalkMatches(text: string): string[] {
+  const lower = ` ${text.toLowerCase()} `;
+  return PERSONAL_WORDS.filter(word => lower.includes(word));
+}
+
+/** Only the official photos are protected; a member's own photo (mother, loved one) may talk personally. */
+export function needsOwnPhoto({ customPhoto, text, aiPersonal }: { customPhoto: boolean; text: string; aiPersonal: boolean }) {
+  return !customPhoto && (aiPersonal || personalTalkMatches(text).length > 0);
 }
 
 export const SAFETY_REPLY = 'అమ్మా, ఇలాంటి విషయాల్లో నేను సహాయం చేయలేను. ఏదైనా ప్రమాదం ఉంటే వెంటనే 100 (పోలీస్) లేదా 112 కి కాల్ చేయండి. నీ క్షేమమే మాకు ముఖ్యం.';

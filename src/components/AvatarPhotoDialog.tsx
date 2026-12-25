@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react';
-import { ImagePlus, Lock } from 'lucide-react';
+import { ImagePlus, Lock, Plus } from 'lucide-react';
+import { PHOTO_RULE_REPLY } from '@/lib/family-assistant';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -19,11 +20,13 @@ const PHOTO_ERRORS: Record<string, string> = {
 };
 
 /** "ఫోటో మార్చుకోండి": the member's own photo + voice for the avatar, saved only on this phone. */
-export function AvatarPhotoDialog({ open, onOpenChange, current, defaultVoice }: {
+export function AvatarPhotoDialog({ open, onOpenChange, current, defaultVoice, rule = false }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   current: CustomAvatar | null;
   defaultVoice: AvatarGender;
+  /** Opened by the official-photo rule (personal / vulgar talk): show why. */
+  rule?: boolean;
 }) {
   const id = useId();
   const [photo, setPhoto] = useState<string | null>(null);
@@ -67,16 +70,24 @@ export function AvatarPhotoDialog({ open, onOpenChange, current, defaultVoice }:
         మీ అమ్మ, ఆత్మీయుల ఫోటో పెట్టుకోండి. ఈ ఫోటో మీ ఫోన్‌లో మాత్రమే ఉంటుంది — ఎక్కడికీ అప్‌లోడ్ కాదు, ఎవరికీ కనిపించదు.
       </DialogDescription>
 
+      {rule && <p role="alert" className="rounded-lg border-2 border-gold p-3 text-sm font-bold leading-relaxed text-gold">{PHOTO_RULE_REPLY}</p>}
+
       <div className="flex flex-col items-center gap-3">
-        <div className="grid size-28 place-items-center overflow-hidden rounded-full border-2 border-gold bg-muted">
-          {photo ? <img src={photo} alt="మీరు ఎంచుకున్న ఫోటో" width={112} height={112} className="size-28 object-cover" />
-            : <ImagePlus className="size-8 text-muted-foreground" aria-hidden="true" />}
-        </div>
-        <Button asChild variant="outline" className="min-h-11" disabled={busy}>
-          <label htmlFor={`${id}-file`} className="cursor-pointer">
-            <ImagePlus className="size-4" aria-hidden="true" />{busy ? 'ఫోటో సిద్ధం అవుతోంది…' : photo ? 'వేరే ఫోటో ఎంచుకోండి' : 'గ్యాలరీ నుండి ఫోటో ఎంచుకోండి'}
-          </label>
-        </Button>
+        {photo ? <>
+          <div className="size-28 overflow-hidden rounded-full border-2 border-gold">
+            <img src={photo} alt="మీరు ఎంచుకున్న ఫోటో" width={112} height={112} className="size-28 object-cover" />
+          </div>
+          <Button asChild variant="outline" className="min-h-11" disabled={busy}>
+            <label htmlFor={`${id}-file`} className="cursor-pointer">
+              <ImagePlus className="size-4" aria-hidden="true" />{busy ? 'ఫోటో సిద్ధం అవుతోంది…' : 'వేరే ఫోటో ఎంచుకోండి'}
+            </label>
+          </Button>
+        </> : <label htmlFor={`${id}-file`}
+          className="flex size-36 cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-gold text-gold focus-within:outline-2 focus-within:outline-gold">
+          <Plus className="size-14" strokeWidth={2.5} aria-hidden="true" />
+          <span className="text-center text-xs font-bold">{busy ? 'ఫోటో సిద్ధం అవుతోంది…' : 'గ్యాలరీ నుండి ఫోటో'}</span>
+          <span className="sr-only">ఫోటో అప్‌లోడ్ చేయండి</span>
+        </label>}
         <input id={`${id}-file`} type="file" accept="image/*" className="sr-only"
           onChange={event => { void pick(event.target.files?.[0]); event.target.value = ''; }} />
       </div>

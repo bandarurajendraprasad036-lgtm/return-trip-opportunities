@@ -15,7 +15,7 @@ const ASK_ERRORS: Record<string, string> = {
 
 /** Runs what the assistant decided, with the member's own session (their bells, their asks). */
 export async function runFamilyAction(action: FamilyAction, signedIn: boolean): Promise<ActionOutcome | null> {
-  if (action.type === 'none' || action.type === 'services_found' || action.type === 'safety_flagged') return null;
+  if (action.type === 'none' || action.type === 'services_found' || action.type === 'safety_flagged' || action.type === 'change_photo') return null;
   if (!signedIn) return { say: 'దీనికోసం ముందుగా లాగిన్ అవ్వాలి. లాగిన్ అయ్యాక మళ్ళీ అడుగు, వెంటనే చేస్తాను.', needsLogin: true, link: { to: '/auth', label: 'లాగిన్ అవ్వండి' } };
 
   try {

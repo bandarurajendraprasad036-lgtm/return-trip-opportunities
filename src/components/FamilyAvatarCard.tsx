@@ -37,6 +37,7 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
   const gender = (me?.profile?.gender ?? null) as MemberGender;
   const custom = useCustomAvatar();
   const [photoOpen, setPhotoOpen] = useState(false);
+  const [photoRule, setPhotoRule] = useState(false);
   // The member's own photo (kept only on this phone) speaks with the voice they chose for it.
   const avatar = custom?.voice ?? avatarFor(gender);
   const voice = useFamilyVoice(avatar);
@@ -63,9 +64,11 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
     const history = turns.slice(-6);
     setTurns(list => [...list, { role: 'user', content: question }]);
     try {
-      const answer = await askFamily({ data: { message: question, history } });
+      const answer = await askFamily({ data: { message: question, history, customPhoto: !!custom } });
       setReply(answer.reply);
       if (answer.action.type === 'services_found') setContacts(answer.action.contacts);
+      // Personal / vulgar talk with an official photo: say the rule and open the "+" photo box right away.
+      if (answer.action.type === 'change_photo') { setPhotoRule(true); setPhotoOpen(true); }
       setTurns(list => [...list, { role: 'assistant', content: answer.reply }]);
       voice.setState('idle');
       const speaking = voice.speak(answer.reply);
@@ -188,7 +191,8 @@ export function FamilyAvatarCard({ start, onClose }: { start: AskStart; onClose:
       {me ? 'నువ్వు చెప్పే కుటుంబ విషయాలు (పిల్లల చదువు, పరీక్షలు వంటివి) గుర్తుంచుకుని మళ్ళీ ఆప్యాయంగా అడుగుతాను. ' : ''}
       ఉచిత బ్రౌజర్ వాయిస్ వాడుతున్నాం. అందరి భద్రత కోసం చట్టవిరుద్ధమైన విషయాల గురించిన మాటలు నిర్వాహకులకు తెలియజేయబడతాయి.
     </p>
-    <AvatarPhotoDialog open={photoOpen} onOpenChange={setPhotoOpen} current={custom} defaultVoice={avatarFor(gender)} />
+    <AvatarPhotoDialog open={photoOpen} onOpenChange={value => { setPhotoOpen(value); if (!value) setPhotoRule(false); }}
+      current={custom} defaultVoice={avatarFor(gender)} rule={photoRule} />
     {me && <button type="button" onClick={() => void forget()} className="min-h-11 self-start text-sm font-bold text-gold underline underline-offset-4">నా విషయాలు మర్చిపో · Forget what I shared</button>}
   </section>;
 }

@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import {
-  FAMILY_INTENTS, guessIntent, MEMORY_LIMIT, memoryFollowUp, newMemory, placeMatches, REFERRAL_EXPLANATION, SAFETY_REPLY, safetyMatches, serviceMatches,
+  FAMILY_INTENTS, guessIntent, MEMORY_LIMIT, memoryFollowUp, needsOwnPhoto, newMemory, PHOTO_RULE_REPLY, placeMatches, REFERRAL_EXPLANATION, SAFETY_REPLY, safetyMatches, serviceMatches,
   type FamilyAction, type FamilyIntent, type FamilyReply, type ServiceContact,
 } from '@/lib/family-assistant';
 
@@ -10,11 +10,14 @@ const MODEL = 'google/gemini-3.5-flash-lite';
 const input = z.object({
   message: z.string().trim().min(1).max(500),
   history: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().trim().min(1).max(800) }).strict()).max(8).default([]),
+  /** The member set their own photo on this phone (else one of the two official photos is shown). */
+  customPhoto: z.boolean().default(false),
 }).strict();
 
 const understood = z.object({
   intent: z.enum(FAMILY_INTENTS).describe('service = wants a local service person / phone number (plumber, mechanic, electrician, driver...); return_vehicle = needs a vehicle / return trip between two places; job = wants a job; workers = needs workers for a shop / business; referral = asks how referral earnings work; general = anything else'),
   unsafe: z.boolean().describe('true only if the user wants to commit or plan an illegal act, theft, violence, terrorism, drugs or anything anti-national. A victim asking for help is NOT unsafe.'),
+  personal_talk: z.boolean().describe('true if the user tries romantic / lover talk or flirting with YOU (love you, be my girlfriend / boyfriend, kiss, marry me, darling), or uses vulgar, obscene or sexual words. Normal family warmth ("అమ్మా బాగున్నావా", "thank you అక్కా") and questions about their own spouse or wedding are NOT.'),
   category_te: z.string().describe('service / job / worker type in Telugu, e.g. ప్లంబర్; empty if none'),
   category_en: z.string().describe('same in English, e.g. plumber; empty if none'),
   town_te: z.string().describe('town / area in Telugu, e.g. మంచిర్యాల; empty if none'),
@@ -58,7 +61,11 @@ function memoryNotes(memories: string[]) {
 Remember them like family: when it fits naturally, lovingly ask about one (e.g. "అబ్బాయి ఎగ్జామ్స్ ఎలా రాశాడు?"), and wish them well. Do not repeat the same note in every answer.`;
 }
 
-function instructions(member: Member | null, address: string, memories: string[] = []) {
+const photoNote = (customPhoto: boolean) => customPhoto
+  ? '\nThe member put their own photo of a loved one on you: you may talk warmly and personally like that loved one, but never obscene or sexual (then reply with a gentle refusal).'
+  : '\nYou are shown with an official Gayatri One photo: you only give Gayatri One information and caring help. If the user tries romantic / lover talk, flirting or vulgar words, set personal_talk=true.';
+
+function instructions(member: Member | null, address: string, memories: string[] = [], customPhoto = false) {
   return `You are "గాయత్రి" — the loving voice of the Gayatri One family app (Telangana / Andhra Pradesh). Speak ONLY Telugu (Telugu script).
 Tone: very warm, smooth and emotional, like a close family member meeting after many years. Address the user as "${address}"${member?.name ? ` (their name: ${member.name.split(' ')[0]})` : ''}. Use caring words naturally, e.g. "${address} బాగున్నావా?", "తిన్నావా ${address}?" — but keep answers short (1-4 sentences) so they sound good when spoken.
 Answer general questions (health tips, farming, studies, news basics, recipes, festivals, how-to) simply and correctly. If you do not know, say so gently. Never invent phone numbers, prices or promises. For health worries give only simple home care and lovingly ask them to see a doctor if it is serious or lasts more than 2 days (emergency: 108).
@@ -68,7 +75,7 @@ For local requests the app does the work; your reply should only lovingly confir
 - job (e.g. software job) or workers for a shop: extract the type and town.
 - referral earnings: intent referral.
 Today is ${todayIst()} (India).${member?.town ? ` The user's town: ${member.town}.` : ''}
-Never help with illegal acts, theft, violence, drugs, weapons or anything anti-national: set unsafe=true and reply only with a gentle refusal.${memoryNotes(memories)}`;
+Never help with illegal acts, theft, violence, drugs, weapons or anything anti-national: set unsafe=true and reply only with a gentle refusal.${photoNote(customPhoto)}${memoryNotes(memories)}`;
 }
 
 /** The member's latest family notes (signed-in only). */
@@ -107,7 +114,7 @@ async function understand(member: Member | null, address: string, data: z.infer<
     const { generateText, Output } = await import('ai');
     const result = await generateText({
       model: MODEL,
-      instructions: instructions(member, address, memories),
+      instructions: instructions(member, address, memories, data.customPhoto),
       messages: [...data.history, { role: 'user' as const, content: data.message }],
       output: Output.object({ schema: understood }),
       maxOutputTokens: 600,
@@ -181,7 +188,10 @@ export const askFamily = createServerFn({ method: 'POST' })
       // The AI decides if a matching word was harmless (e.g. a theft victim); without the AI we stay careful.
       if (ai?.unsafe || !ai) return { reply: SAFETY_REPLY, intent: 'general', action: { type: 'safety_flagged' } };
     }
-    if (member && ai?.memory.trim() && !matched.length) await rememberFact(member, ai.memory, memories).catch(error => console.error('memory save failed', error));
+    if (needsOwnPhoto({ customPhoto: data.customPhoto, text: data.message, aiPersonal: !!ai?.personal_talk })) {
+      return { reply: PHOTO_RULE_REPLY, intent: 'general', action: { type: 'change_photo' } };
+    }
+    if (member && ai?.memory.trim() && !matched.length && !ai.personal_talk) await rememberFact(member, ai.memory, memories).catch(error => console.error('memory save failed', error));
 
     const intent: FamilyIntent = ai?.intent ?? guessIntent(data.message);
     const said = ai?.reply.trim().slice(0, 700) ?? '';
