@@ -135,10 +135,15 @@ export function CallButtons({ peer }: { peer: string }) {
   const { data: allowed } = useQuery({ queryKey: ['call-allowed', me?.id, peer], enabled: !!me && me.id !== peer, refetchInterval: 5000, queryFn: async () => { const r = await supabase.rpc('can_call_member', { _other: peer }); if (r.error) throw r.error; return r.data; } });
   const { data: phone } = useQuery({ queryKey: ['call-dial', me?.id, peer], enabled: allowed === true, refetchInterval: 5000, queryFn: async () => { const r = await supabase.rpc('app_call_dial_number', { _other: peer }); if (r.error) throw r.error; return r.data; } });
   if (!me || me.id === peer) return null;
-  if (allowed !== true) return <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><LockKeyhole className="size-4 shrink-0" />వాయిస్ / వీడియో కాల్స్ ₹749 ప్లాన్‌లో మాత్రమే (₹349 లో కాల్స్ ఉండవు)</p>;
-  return <div className="flex flex-wrap gap-2" data-subscription-exempt>
-    <Button variant="outline" title="యాప్‌లో మాట పిలుపు" aria-label="మాట పిలుపు" onClick={() => startCall(peer, false)}><Phone />పిలుపు</Button>
-    <Button variant="outline" title="యాప్‌లో వీడియో పిలుపు" aria-label="వీడియో పిలుపు" onClick={() => startCall(peer, true)}><Video />వీడియో</Button>
+  const call = (video: boolean) => allowed === true ? startCall(peer, video) : toast.info(CALL_PLAN_NOTE);
+  return <div className="flex flex-col gap-1" data-subscription-exempt>
+  <div className="flex flex-wrap gap-2">
+    <Button variant="outline" title="యాప్‌లో ఆడియో కాల్" aria-label="ఆడియో కాల్" onClick={() => call(false)}><Phone />ఆడియో కాల్</Button>
+    <Button variant="outline" title="యాప్‌లో వీడియో కాల్" aria-label="వీడియో కాల్" onClick={() => call(true)}><Video />వీడియో కాల్</Button>
     {phone && <Button variant="outline" title="సాధారణ ఫోన్ పిలుపు" onClick={async () => { const r = await supabase.rpc('app_call_dial_number', { _other: peer }); if (r.error || !r.data) { toast.error('ఈ ఫోన్ పిలుపుకు అనుమతి లేదు'); return; } window.location.href = `tel:+91${r.data}`; }}><Phone /><span translate="no">{phone}</span></Button>}
+  </div>
+  {allowed === false && <p className="flex items-center gap-2 text-xs text-muted-foreground"><LockKeyhole aria-hidden="true" className="size-4 shrink-0" />{CALL_PLAN_NOTE}</p>}
   </div>;
 }
+
+const CALL_PLAN_NOTE = 'యాప్‌లో ఆడియో / వీడియో కాల్స్ ₹749 ప్లాన్‌లో ఉంటాయి (₹349 లో కాల్స్ ఉండవు)';

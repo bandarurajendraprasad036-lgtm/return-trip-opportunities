@@ -54,8 +54,32 @@ async function postPoints(postId: string): Promise<{ from: RoutePoint; to: Route
   return { from: { latitude: data.from_lat, longitude: data.from_lng }, to: { latitude: data.to_lat, longitude: data.to_lng } };
 }
 
-async function geocodeOnce(name: string): Promise<RoutePoint | null> {
-  const key = name.toLowerCase();
+/** About 110 km each way: the same district and its neighbours. */
+const NEAR_DEGREES = 1;
+
+/**
+ * Many towns share a name ("Srirampur" is also near Kolkata). The second town is looked up near the first
+ * one; only when nothing of that name is nearby does the all-India result count.
+ */
+async function geocodeNear(name: string, near: RoutePoint | null): Promise<RoutePoint | null> {
+  if (near) {
+    for (const spelling of nearSpellings(name)) {
+      const nearby = await geocodeOnce(spelling, near);
+      if (nearby) return nearby;
+    }
+  }
+  return geocode(name);
+}
+
+/** "శ్రీరాంపూర్" → shrirampur, srirampur, sirampur: map data uses the simpler English spellings. */
+export function nearSpellings(name: string): string[] {
+  if (!hasTelugu(name)) return [name];
+  const latin = teluguToLatin(name);
+  return [...new Set([name, latin, latin.replace(/shr/g, 'sr'), latin.replace(/sh/g, 's')])];
+}
+
+async function geocodeOnce(name: string, near?: RoutePoint): Promise<RoutePoint | null> {
+  const key = near ? `${name.toLowerCase()}@${near.latitude.toFixed(1)},${near.longitude.toFixed(1)}` : name.toLowerCase();
   if (placeCache.has(key)) return placeCache.get(key) ?? null;
   const url = new URL('https://nominatim.openstreetmap.org/search');
   url.searchParams.set('format', 'jsonv2');
@@ -63,6 +87,11 @@ async function geocodeOnce(name: string): Promise<RoutePoint | null> {
   url.searchParams.set('countrycodes', 'in');
   url.searchParams.set('limit', '1');
   url.searchParams.set('accept-language', 'te,en');
+  if (near) {
+    const { latitude: lat, longitude: lng } = near;
+    url.searchParams.set('viewbox', [lng - NEAR_DEGREES, lat + NEAR_DEGREES, lng + NEAR_DEGREES, lat - NEAR_DEGREES].join(','));
+    url.searchParams.set('bounded', '1');
+  }
   const response = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(10000) });
   if (!response.ok) return null;
   const rows = await response.json() as { lat?: string; lon?: string }[];
@@ -86,8 +115,11 @@ export const getRoute = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => input.parse(data))
   .handler(async ({ data }): Promise<RouteResult | null> => {
     const saved = data.postId ? await postPoints(data.postId) : null;
-    const from = data.fromPoint ?? saved?.from ?? data.fromHint ?? await geocode(data.from);
-    const to = data.toPoint ?? saved?.to ?? data.toHint ?? await geocode(data.to);
+    const fromKnown = data.fromPoint ?? saved?.from ?? data.fromHint ?? null;
+    const toKnown = data.toPoint ?? saved?.to ?? data.toHint ?? null;
+    // A town without a point is looked up near the other town ("Srirampur" next to Mancherial, not Kolkata).
+    const from = fromKnown ?? (toKnown ? await geocodeNear(data.from, toKnown) : await geocode(data.from));
+    const to = toKnown ?? await geocodeNear(data.to, from);
     if (!from || !to) return null;
     const key = [from.latitude, from.longitude, to.latitude, to.longitude].map(value => value.toFixed(4)).join(',');
     if (routeCache.has(key)) return routeCache.get(key) ?? null;

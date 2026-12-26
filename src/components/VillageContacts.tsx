@@ -28,7 +28,13 @@ export function VillageContacts({ town, kind, category, section, title }: { town
     queryFn: async () => {
       const { data, error } = await supabase.rpc('reveal_village_contacts', { ...args, _next: false });
       if (error) throw error;
-      return data as unknown as RevealResult;
+      const exact = data as unknown as RevealResult;
+      if (!category || visibleContacts(exact).length || exact.has_more) return { result: exact, allCategories: false };
+      // Stored numbers are often saved under a general name ("Goods Vehicle"), so show the whole section instead of nothing.
+      const wide = await supabase.rpc('reveal_village_contacts', { ...args, _category: null, _next: false });
+      if (wide.error) throw wide.error;
+      const all = wide.data as unknown as RevealResult;
+      return visibleContacts(all).length ? { result: all, allCategories: true } : { result: exact, allCategories: false };
     },
   });
   const [askingMore, setAskingMore] = useState(false);
@@ -36,7 +42,8 @@ export function VillageContacts({ town, kind, category, section, title }: { town
   const [opening, setOpening] = useState(false);
   if (place.length < 2) return null;
 
-  const result = query.data;
+  const result = query.data?.result;
+  const allCategories = query.data?.allCategories ?? false;
   const contacts = visibleContacts(result);
 
   const recordShare = () => {
@@ -45,12 +52,12 @@ export function VillageContacts({ town, kind, category, section, title }: { town
   };
   const openNext = async () => {
     setOpening(true);
-    const { data, error } = await supabase.rpc('reveal_village_contacts', { ...args, _next: true });
+    const { data, error } = await supabase.rpc('reveal_village_contacts', { ...args, ...(allCategories ? { _category: null } : {}), _next: true });
     setOpening(false);
     if (error) { toast.error('నంబర్లు రాలేదు. మళ్ళీ ప్రయత్నించండి.'); return; }
     const next = data as unknown as RevealResult;
     if (next.need_share) { setShared(false); toast.error('ముందు WhatsApp లో షేర్ చేయండి.'); return; }
-    qc.setQueryData(queryKey, next);
+    qc.setQueryData(queryKey, { result: next, allCategories });
     setAskingMore(false); setShared(false);
     toast.success('తర్వాతి 3 నంబర్లు వచ్చాయి.');
   };
@@ -62,6 +69,7 @@ export function VillageContacts({ town, kind, category, section, title }: { town
     {query.isPending && <p role="status" className="text-sm">నంబర్లు వస్తున్నాయి…</p>}
     {query.isError && <div className="flex items-center gap-2"><p role="alert" className="text-sm">నంబర్లు రాలేదు.</p><Button size="sm" variant="outline" onClick={() => void query.refetch()}>మళ్ళీ చూడండి</Button></div>}
 
+    {allCategories && contacts.length > 0 && <p className="text-sm leading-relaxed"><span translate="no">{category}</span> నంబర్లు విడిగా లేవు. ఈ ఊరిలోని అన్ని నంబర్లు చూపిస్తున్నాం - ఫోన్ చేసి అడగండి.</p>}
     {contacts.length > 0 && <ul className="flex flex-col gap-2" aria-label={`${title}: 3 నంబర్లు`}>
       {contacts.map(contact => <ContactCallRow key={`${contact.source}-${contact.id}`} contact={contact} />)}
     </ul>}

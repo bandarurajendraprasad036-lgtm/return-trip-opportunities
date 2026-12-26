@@ -2654,6 +2654,8 @@ export type Database = {
           referred_by: string | null
           show_public: boolean
           work_category: string | null
+          vehicle_number: string | null
+          regular_tons: number | null
         }
         ComputedFields: never
         Insert: {
@@ -2680,6 +2682,8 @@ export type Database = {
           referred_by?: string | null
           show_public?: boolean
           work_category?: string | null
+          vehicle_number?: string | null
+          regular_tons?: number | null
         }
         Update: {
           email?: string | null
@@ -2705,6 +2709,8 @@ export type Database = {
           referred_by?: string | null
           show_public?: boolean
           work_category?: string | null
+          vehicle_number?: string | null
+          regular_tons?: number | null
         }
         Relationships: []
       }
@@ -4229,6 +4235,9 @@ export type Database = {
       record_contact_share: { Args: { _town: string; _kind: string; _category?: string | null; _section?: string | null }; Returns: boolean }
       submit_village_contact: { Args: { _town: string; _kind: string; _category: string; _name: string; _phone: string; _ask?: string | null }; Returns: Json }
       my_community_ask_numbers: { Args: { _ask: string }; Returns: Json }
+      save_my_vehicle_extras: { Args: { _vehicle_number: string; _regular_tons: number }; Returns: boolean }
+      admin_member_profile: { Args: { _user: string }; Returns: Json }
+      bell_notice_contact: { Args: { _notification: string }; Returns: Json }
       unlock_community_ask_numbers: { Args: { _ask: string }; Returns: boolean }
       set_community_notices_muted: { Args: { _muted: boolean }; Returns: boolean }
       my_community_notices_muted: { Args: never; Returns: boolean }

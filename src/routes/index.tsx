@@ -27,7 +27,7 @@ import { HomeAnnouncements } from '@/components/HomeAnnouncements';
 import { SetupGuide } from '@/components/SetupGuide';
 import { ReferralDhamaka } from '@/components/ReferralDhamaka';
 import { ReferralTop3Ticker } from '@/components/ReferralTop3Ticker';
-import { JobsOfferBanner } from '@/components/OfferBanners';
+import { Dec31OfferBanner, JobsOfferBanner } from '@/components/OfferBanners';
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -101,6 +101,7 @@ function Index() {
         <SafeSection name="daily-welcome"><DailyWelcome /></SafeSection>
       </section>
       <section className="space-y-2 px-4 pb-6 pt-0">
+        <SafeSection name="dec31-offer"><Dec31OfferBanner /></SafeSection>
         <SafeSection name="jobs-offer"><JobsOfferBanner withActions /></SafeSection>
         <SafeSection name="listings">{profileReady ? <HomeListings today={day} settings={homeSettings} /> : <GuestCategories />}</SafeSection>
         <SafeSection name="about-videos"><AboutVideos /></SafeSection>

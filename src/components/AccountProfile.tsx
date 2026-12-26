@@ -40,6 +40,7 @@ import { AadhaarBox } from '@/components/AadhaarBox';
 import { PrivacyToggles } from '@/components/PrivacyToggles';
 import { AdminChatButton } from '@/components/AdminChatButton';
 import { AdminProfileEditor } from '@/components/AdminProfileEditor';
+import { ProfileVehicleExtras } from '@/components/ProfileVehicleExtras';
 import { SavedVehicleRoutes } from '@/components/SavedVehicleRoutes';
 import { MyDirectoryListings } from '@/components/MyDirectoryListings';
 import { ProviderContacts } from '@/components/ProviderContacts';
@@ -551,6 +552,13 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
                   />
                 </div>
               )}
+              <ProfileVehicleExtras mode="owner" />
+            </div>
+          )}
+
+          {kind === 'business' && (
+            <div className="profile-vehicle-panel flex flex-col gap-3 rounded-xl p-3">
+              <ProfileVehicleExtras mode="business" />
             </div>
           )}
 
@@ -577,6 +585,7 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
           </Button>
         </form>
 
+        {(vehicleProfile || kind === 'business') && <SavedVehicleRoutes owner={vehicleProfile && role !== 'driver'} />}
         <AadhaarBox />
         <PrivacyToggles />
         <div data-subscription-exempt>
@@ -584,7 +593,6 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
         </div>
       </section>
       {!completionOnly && <MyDirectoryListings />}
-      {vehicleProfile && <SavedVehicleRoutes owner={role !== 'driver'} />}
       {!completionOnly && <ProviderContacts />}
     </>
   );

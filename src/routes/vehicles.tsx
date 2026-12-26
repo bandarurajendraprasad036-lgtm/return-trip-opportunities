@@ -22,6 +22,7 @@ import { useAlongRoute } from '@/lib/use-along-route';
 import { GOODS_CAPACITY_CATEGORIES, GOODS_CAPACITY_HINT } from '@/lib/load-options';
 import { useLanguage } from '@/lib/language';
 import { TONNAGE_BANDS, inTonnageBand, isTonnageBand, type TonnageBand } from '@/lib/tonnage';
+import { useLocalRadius, withinLocalRadius } from '@/lib/use-local-radius';
 
 export const Route = createFileRoute('/vehicles')({
   validateSearch: (s: Record<string, unknown>): { category: VehiclePageKind; from: string; to: string; ton?: TonnageBand } => ({ category: s['category'] === 'cars' || s['category'] === 'returns' ? s['category'] : 'goods', from: typeof s['from'] === 'string' ? s['from'].slice(0,80) : '', to: typeof s['to'] === 'string' ? s['to'].slice(0,80) : '', ...(isTonnageBand(s['ton']) ? { ton: s['ton'] } : {}) }),
@@ -61,9 +62,13 @@ function Vehicles() {
   const { data: posts = [], isError, isPending, refetch } = useQuery({ queryKey: ['vehicle-page-posts',me?.id], refetchInterval: BELL_BOARD_REFRESH_MS, queryFn: async () => { const result = await supabase.from('posts').select(POST_LIST_COLUMNS).eq('module','vehicle').eq('status','active').order('created_at',{ ascending: false }); if (result.error) throw result.error; return result.data as Post[]; } });
   const { data: alongRoute } = useAlongRoute(from, search.to, instant ? '' : date, undefined, !instant);
   const band = byCapacity ? search.ton : undefined;
-  const rows = vehiclePageRows(posts, search.category, from, search.to, instant ? '' : date, alongRoute)
+  const matched = vehiclePageRows(posts, search.category, from, search.to, instant ? '' : date, alongRoute)
     .filter(p => search.category !== 'cars' || carMode === 'advance' || (p.from_place ?? '').trim().toLowerCase() !== (p.to_place ?? '').trim().toLowerCase())
     .filter(p => !band || inTonnageBand(p.capacity_tons, band));
+  // Local goods and local cars: only vehicles based within 20 km of the searched town.
+  const local = search.category === 'goods' || search.category === 'cars';
+  const { data: nearTowns } = useLocalRadius(from, matched.map(p => p.from_place ?? ''), local);
+  const rows = local ? withinLocalRadius(matched, from, nearTowns) : matched;
   const display = vehicleDisplay(paid, isPending, isError, rows.length);
   return <div className="space-y-3 p-4"><h2 className="text-xl font-bold">{search.category === 'cars' ? 'స్థానిక కార్ల బుకింగ్ · Local cars booking' : search.category === 'returns' ? 'తిరిగి & ముందస్తు సరకు వాహనాలు · Return & advance goods' : 'స్థానిక సరకు వాహన బుకింగ్ · Local goods booking'}</h2>
     {(search.from || search.to) && <p>{search.from} → {search.to}</p>}
