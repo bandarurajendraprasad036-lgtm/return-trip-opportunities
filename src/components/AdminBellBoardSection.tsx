@@ -1,4 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
+import { toast } from 'sonner';
+import { ContactActions } from '@/components/ContactActions';
 import { supabase } from '@/integrations/supabase/client';
 import { loadBellBoard } from '@/lib/bell-board-client';
 import { FREE_WORK_SECTIONS, type FreeWorkSection } from '@/lib/free-work';
@@ -20,6 +23,7 @@ interface AdminBellItem {
   name: string;
   phone: string;
   rangAt: string | null;
+  peer: string | null;
 }
 
 export function AdminBellBoardSection({ section }: { section: BellBoardSection }) {
@@ -42,6 +46,7 @@ export function AdminBellBoardSection({ section }: { section: BellBoardSection }
           name: row.full_name ?? '',
           phone: row.phone ?? '',
           rangAt: row.rang_at ?? null,
+          peer: row.other_id || null,
         }));
       }
       const board = await loadBellBoard(section, '');
@@ -53,9 +58,19 @@ export function AdminBellBoardSection({ section }: { section: BellBoardSection }
         name: row.contact?.full_name ?? '',
         phone: row.contact?.phone ?? '',
         rangAt: row.contact?.rang_at ?? null,
+        peer: null,
       }));
     },
   });
+
+  const nav = useNavigate();
+  /** Free sections carry the member id; vehicle sections are anonymous, so open the bell chat to find them. */
+  const memberOf = async (row: AdminBellItem) => {
+    if (row.peer) return row.peer;
+    const result = await supabase.rpc('open_anonymous_bell_chat', { _id: row.id, _source: row.source });
+    if (result.error || !result.data) { toast.error('ఈ మెంబర్ కనెక్ట్ కాలేదు. మళ్ళీ ప్రయత్నించండి.'); return null; }
+    return result.data;
+  };
 
   return (
     <div className="space-y-3 pb-3 pt-1">
@@ -68,8 +83,8 @@ export function AdminBellBoardSection({ section }: { section: BellBoardSection }
       {rows.map((row) => {
         const dateTime = bellDateTime(row.rangAt);
         return (
-          <article key={`${row.source}-${row.id}`} className="flex items-center gap-2 rounded-lg border bg-card p-3">
-            <div className="min-w-0 flex-1 space-y-0.5" translate="no">
+          <article key={`${row.source}-${row.id}`} className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
+            <div className="min-w-0 flex-1 basis-40 space-y-0.5" translate="no">
               {(row.name.trim() || row.phone.trim()) && (
                 <p className="break-words font-bold">
                   {[row.name.trim(), row.phone.trim()].filter(Boolean).join(' · ')}
@@ -80,6 +95,11 @@ export function AdminBellBoardSection({ section }: { section: BellBoardSection }
               {dateTime && <p className="text-xs text-muted-foreground">{dateTime}</p>}
             </div>
             <AdminBellRowAction id={row.id} source={row.source} section={section} />
+            <div className="basis-full">
+              <ContactActions peer={row.peer} phone={row.phone} name={row.name.trim() || 'గంట కొట్టిన వారు'}
+                onChat={() => void memberOf(row).then(target => { if (target) void nav({ to: '/chat/$userId', params: { userId: target }, search: { post: undefined } }); })}
+                resolvePeer={row.peer ? undefined : () => memberOf(row)} />
+            </div>
           </article>
         );
       })}

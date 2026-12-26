@@ -34,8 +34,10 @@ function Action({ label, icon, href, external, disabled, primary, onClick }: {
  * Chat · Video Call · WhatsApp · Call side by side in one row for a member card.
  * Missing number or account disables that button instead of hiding it, so the row keeps its shape.
  */
-export function ContactActions({ peer, phone, name, onChat, busy }: {
+export function ContactActions({ peer, phone, name, onChat, busy, resolvePeer }: {
   peer?: string | null | undefined; phone?: string | null | undefined; name: string; onChat?: (() => void) | undefined; busy?: boolean | undefined;
+  /** Anonymous lists: finds the member only when Video Call is pressed. */
+  resolvePeer?: (() => Promise<string | null>) | undefined;
 }) {
   const nav = useNavigate();
   const { data: me } = useMe();
@@ -50,15 +52,17 @@ export function ContactActions({ peer, phone, name, onChat, busy }: {
     if (other) void nav({ to: '/chat/$userId', params: { userId: other }, search: { post: undefined } });
   };
   const video = async () => {
-    if (!other) return;
-    const allowed = await supabase.rpc('can_call_member', { _other: other });
-    if (allowed.data === true) startCall(other, true);
+    // A lookup that returns nothing has already told the member why (payment, error).
+    const target = other ?? (resolvePeer ? await resolvePeer().catch(() => null) : null);
+    if (!target || target === me?.id) return;
+    const allowed = await supabase.rpc('can_call_member', { _other: target });
+    if (allowed.data === true) startCall(target, true);
     else toast.info('ఈ మెంబర్‌తో ముందు చాట్ తెరిచి, తర్వాత వీడియో కాల్ చేయండి.');
   };
 
   return <div role="group" aria-label={`${name}: సంప్రదించే ఆప్షన్లు`} className="flex w-full gap-1">
     <Action label="Chat" primary icon={<MessageCircle aria-hidden="true" />} disabled={busy || (!onChat && !other)} onClick={chat} />
-    {canVideo && <Action label="Video Call" icon={<Video aria-hidden="true" />} disabled={busy || !other} onClick={() => void video()} />}
+    {canVideo && <Action label="Video Call" icon={<Video aria-hidden="true" />} disabled={busy || (!other && !resolvePeer)} onClick={() => void video()} />}
     <Action label="WhatsApp" icon={<MessageSquare aria-hidden="true" />} disabled={!dial} href={`https://wa.me/91${digits}`} external />
     <Action label="Call" icon={<Phone aria-hidden="true" />} disabled={!dial} href={`tel:+91${digits}`} />
   </div>;
