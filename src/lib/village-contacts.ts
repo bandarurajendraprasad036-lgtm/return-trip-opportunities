@@ -33,8 +33,11 @@ export function askedLine(asked: CommunityAsk | undefined) {
   if (!asked) return null;
   if (asked.limited) return 'ఈ రోజు మీరు అడగగలిగినన్ని సార్లు అడిగారు. రేపు మళ్ళీ ప్రయత్నించండి.';
   if (!asked.notified) return 'మీ ప్రాంతంలో ఇంకా సభ్యులు లేరు. మీకు తెలిసిన నంబర్లు ఇక్కడ ఇవ్వండి.';
-  return `మీ ప్రాంతంలోని ${asked.notified} మంది సభ్యులకు అడిగాము. 3 నంబర్లు రాగానే మీకు గంట మోగుతుంది.`;
+  return NUMBER_REQUEST_SENT;
 }
+
+/** The owner's own wording, word for word, whenever a number request goes out to the members. */
+export const NUMBER_REQUEST_SENT = 'మీకు ఈ నంబర్ కావాలని చెప్పారు కదా, మన యాప్‌లో ఉన్న అందరికీ ఈ రిక్వెస్ట్ పంపబడింది. ఎవరికి వీలైతే వాళ్ళు మాకు ఆ నంబర్ ఇస్తారు, మా ద్వారా మీకు ఆ నంబర్ ఇవ్వడం జరుగుతుంది.';
 
 const ERRORS: Record<string, string> = {
   LOGIN_REQUIRED: 'ముందు లాగిన్ అవ్వండి.',

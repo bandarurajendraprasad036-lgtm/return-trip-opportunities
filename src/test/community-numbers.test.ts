@@ -16,7 +16,7 @@ describe('contact panel rules', () => {
     expect(visibleContacts({ contacts })).toHaveLength(3);
   });
   it('explains who was asked', () => {
-    expect(askedLine({ notified: 12 })).toContain('12 మంది');
+    expect(askedLine({ notified: 12 })).toBe('మీకు ఈ నంబర్ కావాలని చెప్పారు కదా, మన యాప్‌లో ఉన్న అందరికీ ఈ రిక్వెస్ట్ పంపబడింది. ఎవరికి వీలైతే వాళ్ళు మాకు ఆ నంబర్ ఇస్తారు, మా ద్వారా మీకు ఆ నంబర్ ఇవ్వడం జరుగుతుంది.');
     expect(askedLine({ notified: 0 })).toContain('ఇంకా సభ్యులు లేరు');
     expect(askedLine(null)).toBeNull();
     expect(contactErrorMessage({ message: 'INVALID_PHONE' })).toContain('10 అంకెల');
@@ -89,6 +89,9 @@ describe('migration 0209', () => {
       CREATE FUNCTION plan_tier(uuid) RETURNS text LANGUAGE sql AS $f$ SELECT 'free' $f$;`);
     const soundStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.notice_sound');
     await db.exec(migration.slice(soundStart, migration.indexOf('$function$;', soundStart) + '$function$;'.length));
+    // Owner's wording + the image-share lock (the rewrite of old notices needs the live display-name helper).
+    const lock = readFileSync('drizzle/migrations/0233_number_request_share_lock.sql', 'utf8');
+    await db.exec(lock.slice(0, lock.indexOf('-- Requests still waiting')));
   });
   afterAll(async () => { await db.close(); });
 
@@ -107,8 +110,8 @@ describe('migration 0209', () => {
     expect(r.asked.notified).toBe(2);
     const notified = (await db.query<{ user_id: string; message: string }>(`SELECT user_id::text, message FROM notifications WHERE community_ask IS NOT NULL ORDER BY user_id`)).rows;
     expect(notified.map(n => n.user_id)).toEqual([helper, neighbour]);
-    expect(notified[0]!.message).toContain('Mancherial ప్రాంతంలోని శ్రీనివాస్ గారికి Electrician నంబర్ కావాలట.');
-    expect(notified[0]!.message).toContain('మరోసారి మీకు ఇలాంటి నోటిఫికేషన్ పంపబడదు');
+    expect(notified[0]!.message).toContain('శ్రీనివాస్ అనే వ్యక్తి Mancherial ప్రాంతంలో Electrician నంబర్ అడిగారు, కాబట్టి మీ దగ్గర ఉంటే దయచేసి ఇవ్వగలరు.');
+    expect(notified[0]!.message).toContain('పక్కన ఉన్న + నొక్కితే మీ ఫోన్ కాంటాక్ట్ లిస్ట్ ఓపెన్ అవుతుంది');
     const again = await json<{ asked: { existing: boolean } }>(`SELECT reveal_village_contacts('Mancherial', 'service', 'Electrician') r`);
     expect(again.asked.existing).toBe(true);
   });
@@ -120,14 +123,21 @@ describe('migration 0209', () => {
       await db.query(`SELECT submit_village_contact('', '', '', 'Name', $1, $2::uuid)`, [phone, ask]);
     }
     await as(asker);
-    const numbers = await json<{ contacts: { phone: string }[]; ready: boolean }>(`SELECT my_community_ask_numbers($1::uuid) r`, [ask]);
-    expect(numbers.ready).toBe(true);
+    type Numbers = { contacts: { phone: string }[]; ready: boolean; locked: boolean; count: number };
+    // Locked until the Gayatri One image is shared: the count shows, the numbers do not.
+    const locked = await json<Numbers>(`SELECT my_community_ask_numbers($1::uuid) r`, [ask]);
+    expect(locked).toMatchObject({ ready: true, locked: true, count: 3, contacts: [] });
+    expect(await json<boolean>(`SELECT unlock_community_ask_numbers($1::uuid) r`, [ask])).toBe(true);
+    const numbers = await json<Numbers>(`SELECT my_community_ask_numbers($1::uuid) r`, [ask]);
+    expect(numbers.locked).toBe(false);
     expect(numbers.contacts.map(c => c.phone)).toEqual(['9848012341', '9848012342', '9848012343']);
     const ready = (await db.query<{ message: string; sound: string }>(`SELECT message, notice_sound(id) sound FROM notifications WHERE community_ready IS NOT NULL AND user_id = $1`, [asker])).rows;
-    expect(ready).toEqual([{ message: 'ఇదిగో మీరు అడిగిన Electrician 3 నంబర్లు దొరికాయి! వెంటనే కాల్ చేయండి.', sound: 'force' }]);
+    expect(ready).toEqual([{ message: 'ఇదిగో మీరు అడిగిన Electrician 3 నంబర్లు దొరికాయి! మన గాయత్రి వన్ ఇమేజ్ షేర్ చేయగానే నంబర్లు కనిపిస్తాయి.', sound: 'force' }]);
     expect((await db.query(`SELECT 1 FROM village_listings WHERE source = 'community'`)).rows).toHaveLength(4);
     await as(neighbour);
     expect(await json<unknown>(`SELECT my_community_ask_numbers($1::uuid) r`, [ask])).toBeNull();
+    // Someone else cannot unlock another member's numbers.
+    expect(await json<boolean>(`SELECT unlock_community_ask_numbers($1::uuid) r`, [ask])).toBe(false);
   });
 
   it('shows 3 numbers, keeps them on a second search, and opens the next 3 only after a share', async () => {

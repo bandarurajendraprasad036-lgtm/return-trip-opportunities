@@ -2,6 +2,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { bellErrorMessage, retryBell } from '@/lib/bell-request';
 import type { FamilyAction } from '@/lib/family-assistant';
 import { vehicleBellLabel } from '@/lib/vehicle-demand';
+import { NUMBER_REQUEST_SENT } from '@/lib/village-contacts';
 
 /** `ok` = the alert really went out, so the avatar may say the cheerful "bell has gone" line. */
 export type ActionOutcome = { say: string; ok?: boolean; needsLogin?: boolean; link?: { to: '/bell-board' | '/my-details' | '/auth'; label: string } };
@@ -26,7 +27,7 @@ export async function runFamilyAction(action: FamilyAction, signedIn: boolean): 
       const result = data as { notified?: number; repeat?: boolean } | null;
       if (result?.repeat) return { say: 'ఈ నంబర్ కోసం ఇప్పటికే అడిగాం. ఎవరైనా ఇవ్వగానే మీ నోటిఫికేషన్లలో కనిపిస్తుంది.' };
       return (result?.notified ?? 0) > 0
-        ? { say: `${action.town} లో ${result?.notified} మంది గాయత్రి కుటుంబ సభ్యులను అడిగాం. నంబర్ రాగానే మీకు నోటిఫికేషన్ వస్తుంది.`, ok: true }
+        ? { say: NUMBER_REQUEST_SENT, ok: true }
         : { say: `${action.town} లో ఇంకా మన సభ్యులు తక్కువ. మీ ఊరి వాళ్ళను గాయత్రి వన్‌లో చేర్చితే ఇలాంటి నంబర్లు వెంటనే దొరుకుతాయి.` };
     }
     if (action.type === 'vehicle_bell') {

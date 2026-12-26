@@ -58,7 +58,11 @@ export async function dispatchPush() {
     ]);
     if (device.error || prefs.error || notice.error || eligibility.error || sound.error) throw device.error ?? prefs.error ?? notice.error ?? eligibility.error ?? sound.error;
     // ₹749 owners always hear vehicle bells; ₹349 and others get a silent screen notice unless they chose sound.
-    const policy = pushPolicy(new Date(), prefs.data, noticeSoundOn(sound.data, device.data?.sound_enabled ?? false));
+    // "Your 3 numbers arrived" rings at any hour (no daytime window / quiet hours) unless the member switched alerts off.
+    const numbersReady = Boolean(notice.data?.community_ready);
+    const policy = numbersReady
+      ? { allowed: prefs.data?.enabled !== false, silent: false }
+      : pushPolicy(new Date(), prefs.data, noticeSoundOn(sound.data, device.data?.sound_enabled ?? false));
     if (!eligibility.data || !device.data || !notice.data || !policy.allowed) {
       const skipped = await db.from('push_deliveries').update({ status: 'skipped', updated_at: new Date().toISOString() }).eq('id', row.id);
       if (skipped.error) throw skipped.error;
@@ -69,7 +73,7 @@ export async function dispatchPush() {
     const safeData = phoneNoticeData(notice.data, route?.data?.module === 'vehicle' ? route.data : null);
     let status = 503, body = '';
     try {
-      const response = await sendFcm(firebase, { token: device.data.token, data: { ...safeData, silent: String(policy.silent) }, webpush: { headers: { TTL: '300', Urgency: 'high' } } });
+      const response = await sendFcm(firebase, { token: device.data.token, data: { ...safeData, silent: String(policy.silent) }, webpush: { headers: { TTL: numbersReady ? '86400' : '300', Urgency: 'high' } } });
       status = response.status;
       if (!response.ok) { body = await response.text(); console.error(`FCM send failed [${status}]: ${body.replaceAll(device.data.token, '[device]')}`); }
     } catch { body = 'Network unavailable'; }
