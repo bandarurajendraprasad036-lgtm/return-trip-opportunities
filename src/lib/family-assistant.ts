@@ -182,7 +182,8 @@ export function placeMatches(listing: string, wanted: string[]) {
 /** Short stems for the database pre-filter, so "Mancheriyal" still finds rows saved as "Mancherial". */
 export function placeStems(towns: string[]) {
   const stems = towns.flatMap(town => {
-    const plain = town.replace(/[^\p{L}\p{N}]/gu, '').replace(PLACE_SUFFIX, '');
+    // Telugu vowel signs and ం are marks (\p{M}): dropping them turned "మంచిర్యాల" into "మచర", which matches nothing.
+    const plain = town.replace(/[^\p{L}\p{M}\p{N}]/gu, '').replace(PLACE_SUFFIX, '');
     const latin = hasTelugu(plain) ? teluguToLatin(plain).replace(/[^a-z]/gi, '') : '';
     return [Array.from(plain).slice(0, 3).join(''), latin.slice(0, 3)];
   });

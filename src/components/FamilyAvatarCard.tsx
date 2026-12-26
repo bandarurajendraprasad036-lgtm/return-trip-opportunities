@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Camera, List, Lock, Mic, Phone, SendHorizontal, Share2, Square } from 'lucide-react';
+import { Camera, CircleCheck, List, Lock, Mic, Phone, SendHorizontal, Share2, Square } from 'lucide-react';
 import { LIST_LABEL, type QuickListKind } from '@/lib/quick-pills';
 import { BELL_FIRST, BELL_SIGNUP_EVENT, cleanSpoken, isRequestNotAnswer, missingSteps, parseMobile, readVoiceSignup, registerByVoice, saveVoiceSignup, SIGNUP_ASK, signupDoneLine, VOICE_LOGIN_EVENT, VOICE_REGISTERED_EVENT, type SignupStep } from '@/lib/voice-signup';
 import { useHomeBellRung } from '@/lib/home-bell';
@@ -113,6 +113,13 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
     setTurns(list => [...list, { role: 'assistant', content: text }]);
     await voice.speak(text, 'te');
   };
+
+  /** The members for this request were notified: shows the green banner above the typing box. */
+  const [notified, setNotified] = useState(false);
+  const results = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (contacts.length || notified || gate) results.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [contacts.length, notified, gate]);
 
   /** The registration question on screen now: the mobile one turns the typing box into a 10-digit keypad. */
   const [stepNow, setStepNow] = useState<SignupStep | null>(null);
@@ -293,7 +300,7 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
       if ('send' in next) { question = next.send; thanks = true; }
     }
     busy.current = true;
-    setError(''); setContacts([]); setLink(null); setGate(null);
+    setError(''); setContacts([]); setLink(null); setGate(null); setNotified(false);
     voice.setState('thinking');
     const history = turns.slice(-6);
     setTurns(list => [...list, { role: 'user', content: question }]);
@@ -311,6 +318,7 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
       const { runFamilyAction } = await import('@/lib/family-actions');
       const outcome = await runFamilyAction(answer.action, !!me);
       await speaking;
+      if (outcome?.ok) setNotified(true);
       // Guided request whose notification went out (jobs / workers): close with the thank-you line.
       if (thanks && !gated && outcome?.ok) {
         setReply(current => `${current}\n\n${GUIDE_THANKS}`);
@@ -349,6 +357,7 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
       setGate(null);
       const { runFamilyAction } = await import('@/lib/family-actions');
       const outcome = await runFamilyAction(areaAlert(action, found.length), !!me);
+      if (outcome?.ok) setNotified(true);
       const service = action.kind === 'vehicle' ? '' : action.service;
       const said = outcome && !outcome.ok
         ? outcome.say
@@ -497,38 +506,6 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
       </div>
     </div>
 
-    {reply && <p className="whitespace-pre-line text-pretty text-base leading-relaxed" aria-live="polite">{reply}</p>}
-
-    {gate && <div className="flex flex-col gap-3 rounded-xl border-2 border-gold p-3">
-      <p className="text-pretty font-bold leading-relaxed text-gold">{line(gate.lang, 'shareGate')}</p>
-      {gate.action.listed > 0 && <p className="flex items-center gap-2 text-sm leading-relaxed">
-        <Lock className="size-4 shrink-0" aria-hidden="true" />
-        {gate.action.town} లో {Math.min(gate.action.listed, 3)} నంబర్లు సిద్ధంగా ఉన్నాయి. షేర్ చేయగానే కనిపిస్తాయి.
-      </p>}
-      <Button asChild disabled={unlocking} className="min-h-12 gap-2 bg-gold text-base font-bold text-royal hover:bg-gold">
-        <a href={shareHref} target="_blank" rel="noopener noreferrer" onClick={() => void unlock()} aria-busy={unlocking}>
-          <Share2 className="size-5" aria-hidden="true" />{unlocking ? 'తెరుస్తున్నాను…' : 'WhatsApp లో షేర్ చేయండి'}
-        </a>
-      </Button>
-    </div>}
-
-    {contacts.length > 0 && <ul className="flex flex-col gap-2" aria-label="నంబర్లు">
-      {contacts.map(contact => <li key={contact.userId} className="flex items-center justify-between gap-2 rounded-xl border border-gold p-2">
-        <span className="min-w-0">
-          <span className="block truncate font-bold">{contact.name}</span>
-          <span className="block truncate text-sm">{contact.service} · {contact.town}{contact.external ? ' · Google Business' : ''}</span>
-        </span>
-        {contact.phone
-          ? <a href={telHref(contact.phone)} className="flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-gold px-3 font-bold text-royal"><Phone className="size-4" aria-hidden="true" />{contact.phone}</a>
-          : contact.external ? null : <Link to="/profile/$userId" params={{ userId: contact.userId }} className="min-h-11 shrink-0 content-center rounded-full border border-gold px-3 text-sm font-bold text-gold">ప్రొఫైల్</Link>}
-      </li>)}
-    </ul>}
-
-    {link && <Button asChild variant="outline" className="min-h-11 self-start border-gold text-gold"><Link to={link.to}>{link.label}</Link></Button>}
-    {start?.list && <QuickListLink kind={start.list} town={me?.profile?.location ?? ''} />}
-
-    {error && <p role="alert" className="rounded-lg border border-destructive p-2 text-sm leading-relaxed">{error}</p>}
-
     <div className="flex items-center gap-2">
       <Button type="button" onClick={micTap} disabled={state === 'thinking'} aria-pressed={state === 'listening'}
         className="min-h-12 flex-1 gap-2 whitespace-normal bg-gold text-base font-bold text-royal hover:bg-gold">
@@ -537,6 +514,50 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
           : <><Mic className="size-5" aria-hidden="true" />మాట్లాడండి</>}
       </Button>
       {(active || handsFree.current) && <Button type="button" variant="outline" onClick={stop} className="min-h-12 gap-2 border-gold text-gold"><Square className="size-4" aria-hidden="true" />ఆపండి</Button>}
+    </div>
+
+    {/* Every answer lands here, right above the typing box, so it is seen without scrolling away. */}
+    <div ref={results} className="flex scroll-mt-4 flex-col gap-3" aria-label="జవాబు">
+      {reply && <p className="whitespace-pre-line text-pretty rounded-xl bg-on-royal/10 p-3 text-lg leading-relaxed" aria-live="polite">{reply}</p>}
+
+      {gate && <div className="flex flex-col gap-3 rounded-xl border-2 border-gold p-3">
+        <p className="text-pretty font-bold leading-relaxed text-gold">{line(gate.lang, 'shareGate')}</p>
+        {gate.action.listed > 0 && <p className="flex items-center gap-2 text-sm leading-relaxed">
+          <Lock className="size-4 shrink-0" aria-hidden="true" />
+          {gate.action.town} లో {Math.min(gate.action.listed, 3)} నంబర్లు సిద్ధంగా ఉన్నాయి. షేర్ చేయగానే కనిపిస్తాయి.
+        </p>}
+        <Button asChild disabled={unlocking} className="min-h-12 gap-2 bg-gold text-base font-bold text-royal hover:bg-gold">
+          <a href={shareHref} target="_blank" rel="noopener noreferrer" onClick={() => void unlock()} aria-busy={unlocking}>
+            <Share2 className="size-5" aria-hidden="true" />{unlocking ? 'తెరుస్తున్నాను…' : 'WhatsApp లో షేర్ చేయండి'}
+          </a>
+        </Button>
+      </div>}
+
+      {contacts.length > 0 && <ul className="flex flex-col gap-2" aria-label="దొరికిన నంబర్లు">
+        {contacts.slice(0, 3).map(contact => <li key={contact.userId} className="flex flex-col gap-2 rounded-xl border-2 border-gold p-3">
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate text-lg font-extrabold">{contact.name}</span>
+            <span className="truncate text-sm leading-relaxed">{contact.service} · {contact.town}{contact.external ? ' · Google Business' : ''}</span>
+          </span>
+          {contact.phone
+            ? <a href={telHref(contact.phone)} aria-label={`${contact.name} కి కాల్ చేయండి: ${contact.phone}`}
+              className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-gold px-4 text-lg font-extrabold text-royal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold">
+              <Phone className="size-5 shrink-0" aria-hidden="true" />
+              <span>కాల్ చేయండి</span>
+              <span className="font-mono tabular-nums" translate="no">{contact.phone}</span>
+            </a>
+            : contact.external ? null : <Link to="/profile/$userId" params={{ userId: contact.userId }} className="flex min-h-12 items-center justify-center rounded-full border border-gold px-4 font-bold text-gold">ప్రొఫైల్ చూడండి</Link>}
+        </li>)}
+      </ul>}
+
+      {notified && <p role="status" className="flex items-center gap-2 rounded-xl bg-success p-3 text-base font-extrabold leading-snug text-success-foreground">
+        <CircleCheck className="size-5 shrink-0" aria-hidden="true" />సంబంధిత సభ్యులందరికీ నోటిఫికేషన్ పంపబడింది ✅
+      </p>}
+
+      {link && <Button asChild variant="outline" className="min-h-11 self-start border-gold text-gold"><Link to={link.to}>{link.label}</Link></Button>}
+      {start?.list && <QuickListLink kind={start.list} town={me?.profile?.location ?? ''} />}
+
+      {error && <p role="alert" className="rounded-lg border border-destructive p-2 text-sm leading-relaxed">{error}</p>}
     </div>
     {pendingMobile && <div className="flex flex-col gap-2" role="group" aria-label="మొబైల్ నంబర్ నిర్ధారణ">
       <p className="text-center font-mono text-2xl font-extrabold tracking-widest text-gold">{pendingMobile.slice(0, 5)} {pendingMobile.slice(5)}</p>
