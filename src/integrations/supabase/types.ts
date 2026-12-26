@@ -4237,6 +4237,7 @@ export type Database = {
       my_community_ask_numbers: { Args: { _ask: string }; Returns: Json }
       save_my_vehicle_extras: { Args: { _vehicle_number: string; _regular_tons: number }; Returns: boolean }
       admin_member_profile: { Args: { _user: string }; Returns: Json }
+      bell_notice_contact: { Args: { _notification: string }; Returns: Json }
       unlock_community_ask_numbers: { Args: { _ask: string }; Returns: boolean }
       set_community_notices_muted: { Args: { _muted: boolean }; Returns: boolean }
       my_community_notices_muted: { Args: never; Returns: boolean }
