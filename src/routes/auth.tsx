@@ -5,7 +5,6 @@ import { takeAuthReturn } from "@/lib/auth-navigation";
 import { DesignFooter } from "@/components/DesignFooter";
 import { useMe } from "@/lib/session";
 import { Button } from '@/components/ui/button';
-import { sendWelcomeWhatsApp } from "@/lib/whatsapp-notify";
 import { useLoginConfig } from "@/lib/use-public-settings";
 import type { LoginConfig } from "@/lib/login-config";
 
@@ -41,7 +40,7 @@ function AuthPage() {
       </header>
       <main className="flex flex-1 flex-col gap-5 px-5 py-8">
         {me ? <Button asChild className="h-12"><Link to="/dashboard" hash="account-profile">మీరు లాగిన్ అయ్యారు · నా ప్రొఫైల్ తెరవండి</Link></Button> : <>
-          <LoginChoices purpose="login" startWith={search.fallback === 'sms' ? 'sms' : 'whatsapp'} onDone={() => { sendWelcomeWhatsApp(); void navigate({ href: takeAuthReturn('/'), replace: true }); }} />
+          <LoginChoices purpose="login" startWith={search.fallback === 'sms' ? 'sms' : 'whatsapp'} onDone={() => { void navigate({ href: takeAuthReturn('/'), replace: true }); }} />
           <p className="text-sm leading-relaxed">ఏ విధంగా లాగిన్ అయినా, మీ 10 అంకెల మొబైల్ నంబర్ ప్రొఫైల్‌లో తప్పనిసరి.</p>
         </>}
         <Button asChild variant="outline" className="h-auto min-h-12 w-full whitespace-normal">

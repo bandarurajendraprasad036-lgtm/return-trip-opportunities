@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from '@tanstack/react-router';
-import { Contact, MessageCircle, Plus, X } from 'lucide-react';
+import { Contact, MessageCircle, Plus, Share2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -8,7 +8,6 @@ import { useMe } from '@/lib/session';
 import { useHomeBellRung } from '@/lib/home-bell';
 import { referralLink } from '@/lib/account-program';
 import { safeLocal } from '@/lib/safe-storage';
-import { useBulkContactsEnabled } from '@/lib/use-public-settings';
 
 const SHOWN_KEY = 'gayatri-invite-prompt-day';
 const MAX_NUMBERS = 10;
@@ -50,7 +49,6 @@ export function DailyInvitePrompt() {
   const [typed, setTyped] = useState('');
   const [error, setError] = useState('');
   const [canPick, setCanPick] = useState(false);
-  const bulkContactsOn = useBulkContactsEnabled();
   const code = me?.profile?.referral_code ?? '';
   const eligible = !!me && !me.isAdmin && !!code && rung && !HIDDEN_PATHS.includes(pathname);
 
@@ -127,11 +125,16 @@ export function DailyInvitePrompt() {
         </DialogDescription>
 
         <div className="flex flex-col gap-3">
-          {canPick && bulkContactsOn && (
-            <Button type="button" size="lg" className="h-auto min-h-12 whitespace-normal" onClick={() => void pickContacts()}>
+          <Button asChild size="lg" className="h-auto min-h-12 whitespace-normal">
+            <a href={`https://wa.me/?text=${encodeURIComponent(inviteMessage('', link))}`} target="_blank" rel="noopener noreferrer">
+              <Share2 aria-hidden="true" />WhatsApp లో షేర్ చేయండి<span className="sr-only"> (కొత్త ట్యాబ్‌లో)</span>
+            </a>
+          </Button>
+          {canPick
+            ? <Button type="button" size="lg" variant="outline" className="h-auto min-h-12 whitespace-normal" onClick={() => void pickContacts()}>
               <Contact aria-hidden="true" />ఫోన్ కాంటాక్ట్స్ నుండి ఎంచుకోండి
             </Button>
-          )}
+            : <p className="text-sm leading-relaxed text-muted-foreground">ఈ ఫోన్/బ్రౌజర్‌లో కాంటాక్ట్స్ ఎంచుకునే సదుపాయం లేదు — కింద నంబర్ టైప్ చేయండి.</p>}
           <form className="flex gap-2" onSubmit={event => { event.preventDefault(); addTyped(); }}>
             <label htmlFor="invite-phone" className="sr-only">మొబైల్ నంబర్</label>
             <Input id="invite-phone" inputMode="numeric" autoComplete="tel" maxLength={14} value={typed} onChange={event => setTyped(event.target.value)} placeholder="మొబైల్ నంబర్ టైప్ చేయండి" />
