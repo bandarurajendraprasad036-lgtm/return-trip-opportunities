@@ -166,7 +166,7 @@ async function flagSafety(member: Member | null, transcript: string, matched: st
     `name=${member?.name || '-'} phone=${member?.phone || '-'} user=${member?.id ?? 'guest'} matched=${reason} at=${at} transcript=${transcript.slice(0, 500)}`);
 }
 
-const searchTerm = (value: string) => value.replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 40);
+const searchTerm = (value: string) => value.replace(/[^\p{L}\p{M}\p{N} ]/gu, '').trim().slice(0, 40);
 
 const GENERIC_SERVICE = /^(సర్వీస్|సేవ|ప్రొవైడర్|సర్వీస్ ప్రొవైడర్|పని|వర్కర్|ఉద్యోగం|service|services|provider|service provider|work|worker|job|help)$/iu;
 

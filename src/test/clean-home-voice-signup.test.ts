@@ -53,6 +53,13 @@ describe('town matching with small spelling differences', () => {
     expect(stems).toContain('Man');
     expect(stems.length).toBeGreaterThan(1);
   });
+
+  it('keeps Telugu vowel signs, so a town saved in Telugu script is found', () => {
+    const stems = placeStems(['మంచిర్యాల']);
+    expect(stems).toContain('మంచ');
+    expect(stems).not.toContain('మచర');
+    expect(stems.some(stem => 'మంచిర్యాల'.includes(stem))).toBe(true);
+  });
 });
 
 describe('voice registration', () => {
