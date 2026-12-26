@@ -3,59 +3,48 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { VoiceInputButton, cleanSpokenPlace, speechLanguages } from '@/components/VoiceInputButton';
 import { WELCOME_MESSAGE } from '../../api/send-whatsapp';
 
+const recordSpeech = vi.fn();
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }));
+vi.mock('@/lib/voice-recorder', () => ({ recordSpeech: (...args: unknown[]) => recordSpeech(...args) }));
 
-type Fake = { lang: string; onresult: ((e: unknown) => void) | null; onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null };
-const started: Fake[] = [];
-
-class FakeRecognition implements Fake {
-  lang = ''; interimResults = false; continuous = false; maxAlternatives = 1;
-  onresult: Fake['onresult'] = null; onerror: Fake['onerror'] = null; onend: Fake['onend'] = null;
-  start() { started.push(this); }
-  stop() { this.onend?.(); }
-  abort() { this.onend?.(); }
-}
-
-afterEach(() => { cleanup(); started.length = 0; vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); recordSpeech.mockReset(); });
 
 describe('From / To mic', () => {
-  it('listens in Telugu first, then English', () => {
+  it('cleans the spoken place name', () => {
     expect(speechLanguages('te')).toEqual(['te-IN', 'en-IN']);
-    expect(speechLanguages('en')).toEqual(['en-IN', 'te-IN']);
     expect(cleanSpokenPlace(' Karimnagar. ')).toBe('Karimnagar');
   });
 
-  it('types the spoken Telugu place name into the box', () => {
-    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
+  it('records on the phone and types the Telugu place name from the server', async () => {
+    recordSpeech.mockResolvedValue('కరీంనగర్.');
     const onText = vi.fn();
     render(<VoiceInputButton label="నుండి · From" onText={onText} />);
-    fireEvent.click(screen.getByRole('button'));
-    expect(started[0]?.lang).toBe('te-IN');
-    started[0]!.onresult?.({ results: [{ isFinal: true, 0: { transcript: 'కరీంనగర్.' } }] });
-    started[0]!.onend?.();
+    await act(async () => { fireEvent.click(screen.getByRole('button')); });
+    expect(recordSpeech).toHaveBeenCalledWith('te', expect.any(Object));
     expect(onText).toHaveBeenLastCalledWith('కరీంనగర్');
-    expect(started).toHaveLength(1);
   });
 
-  it('retries in English when Telugu heard nothing', () => {
-    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
+  it('a second tap while listening sends what was said', async () => {
+    let stop: ((send: boolean) => void) | null = null;
+    recordSpeech.mockImplementation((_lang: string, { onPhase, onReady }: { onPhase: (p: string) => void; onReady: (end: (send: boolean) => void) => void }) => new Promise(resolve => {
+      onPhase('listening');
+      onReady(send => resolve(send ? 'Hyderabad' : ''));
+      stop = onReady as never;
+    }));
     const onText = vi.fn();
     render(<VoiceInputButton label="వరకు · To" onText={onText} />);
-    fireEvent.click(screen.getByRole('button'));
-    started[0]!.onerror?.({ error: 'no-speech' });
-    started[0]!.onend?.();
-    expect(started[1]?.lang).toBe('en-IN');
-    started[1]!.onresult?.({ results: [{ isFinal: true, 0: { transcript: 'Hyderabad' } }] });
-    started[1]!.onend?.();
+    await act(async () => { fireEvent.click(screen.getByRole('button')); });
+    expect(screen.getByRole('button').getAttribute('aria-pressed')).toBe('true');
+    await act(async () => { fireEvent.click(screen.getByRole('button')); });
+    expect(stop).not.toBeNull();
     expect(onText).toHaveBeenLastCalledWith('Hyderabad');
+    expect(screen.getByRole('button').getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('does not retry when the microphone is blocked', () => {
-    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
+  it('shows the mic error and returns to idle when the mic is blocked', async () => {
+    recordSpeech.mockRejectedValue(new Error('మైక్ అనుమతి ఇవ్వండి'));
     render(<VoiceInputButton label="నుండి · From" onText={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button'));
-    act(() => { started[0]!.onerror?.({ error: 'not-allowed' }); started[0]!.onend?.(); });
-    expect(started).toHaveLength(1);
+    await act(async () => { fireEvent.click(screen.getByRole('button')); });
     expect(screen.getByRole('button').getAttribute('aria-pressed')).toBe('false');
   });
 

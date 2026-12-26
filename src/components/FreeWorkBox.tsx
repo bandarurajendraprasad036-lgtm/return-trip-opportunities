@@ -82,13 +82,12 @@ export function FreeWorkBox({ section, area: chosenArea }: { section: FreeWorkSe
       {!me && <Button asChild variant="outline" className="h-auto w-full whitespace-normal"><Link to="/auth">ప్రవేశించండి</Link></Button>}
       <IncomingBellList section={section} hideEmpty />
       {limitReached && <PostingLimitShare />}
-      {isJobSection(section) ? <fieldset className="space-y-2 rounded-md border border-primary p-3">
-        <legend className="px-1 font-bold">నేను ఎక్కడ పని చేస్తాను?</legend>
+      {isJobSection(section) ? <fieldset className="rounded-md border border-primary px-2 pb-2 pt-1">
+        <legend className="px-1 text-sm font-bold">నేను ఎక్కడ పని చేస్తాను?</legend>
         <div className="grid grid-cols-2 gap-2">
-          <Button type="button" variant={anywhere ? 'outline' : 'default'} aria-pressed={!anywhere} className="h-auto min-h-12 whitespace-normal" onClick={() => setAnywhere(false)}>ఈ ఊరిలో మాత్రమే</Button>
-          <Button type="button" variant={anywhere ? 'default' : 'outline'} aria-pressed={anywhere} className="h-auto min-h-12 whitespace-normal" onClick={() => setAnywhere(true)}>ఎక్కడైనా · Anywhere</Button>
+          <Button type="button" variant={anywhere ? 'outline' : 'default'} aria-pressed={!anywhere} className="h-auto min-h-10 whitespace-normal" onClick={() => setAnywhere(false)}>ఈ ఊరిలో మాత్రమే</Button>
+          <Button type="button" variant={anywhere ? 'default' : 'outline'} aria-pressed={anywhere} className="h-auto min-h-10 whitespace-normal" onClick={() => setAnywhere(true)}>ఎక్కడైనా · Anywhere</Button>
         </div>
-        <p className="text-sm leading-relaxed">ఉద్యోగం + ఊరు (లేదా ఎక్కడైనా) రెండూ సరిపోతేనే గంట వెళ్తుంది. డిసెంబర్ 31, 2026 వరకు జాబ్ ఇవ్వడం ఉచితం; రోజుకు 5 సూచనలు.</p>
       </fieldset> : section === 'service-providers' && <p className="rounded-md border border-primary p-3 text-sm leading-relaxed">
         మీరు 2 నుండి {MAX_SERVICE_CATEGORIES} సర్వీసులు ఎంచుకోవచ్చు (ఉదా: ప్లంబర్ + ఎలక్ట్రీషియన్). మీ ఏరియాలో ఎవరైనా గంట కొడితే ఉచితంగా సూచన వస్తుంది; రోజుకు 5 సార్లు.
       </p>}

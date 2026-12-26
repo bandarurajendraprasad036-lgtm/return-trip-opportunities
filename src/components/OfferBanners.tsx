@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { BriefcaseBusiness, Gift } from 'lucide-react';
+import { BellRing, BriefcaseBusiness, Gift } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { VOTER_OFFER_NOTE, useGrowthOffers } from '@/lib/growth-offers';
 
@@ -14,6 +14,22 @@ export function VoterLifetimeBanner() {
       <p className="text-pretty text-base font-extrabold leading-snug">{offer.text}</p>
       <p className="text-pretty text-xs leading-relaxed opacity-90">{VOTER_OFFER_NOTE}</p>
     </div>
+  </aside>;
+}
+
+/** The end of 31 Dec 2026 in India (IST, UTC+5:30). */
+const DEC31_OFFER_ENDS = Date.parse('2027-01-01T00:00:00+05:30');
+
+/** The owner's 31 December joining offer, word for word; hides itself once the day is over. */
+export function Dec31OfferBanner() {
+  if (Date.now() >= DEC31_OFFER_ENDS) return null;
+  return <aside aria-label="డిసెంబర్ 31 ప్రత్యేక ఆఫర్" className="flex flex-col gap-2 rounded-xl border-2 border-gold bg-royal p-3 text-on-royal">
+    <p className="flex items-center gap-2 text-base font-extrabold text-gold"><Gift aria-hidden="true" className="size-5 shrink-0" />డిసెంబర్ 31 ప్రత్యేక ఆఫర్</p>
+    <ul className="flex flex-col gap-2 text-pretty text-sm font-bold leading-relaxed">
+      <li className="flex items-start gap-2"><BriefcaseBusiness aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-gold" />డిసెంబర్ 31 లోపు జాయిన్ అయిన వారికి ₹6,000/- విలువ చేసే జాబ్ యాడ్ (Job Ad) పూర్తిగా ఉచితం!</li>
+      <li className="flex items-start gap-2"><BellRing aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-gold" />డిసెంబర్ 31 లోపు జాయిన్ అయ్యే ప్లంబర్లు, ఎలక్ట్రీషియన్లు మరియు ఇతర సర్వీస్ ప్రొవైడర్లకు ఉచితంగా బెల్ నోటిఫికేషన్ సౌకర్యం మరియు యాప్‌లో ముందు వరుసలో (Top Priority) ఉండే అవకాశం!</li>
+    </ul>
+    <Button asChild className="min-h-11 bg-gold text-royal hover:bg-gold/90"><Link to="/auth">ఇప్పుడే జాయిన్ అవ్వండి</Link></Button>
   </aside>;
 }
 
