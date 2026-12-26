@@ -38,6 +38,7 @@ import { Route as AuthenticatedVehicleDemandsRouteImport } from './routes/_authe
 import { Route as ApiSendWhatsappRouteImport } from './routes/api/send-whatsapp'
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
 import { Route as ApiTtsRouteImport } from './routes/api/tts'
+import { Route as ApiVoiceAccountRouteImport } from './routes/api/voice-account'
 import { Route as AuthCallbackRouteImport } from './routes/auth_.callback'
 import { Route as CategoriesIdRouteImport } from './routes/categories.$id'
 import { Route as CronPushDispatchRouteImport } from './routes/cron/push-dispatch'
@@ -195,6 +196,11 @@ const ApiTtsRoute = ApiTtsRouteImport.update({
   path: '/api/tts',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVoiceAccountRoute = ApiVoiceAccountRouteImport.update({
+  id: '/api/voice-account',
+  path: '/api/voice-account',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth_/callback',
   path: '/auth/callback',
@@ -265,6 +271,7 @@ export interface FileRoutesByFullPath {
   '/api/send-whatsapp': typeof ApiSendWhatsappRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
+  '/api/voice-account': typeof ApiVoiceAccountRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/categories/$id': typeof CategoriesIdRoute
   '/cron/push-dispatch': typeof CronPushDispatchRoute
@@ -303,6 +310,7 @@ export interface FileRoutesByTo {
   '/api/send-whatsapp': typeof ApiSendWhatsappRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
+  '/api/voice-account': typeof ApiVoiceAccountRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/categories/$id': typeof CategoriesIdRoute
   '/cron/push-dispatch': typeof CronPushDispatchRoute
@@ -343,6 +351,7 @@ export interface FileRoutesById {
   '/api/send-whatsapp': typeof ApiSendWhatsappRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
+  '/api/voice-account': typeof ApiVoiceAccountRoute
   '/auth_/callback': typeof AuthCallbackRoute
   '/categories/$id': typeof CategoriesIdRoute
   '/cron/push-dispatch': typeof CronPushDispatchRoute
@@ -383,6 +392,7 @@ export interface FileRouteTypes {
     | '/api/send-whatsapp'
     | '/api/transcribe'
     | '/api/tts'
+    | '/api/voice-account'
     | '/auth/callback'
     | '/categories/$id'
     | '/cron/push-dispatch'
@@ -421,6 +431,7 @@ export interface FileRouteTypes {
     | '/api/send-whatsapp'
     | '/api/transcribe'
     | '/api/tts'
+    | '/api/voice-account'
     | '/auth/callback'
     | '/categories/$id'
     | '/cron/push-dispatch'
@@ -460,6 +471,7 @@ export interface FileRouteTypes {
     | '/api/send-whatsapp'
     | '/api/transcribe'
     | '/api/tts'
+    | '/api/voice-account'
     | '/auth_/callback'
     | '/categories/$id'
     | '/cron/push-dispatch'
@@ -490,6 +502,7 @@ export interface RootRouteChildren {
   ApiSendWhatsappRoute: typeof ApiSendWhatsappRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
   ApiTtsRoute: typeof ApiTtsRoute
+  ApiVoiceAccountRoute: typeof ApiVoiceAccountRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   CategoriesIdRoute: typeof CategoriesIdRoute
   CronPushDispatchRoute: typeof CronPushDispatchRoute
@@ -703,6 +716,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTtsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/voice-account': {
+      id: '/api/voice-account'
+      path: '/api/voice-account'
+      fullPath: '/api/voice-account'
+      preLoaderRoute: typeof ApiVoiceAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth_/callback': {
       id: '/auth_/callback'
       path: '/auth/callback'
@@ -815,6 +835,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSendWhatsappRoute: ApiSendWhatsappRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
   ApiTtsRoute: ApiTtsRoute,
+  ApiVoiceAccountRoute: ApiVoiceAccountRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   CategoriesIdRoute: CategoriesIdRoute,
   CronPushDispatchRoute: CronPushDispatchRoute,

@@ -64,7 +64,10 @@ export function isRequestNotAnswer(text: string, step: SignupStep) {
   const said = text.trim();
   if (!said || step === 'category') return false;
   if (step === 'mobile') return !parseMobile(said) && (REQUEST_WORDS.test(said) || said.split(/\s+/).length > 3);
-  return REQUEST_WORDS.test(said) || said.split(/\s+/).length > (step === 'name' ? 3 : 4);
+  // "నా పేరు …" / "మా ఊరు …" is always the answer; the filler words do not count towards the length.
+  if (/^(నా పేరు|మా ఊరు|మా ఏరియా|my name is)/iu.test(said)) return false;
+  const words = cleanSpoken(said, 200).split(/\s+/).filter(Boolean).length;
+  return REQUEST_WORDS.test(said) || words > (step === 'name' ? 3 : 4);
 }
 
 export function parseMobile(text: string) {
@@ -124,11 +127,19 @@ export async function registerByVoice(draft: VoiceSignup): Promise<VoiceRegistra
     const { data, error } = await supabase.auth.signInAnonymously({
       options: { data: { full_name: draft.name.trim().slice(0, 60), location: draft.town.trim().slice(0, 80) } },
     });
-    if (error || !data.session) {
-      console.warn('voice account not created', error?.message);
-      return { ok: false, reason: 'login_needed' };
+    session = error ? null : data.session;
+    if (!session) {
+      // Anonymous sign-in switched off: the server makes the new account and hands back its session.
+      const response = await fetch('/api/voice-account', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: draft.name, town: draft.town }),
+      }).catch(() => null);
+      const tokens = response?.ok ? await response.json().catch(() => null) as { access_token?: string; refresh_token?: string } | null : null;
+      if (!tokens?.access_token || !tokens.refresh_token) return { ok: false, reason: 'login_needed' };
+      const restored = await supabase.auth.setSession({ access_token: tokens.access_token, refresh_token: tokens.refresh_token });
+      if (restored.error || !restored.data.session) return { ok: false, reason: 'login_needed' };
+      session = restored.data.session;
     }
-    session = data.session;
   }
   await saveSpokenProfile({ name: draft.name, town: draft.town, category: draft.category }).catch(() => false);
   if (draft.mobile) {

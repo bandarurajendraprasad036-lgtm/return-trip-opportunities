@@ -151,11 +151,10 @@ export function BellJoin({ children, redirectTo, voiceSignup = false, autoRing =
   const click = async () => {
     markHomeBellRung(me?.id); setTouched(true); playTapBell();
     if (voiceSignup) {
-      // Both permissions are asked during this tap (browsers only allow it then): notifications, then the mic.
-      void activate();
-      const mic = navigator.mediaDevices?.getUserMedia
+      // Notifications are asked during this tap; the mic only after that answer (Chrome cancels a second prompt shown at once).
+      const mic = activate().catch(() => {}).then(() => navigator.mediaDevices?.getUserMedia
         ? navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => stream.getTracks().forEach(track => track.stop())).catch(() => {})
-        : Promise.resolve();
+        : undefined);
       if (!me || missingSteps(true, me.profile).length) {
         // Allow pressed (or refused): the avatar opens the mic and asks the details one after another.
         void mic.then(() => window.dispatchEvent(new Event(BELL_SIGNUP_EVENT)));

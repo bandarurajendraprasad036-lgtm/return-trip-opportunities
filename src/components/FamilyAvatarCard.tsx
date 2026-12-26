@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Camera, List, Lock, Mic, MicOff, Phone, SendHorizontal, Share2, Square } from 'lucide-react';
+import { Camera, List, Lock, Mic, Phone, SendHorizontal, Share2, Square } from 'lucide-react';
 import { LIST_LABEL, type QuickListKind } from '@/lib/quick-pills';
 import { BELL_FIRST, BELL_SIGNUP_EVENT, cleanSpoken, isRequestNotAnswer, missingSteps, parseMobile, readVoiceSignup, registerByVoice, saveVoiceSignup, SIGNUP_ASK, signupDoneLine, VOICE_LOGIN_EVENT, VOICE_REGISTERED_EVENT, type SignupStep } from '@/lib/voice-signup';
 import { useHomeBellRung } from '@/lib/home-bell';
@@ -16,7 +16,7 @@ import { GREETING_COUNT, isFamilyLang, line, shareMessage, variedGreeting, type 
 import type { ActionOutcome } from '@/lib/family-actions';
 import { useLanguage } from '@/lib/language';
 import { useMe } from '@/lib/session';
-import { MIC_DENIED, REOPEN_MIC_MS, useFamilyVoice } from '@/lib/use-family-voice';
+import { REOPEN_MIC_MS, useFamilyVoice } from '@/lib/use-family-voice';
 import { telHref } from '@/lib/india-search';
 import { setVoiceChoice, useVoiceChoice } from '@/lib/voice-choice';
 import { GUIDE_THANKS, guideGreeting, nextGuide, type GuideState } from '@/lib/voice-guide';
@@ -189,7 +189,7 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
   /** Step 2: the bell above was rung and Allow pressed: the mic opens and the details are asked one by one. */
   const afterBell = async () => {
     voice.stopSpeaking();
-    handsFree.current = voice.canListen;
+    handsFree.current = voice.canListen && !micBlocked;
     quietListens.current = 0;
     bellPrompted.current = true;
     card.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -357,25 +357,20 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
     try {
       const said = await voice.listen();
       if (said) { quietListens.current = 0; await ask(said); return; }
+      // Cancelled because a typed answer is already being handled.
+      if (busy.current) return;
       quietListens.current += 1;
       // Two quiet turns in a row: stop listening on its own.
       if (handsFree.current && quietListens.current < 2) { void talk(true); return; }
       handsFree.current = false;
-      setError('ఏమీ వినిపించలేదు. మైక్ నొక్కి మళ్ళీ చెప్పండి, లేదా కింద టైప్ చేయండి.');
-    } catch (failure) {
+      typeBox.current?.focus();
+      if (!signupSteps.current.length) setError('ఏమీ వినిపించలేదు. మైక్ నొక్కి మళ్ళీ చెప్పండి, లేదా కింద టైప్ చేయండి.');
+    } catch {
+      // The site mic did not open: no warning; the typing box (with the keyboard's own mic) carries on the talk.
       handsFree.current = false;
-      const message = failure instanceof Error ? failure.message : 'మైక్ పని చేయలేదు';
-      // Only a real "denied" permission shows the allow button; the typing box right here keeps the talk going.
-      if (message === MIC_DENIED) { setMicBlocked(true); typeBox.current?.focus(); }
-      setError(message);
+      setMicBlocked(true);
+      typeBox.current?.focus();
     }
-  };
-
-  /** Asks the phone for the mic again and listens; the warning only comes back if it is still denied. */
-  const allowMic = () => {
-    setMicBlocked(false);
-    setError('');
-    void talk();
   };
 
   /** Typed in the avatar box: answered by voice at once, like a spoken question. */
@@ -383,6 +378,8 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
     const question = typed.trim();
     if (!question) return;
     setTyped('');
+    // A typed answer replaces the open mic, so its recording never comes back as a second answer.
+    if (voice.state === 'listening') voice.cancelListening();
     handsFree.current = voice.canListen && !micBlocked;
     quietListens.current = 0;
     void ask(question);
@@ -501,9 +498,6 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
 
     {error && <p role="alert" className="rounded-lg border border-destructive p-2 text-sm leading-relaxed">{error}</p>}
 
-    {micBlocked && <Button type="button" onClick={() => void allowMic()} className="min-h-12 gap-2 bg-gold text-base font-bold text-royal hover:bg-gold">
-      <MicOff className="size-5" aria-hidden="true" />మైక్ అనుమతి ఇవ్వండి · Allow mic
-    </Button>}
     <div className="flex items-center gap-2">
       <Button type="button" onClick={micTap} disabled={state === 'thinking'} aria-pressed={state === 'listening'}
         className="min-h-12 flex-1 gap-2 whitespace-normal bg-gold text-base font-bold text-royal hover:bg-gold">
@@ -513,9 +507,10 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
       </Button>
       {(active || handsFree.current) && <Button type="button" variant="outline" onClick={stop} className="min-h-12 gap-2 border-gold text-gold"><Square className="size-4" aria-hidden="true" />ఆపండి</Button>}
     </div>
+    <p id={`${typeId}-hint`} className="text-pretty text-sm font-bold leading-relaxed text-gold">🎙️ మాట్లాడటానికి కింది బాక్స్ నొక్కి కీబోర్డు మైక్ వాడండి — లేదా టైప్ చేసి అడగండి</p>
     <form className="flex items-center gap-2 rounded-full border border-gold py-1 pl-4 pr-1" onSubmit={event => { event.preventDefault(); askTyped(); }}>
       <label htmlFor={`${typeId}-type`} className="sr-only">ఇక్కడ టైప్ చేసి అడగండి</label>
-      <input ref={typeBox} id={`${typeId}-type`} type="text" enterKeyHint="send" autoComplete="off" maxLength={500} value={typed}
+      <input ref={typeBox} id={`${typeId}-type`} type="text" enterKeyHint="send" autoComplete="off" maxLength={500} value={typed} aria-describedby={`${typeId}-hint`}
         onChange={event => setTyped(event.target.value)}
         onKeyDown={event => { if (event.key === 'Enter' && (event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault(); }}
         placeholder="ఇక్కడ టైప్ చేసి అడగండి..."
