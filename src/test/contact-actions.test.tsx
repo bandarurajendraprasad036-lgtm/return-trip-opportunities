@@ -33,6 +33,21 @@ describe('Chat · Video Call · WhatsApp · Call row', () => {
     expect(await screen.findByRole('button', { name: 'Video Call' })).toBeTruthy();
   });
 
+  it('anonymous vehicle row: Video Call finds the ringer on tap and starts the call', async () => {
+    const { startCall } = await import('@/components/CallManager');
+    const { supabase } = await import('@/integrations/supabase/client');
+    vi.mocked(supabase.rpc).mockResolvedValueOnce({ data: true, error: null } as never);
+    const resolvePeer = vi.fn(async () => 'hidden-ringer');
+    render(<QueryClientProvider client={new QueryClient()}>
+      <ContactActions phone={null} name="గంట కొట్టిన వారు" onChat={() => {}} resolvePeer={resolvePeer} />
+    </QueryClientProvider>);
+    const video = screen.getByRole('button', { name: 'Video Call' }) as HTMLButtonElement;
+    expect(video.disabled).toBe(false);
+    video.click();
+    await vi.waitFor(() => expect(startCall).toHaveBeenCalledWith('hidden-ringer', true));
+    expect(resolvePeer).toHaveBeenCalledOnce();
+  });
+
   it('free member gets Chat, WhatsApp and Call only', async () => {
     me.current = { id: 'me', isAdmin: false };
     show();
