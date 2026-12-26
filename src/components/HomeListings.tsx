@@ -196,7 +196,6 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
           </div>
         )}
         {!actualArea && areaMessage && <p className="pb-1 text-xs text-muted-foreground">{areaMessage}</p>}
-        {activeLandmark && <VillageTopList town={activeLandmark} />}
         <HomeHelpVideoBox />
 
         <form

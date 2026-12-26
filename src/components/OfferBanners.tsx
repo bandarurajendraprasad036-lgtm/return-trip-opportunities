@@ -17,19 +17,18 @@ export function VoterLifetimeBanner() {
   </aside>;
 }
 
-/** The end of 31 Dec 2026 in India (IST, UTC+5:30). */
-const DEC31_OFFER_ENDS = Date.parse('2027-01-01T00:00:00+05:30');
-
-/** The owner's 31 December joining offer, word for word; hides itself once the day is over. */
+/** The 31 December joining offer: shown only while the admin keeps it ON, with the admin's own text. */
 export function Dec31OfferBanner() {
-  if (Date.now() >= DEC31_OFFER_ENDS) return null;
-  return <aside aria-label="డిసెంబర్ 31 ప్రత్యేక ఆఫర్" className="flex flex-col gap-2 rounded-xl border-2 border-gold bg-royal p-3 text-on-royal">
-    <p className="flex items-center gap-2 text-base font-extrabold text-gold"><Gift aria-hidden="true" className="size-5 shrink-0" />డిసెంబర్ 31 ప్రత్యేక ఆఫర్</p>
-    <ul className="flex flex-col gap-2 text-pretty text-sm font-bold leading-relaxed">
-      <li className="flex items-start gap-2"><BriefcaseBusiness aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-gold" />డిసెంబర్ 31 లోపు జాయిన్ అయిన వారికి ₹6,000/- విలువ చేసే జాబ్ యాడ్ (Job Ad) పూర్తిగా ఉచితం!</li>
-      <li className="flex items-start gap-2"><BellRing aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-gold" />డిసెంబర్ 31 లోపు జాయిన్ అయ్యే ప్లంబర్లు, ఎలక్ట్రీషియన్లు మరియు ఇతర సర్వీస్ ప్రొవైడర్లకు ఉచితంగా బెల్ నోటిఫికేషన్ సౌకర్యం మరియు యాప్‌లో ముందు వరుసలో (Top Priority) ఉండే అవకాశం!</li>
-    </ul>
-    <Button asChild className="min-h-11 bg-gold text-royal hover:bg-gold/90"><Link to="/auth">ఇప్పుడే జాయిన్ అవ్వండి</Link></Button>
+  const { data } = useGrowthOffers();
+  const offer = data?.dec31;
+  const lines = (offer?.lines ?? []).map(line => line.trim()).filter(Boolean);
+  if (!offer?.enabled || (!offer.title.trim() && !lines.length)) return null;
+  return <aside aria-label={offer.title || 'డిసెంబర్ 31 ప్రత్యేక ఆఫర్'} className="flex flex-col gap-2 rounded-xl border-2 border-gold bg-royal p-3 text-on-royal">
+    {offer.title.trim() && <p className="flex items-center gap-2 text-base font-extrabold text-gold"><Gift aria-hidden="true" className="size-5 shrink-0" />{offer.title}</p>}
+    {lines.length > 0 && <ul className="flex flex-col gap-2 text-pretty text-sm font-bold leading-relaxed">
+      {lines.map((line, index) => <li key={index} className="flex items-start gap-2">{index % 2 ? <BellRing aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-gold" /> : <BriefcaseBusiness aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-gold" />}{line}</li>)}
+    </ul>}
+    {offer.button.trim() && <Button asChild className="min-h-11 bg-gold text-royal hover:bg-gold/90"><Link to="/auth">{offer.button}</Link></Button>}
   </aside>;
 }
 

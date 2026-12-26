@@ -10,6 +10,51 @@ const SITE = 'https://www.gayatrione.com';
 const DEFAULT_VIDEO = 'https://youtube.com/shorts/2CyZUshmrrU?si=9qq3llD4CcI_Jr9r';
 const SEND_GAP_MS = 3000;
 
+const SESSION_DOWN = new Set(['disconnected', 'need_scan', 'need_passkey', 'logged_out', 'expired']);
+
+/** A WaSender SIM's login state: logged out / disconnected rings the admin (bell push + red banner), connected clears it. */
+export async function reportSessionStatus(db: SupabaseClient, simKey: string, which: string, status: string) {
+  const key = `whatsapp:session:${simKey}`;
+  const state = status.trim().toLowerCase();
+  if (state === 'connected') {
+    await db.from('admin_alerts').update({ resolved_at: new Date().toISOString() }).eq('dedupe_key', key).is('resolved_at', null).then(() => {}, () => {});
+    return;
+  }
+  if (!SESSION_DOWN.has(state)) return;
+  const phone = simKey === 'main' ? ` (${MAIN_SIM_PHONE})` : '';
+  await db.rpc('raise_admin_alert', {
+    _kind: 'whatsapp', _key: key,
+    _te: `⚠️ అలర్ట్: వాట్సాప్ API${phone} ${which} లాగౌట్ అయింది (${state}), వెంటనే చెక్ చేయండి.`,
+    _en: `Alert: WhatsApp API${phone} ${which} is ${state}. OTPs and replies are not going out. Check WaSender now.`,
+    _details: `status=${state} at=${new Date().toISOString()}`,
+  }).then(() => {}, error => console.error('[whatsapp] session alert failed', error instanceof Error ? error.message : error));
+}
+
+/** Asks WaSender for a SIM's login state; '' when WaSender cannot be reached (that alone is not a logout). */
+export async function fetchSessionStatus(apiKey: string): Promise<string> {
+  try {
+    const response = await fetch('https://www.wasenderapi.com/api/status', { headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(8000) });
+    if (response.status === 401 || response.status === 403) return 'logged_out';
+    const body = await response.json().catch(() => null) as { status?: unknown; data?: { status?: unknown } } | null;
+    return String(body?.status ?? body?.data?.status ?? '');
+  } catch { return ''; }
+}
+
+/** Every 15 minutes: the main SIM (7032436036) and SIM 2 are checked even when no one is logging in. */
+export async function checkSessions(db: SupabaseClient) {
+  const sims: [string, string, string | undefined][] = [['main', 'Main SIM', process.env['WASENDER_API_KEY']]];
+  const second = await readSecondSim(db).catch(() => null);
+  if (second) sims.push(['second', 'SIM 2', second.apiKey]);
+  const result: Record<string, string> = {};
+  for (const [simKey, which, apiKey] of sims) {
+    if (!apiKey) continue;
+    const status = await fetchSessionStatus(apiKey);
+    result[simKey] = status || 'unknown';
+    if (status) await reportSessionStatus(db, simKey, which, status);
+  }
+  return result;
+}
+
 /** The admin's number: payment help alerts go here (sent from a bulk SIM, since a SIM cannot message itself). */
 export const ADMIN_ALERT_PHONE = '7032436036';
 

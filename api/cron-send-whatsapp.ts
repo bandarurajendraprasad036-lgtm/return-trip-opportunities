@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 // The `.js` extension is required: Vercel runs these functions as plain ES modules.
 import { optedOut, supabaseAdmin } from './send-whatsapp.js';
-import { bulkKeys, sendAllRotating } from './_whatsapp-config.js';
+import { bulkKeys, checkSessions, sendAllRotating } from './_whatsapp-config.js';
 import { runReferralInvites } from './_vehicle-referrals.js';
 import { runHelpAlerts, runHelpConsentInvites } from './_community-help.js';
 
@@ -55,7 +55,11 @@ export default async function handler(req: any, res: any) {
     const referrals = await runReferralInvites(db).catch(error => { console.error('[cron-send-whatsapp] referral invites', error instanceof Error ? error.message : error); return { error: 'REFERRAL_INVITES_FAILED' }; });
     const helpAlerts = await runHelpAlerts(db).catch(error => { console.error('[cron-send-whatsapp] help alerts', error instanceof Error ? error.message : error); return { error: 'HELP_ALERTS_FAILED' }; });
     const helpInvites = await runHelpConsentInvites(db).catch(error => { console.error('[cron-send-whatsapp] help consent', error instanceof Error ? error.message : error); return { error: 'HELP_CONSENT_FAILED' }; });
-    return res.status(200).json({ success: true, ...campaigns, referrals, helpAlerts, helpInvites });
+    // The scheduler calls every minute; the SIM login check runs on every 15th minute.
+    const sessions = new Date().getUTCMinutes() % 15 === 0
+      ? await checkSessions(db).catch(error => { console.error('[cron-send-whatsapp] session check', error instanceof Error ? error.message : error); return { error: 'SESSION_CHECK_FAILED' }; })
+      : null;
+    return res.status(200).json({ success: true, ...campaigns, referrals, helpAlerts, helpInvites, sessions });
   } catch (error) {
     console.error('[cron-send-whatsapp] failed', error instanceof Error ? error.message : error);
     return res.status(500).json({ error: 'CAMPAIGN_SEND_FAILED' });

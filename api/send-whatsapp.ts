@@ -40,6 +40,10 @@ export const WELCOME_MESSAGE = [
 const CONTACT_MESSAGE =
   'నమస్కారం! మీకు తెలిసిన వారు మీ నంబర్‌ను గాయత్రి వన్‌లో సర్వీస్ ప్రొవైడర్‌గా సిఫార్సు చేశారు. పని అవకాశాల కోసం ఉచితంగా చేరండి.\nHello! Someone you know recommended you as a service provider on Gayatri One. Join free to get work opportunities.\nhttps://www.gayatrione.com';
 
+/** The owner's invite text, word for word, for numbers a member refers to unlock contacts. */
+export const VIRAL_INVITE_MESSAGE =
+  'నమస్తే! మన మంచిర్యాల లోకల్ సేవల యాప్ గాయత్రి వన్ (www.gayatrione.com) లో మీ మిత్రులు మిమ్మల్ని ఆహ్వానించారు. రిటర్న్ గూడ్స్ వెహికల్స్, జాబ్స్, ప్లంబర్ & ఎలక్ట్రీషియన్ సేవల కోసం ఇప్పుడే గంట కొట్టి జాయిన్ అవ్వండి!';
+
 export const OTP_HI_HINT = 'వివరాల కోసం Hi అని రిప్లై ఇవ్వండి.';
 
 /** The code first; below it the full Welcome Menu when the admin switched it on, otherwise just "reply Hi". */
@@ -223,8 +227,8 @@ async function reportLoginIssue(db: SupabaseClient, reason: string, mobile: stri
   try {
     await db.rpc('raise_admin_alert', {
       _kind: 'whatsapp', _key: `whatsapp:login-otp:${reason}`,
-      _te: `🚨🔔 WhatsApp OTP పంపలేకపోయాం (${reason}) — యూజర్‌ను Google లాగిన్‌కి పంపాం`,
-      _en: `WhatsApp login code not delivered (${reason}); member moved to Google sign-in`,
+      _te: `⚠️ అలర్ట్: ${mobile ?? 'యూజర్'} కు OTP వెళ్ళలేదు / వాట్సాప్ API (7032436036) లాగౌట్ అయింది, వెంటనే చెక్ చేయండి.`,
+      _en: `Alert: OTP to ${mobile ?? 'a member'} not delivered (${reason}) / WhatsApp API (7032436036) may be logged out. Check now.`,
       _details: `phone=${mobile ?? '-'} reason=${detail} at=${at}`.slice(0, 1000),
     });
   } catch (error) { console.error('[send-whatsapp] admin alert failed', error instanceof Error ? error.message : error); }
@@ -413,6 +417,25 @@ export default async function handler(req: any, res: any) {
       const result = await sendWithFailover([...(await mainThenBulkKeys(db))].reverse(), ADMIN_ALERT_PHONE, `💰 Payment Help Alert: యూజర్ ${who} పేమెంట్ కోసం సహాయం కోరుతున్నారు`);
       await db.from('payment_help_requests').insert({ user_id: user.id, phone: mobile, source: 'button', alerted: result.ok });
       return res.status(200).json({ success: result.ok });
+    }
+
+    // 10 + 3 referral unlock: the member's new numbers get the invite once each, from 7032436036 first.
+    if (type === 'viral_invites') {
+      const { data: unlocked, error: unlockError } = await db.rpc('viral_unlocked', { _user: user.id });
+      if (unlockError || unlocked !== true) return res.status(403).json({ error: 'NOT_UNLOCKED' });
+      const { data: pending, error: pendingError } = await db.from('viral_referral_numbers')
+        .select('id, mobile').eq('user_id', user.id).eq('existed', false).is('invited_at', null).order('id').limit(CHUNK_SIZE);
+      if (pendingError) throw pendingError;
+      const rows = (pending ?? []).filter(r => toIndianMobile(r.mobile));
+      const refused = await optedOut(db, rows.map(r => r.mobile));
+      const keys = await mainThenBulkKeys(db);
+      const results: SendResult[] = [];
+      for (const row of rows) {
+        const result = refused.has(row.mobile) ? { phone: `+91${row.mobile}`, ok: false, error: 'OPTED_OUT' } : await sendWithFailover(keys, row.mobile, VIRAL_INVITE_MESSAGE);
+        results.push(result);
+        await db.from('viral_referral_numbers').update({ invited_at: new Date().toISOString(), invite_ok: result.ok }).eq('id', row.id);
+      }
+      return res.status(200).json({ success: results.every(r => r.ok), sent: results.filter(r => r.ok).length, more: rows.length === CHUNK_SIZE });
     }
 
     if (type === 'provider_contacts') {

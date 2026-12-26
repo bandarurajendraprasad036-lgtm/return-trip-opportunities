@@ -11,6 +11,7 @@ import { AdminRegionalBroadcast } from "@/components/AdminRegionalBroadcast";
 import { AdminTextEditor } from "@/components/AdminTextEditor";
 import { AdminDashboardNotices } from "@/components/AdminDashboardNotices";
 import { AdminAlertBell } from "@/components/AdminAlertBell";
+import { AdminWhatsAppDownBanner } from "@/components/AdminWhatsAppDownBanner";
 import { AdminAwardCategories } from "@/components/AdminAwardCategories";
 import { AdminCompetitionBoxes } from "@/components/AdminCompetitionBoxes";
 import { AdminCompetitionPromo } from "@/components/AdminCompetitionPromo";
@@ -229,6 +230,8 @@ function Admin() {
           </Button>
         </div>
       </div>
+
+      <AdminWhatsAppDownBanner />
 
       <AdminTestBell />
 

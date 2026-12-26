@@ -19,14 +19,27 @@ export const growthSchema = z.object({
   jobs: part({ text: z.string().max(1200) }),
   // Saved settings from before the ticker had its own switch have no entry; that means ON.
   ticker: z.object({ enabled: z.boolean() }).optional(),
+  // The 31 December banner shows only once the admin switches it ON (no entry = OFF).
+  dec31: part({ title: z.string().max(120), lines: z.array(z.string().max(400)).max(5), button: z.string().max(60) }).optional(),
 });
 export type GrowthOffers = z.infer<typeof growthSchema>;
+
+export const DEFAULT_DEC31 = {
+  enabled: false,
+  title: 'డిసెంబర్ 31 ప్రత్యేక ఆఫర్',
+  lines: [
+    'డిసెంబర్ 31 లోపు జాయిన్ అయిన వారికి ₹6,000/- విలువ చేసే జాబ్ యాడ్ (Job Ad) పూర్తిగా ఉచితం!',
+    'డిసెంబర్ 31 లోపు జాయిన్ అయ్యే ప్లంబర్లు, ఎలక్ట్రీషియన్లు మరియు ఇతర సర్వీస్ ప్రొవైడర్లకు ఉచితంగా బెల్ నోటిఫికేషన్ సౌకర్యం మరియు యాప్‌లో ముందు వరుసలో (Top Priority) ఉండే అవకాశం!',
+  ],
+  button: 'ఇప్పుడే జాయిన్ అవ్వండి',
+};
 
 export const DEFAULT_GROWTH: GrowthOffers = {
   referral: { enabled: true, title: DEFAULT_REFERRAL_TITLE, prizes: DEFAULT_REFERRAL_PRIZES, rule: DEFAULT_REFERRAL_RULE },
   voterLifetime: { enabled: true, text: DEFAULT_VOTER_OFFER },
   jobs: { enabled: true, text: DEFAULT_JOBS_OFFER },
   ticker: { enabled: true },
+  dec31: DEFAULT_DEC31,
 };
 
 export const useGrowthOffers = () => useJsonSetting(GROWTH_OFFERS_KEY, growthSchema, DEFAULT_GROWTH);

@@ -11,6 +11,10 @@ for f in glob.glob(os.path.join(src, '*.json')):
     for r in json.load(open(f)):
         k = norm(r[1])
         if k not in rows or r[7] > rows[k][7]: rows[k] = r
+# "Srirampur" for our members is the Naspur mandal (Mancherial) town, not the Peddapalli village the source keeps.
+if 'srirampur' in rows and rows['srirampur'][0] == '12685005':
+    rows['srirampur (peddapalli)'] = [*rows['srirampur'][:1], 'Srirampur (Peddapalli)', *rows['srirampur'][2:]]
+rows['srirampur'] = ['g1-srirampur-mancherial', 'Srirampur', 'శ్రీరాంపూర్', 'Telangana', 18.8573, 79.493, ['Srirampur'], 300000]
 top = sorted(rows.values(), key=lambda r: -r[7])[:120]
 shards = collections.defaultdict(list)
 for r in sorted(rows.values(), key=lambda r: -r[7]):
