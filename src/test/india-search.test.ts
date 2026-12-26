@@ -67,7 +67,7 @@ describe('two-way voice turn', () => {
     expect(recorder).toContain('export const NO_SPEECH_MS = 3000');
     expect(recorder).toContain("fetch('/api/transcribe'");
     const hook = readFileSync('src/lib/use-family-voice.ts', 'utf8');
-    for (const source of [recorder, hook, readFileSync('src/components/VoiceInputButton.tsx', 'utf8')]) {
+    for (const source of [recorder, hook]) {
       expect(source).not.toMatch(/\.(webkit)?SpeechRecognition\b|webkitSpeechRecognition\?|speechRecognitionClass\(/);
     }
     expect(hook).toContain("fetch('/api/tts'");

@@ -65,6 +65,8 @@ export const homeSettingsSchema = z.object({
    * service providers). Hidden by default for a clean home; the quick-tap pills under the search bar replace them.
    */
   showOldBoxes: z.boolean().default(false),
+  /** The voice avatar (గాయత్రి అక్క) under the home bell. OFF by default; the code stays for when the admin turns it ON. */
+  showVoiceAvatar: z.boolean().default(false),
 });
 export type HomeSettings = z.infer<typeof homeSettingsSchema>;
 export const DEFAULT_HOME_SETTINGS: HomeSettings = homeSettingsSchema.parse({});

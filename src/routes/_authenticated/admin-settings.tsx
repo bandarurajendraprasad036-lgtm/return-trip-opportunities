@@ -10,7 +10,6 @@ import { Label } from '@/components/ui/label';
 import { AdminLoginMethods } from '@/components/AdminLoginMethods';
 import { AdminBulkContactsSwitch } from '@/components/AdminBulkContactsSwitch';
 import { AdminCompetitionSwitch } from '@/components/AdminCompetitionSwitch';
-import { AdminHomeScoreboard } from '@/components/AdminHomeScoreboard';
 import { AdminRazorpaySwitch } from '@/components/AdminRazorpaySwitch';
 import { AdminWhatsAppMainSims } from '@/components/AdminWhatsAppMainSims';
 import { AdminWhatsAppSims } from '@/components/AdminWhatsAppSims';
@@ -37,8 +36,8 @@ export const Route = createFileRoute('/_authenticated/admin-settings')({
   component: AdminSettings,
 });
 
-const toggles: { key: keyof Pick<HomeSettings, 'showOldBoxes' | 'showAdminChat' | 'showLocation' | 'showVehicles' | 'showJobs' | 'showServices' | 'showSharing'>; label: string }[] = [
-  { key: 'showOldBoxes', label: 'పాత పెద్ద బాక్స్‌లు (వాహనాలు, గంట, పని, సర్వీస్ ప్రొవైడర్) · Old big home boxes — OFF = క్లీన్ హోమ్' },
+const toggles: { key: keyof Pick<HomeSettings, 'showVoiceAvatar' | 'showAdminChat' | 'showLocation' | 'showVehicles' | 'showJobs' | 'showServices' | 'showSharing'>; label: string }[] = [
+  { key: 'showVoiceAvatar', label: 'వాయిస్ అవతార్ (గాయత్రి అక్క) · Voice Avatar: ON / OFF' },
   { key: 'showAdminChat', label: 'అడ్మిన్ చాట్ పెట్టె · Admin chat box' },
   { key: 'showLocation', label: 'స్థానం మార్పు పెట్టె · Location box' },
   { key: 'showVehicles', label: 'వాహన ఎంపికలు · Vehicle choices' },
@@ -72,7 +71,6 @@ function AdminSettings() {
     <AdminServiceNumbersSwitch />
     <AdminBulkContactsSwitch />
     <AdminCompetitionSwitch />
-    <AdminHomeScoreboard />
     <AdminRazorpaySwitch />
     <AdminWhatsAppMainSims />
     <AdminWhatsAppSims />

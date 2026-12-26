@@ -150,10 +150,6 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
         ))
       : null;
 
-  // The older big boxes stay in the code but show only when the admin switches them ON.
-  const oldBoxes = settings.showOldBoxes;
-  const { areaBox, pioneerBox, helpVideo, routeSearch, customCategories } = settings.sections;
-
   const focusFrom = () => {
     document.getElementById('work-area')?.focus();
   };
@@ -161,7 +157,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
   return (
     <>
       <section className="home-market-section border-t-0! pt-0!" aria-label="ఒకే వెతుకులాట · Shared search">
-        {areaBox && settings.showLocation && (
+        {settings.showLocation && (
           <div className="home-quick-grid grid-cols-1!">
             {settings.showLocation && (
               <div className="home-quick-box home-location-box">
@@ -193,11 +189,11 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
             )}
           </div>
         )}
-        {areaBox && !actualArea && areaMessage && <p className="pb-1 text-xs text-muted-foreground">{areaMessage}</p>}
-        {pioneerBox && activeLandmark && <VillageTopList town={activeLandmark} />}
-        {helpVideo && <HomeHelpVideoBox />}
+        {!actualArea && areaMessage && <p className="pb-1 text-xs text-muted-foreground">{areaMessage}</p>}
+        {activeLandmark && <VillageTopList town={activeLandmark} />}
+        <HomeHelpVideoBox />
 
-        {routeSearch && <form
+        <form
           className="home-location-form"
           onSubmit={event => {
             event.preventDefault();
@@ -278,9 +274,9 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
             <Search />
             వెతకండి · SEARCH
           </Button>
-        </form>}
+        </form>
 
-        {routeSearch && (searched || displayKm !== null || activeLandmark) && (
+        {(searched || displayKm !== null || activeLandmark) && (
           <div className="mt-2 rounded-md border bg-muted/20 p-2 text-xs space-y-1">
             {activeLandmark && (
               <p className="break-words">
@@ -323,9 +319,9 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
             {searched && roadQuery.data && <RouteMapView route={roadQuery.data} notes={mapNotes} />}
           </div>
         )}
-        {routeSearch && searched && <div className="mt-2"><AvailableVehicles rows={availableVehicles} loading={isLoading} meId={me?.id} gaps={alongRoute} searchFrom={route.from} searchTo={route.to} /></div>}
+        {searched && <div className="mt-2"><AvailableVehicles rows={availableVehicles} loading={isLoading} meId={me?.id} gaps={alongRoute} searchFrom={route.from} searchTo={route.to} /></div>}
 
-        {oldBoxes && settings.showVehicles && (
+        {settings.showVehicles && (
           <div className="grid grid-cols-3 gap-2 mt-2" role="group" aria-label="వాహన ఎంపికలు · Vehicle options">
             {vehicleSections.map(section => (
               <div key={section.key} className="flex min-w-0 flex-col gap-2">
@@ -360,9 +356,9 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
             ))}
           </div>
         )}
-        {customCategories && <CustomCategoryGrid />}
+        <CustomCategoryGrid />
 
-        {oldBoxes && settings.showVehicles && vehicleSection !== null && (
+        {settings.showVehicles && vehicleSection !== null && (
           <section
             id="home-vehicle-results"
             className="home-display-column mt-2"
@@ -387,13 +383,13 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
         )}
       </section>
 
-      {oldBoxes && (settings.showJobs || settings.showServices) && (
+      {(settings.showJobs || settings.showServices) && (
         <div className="py-3">
           <WorkAreaInput id="home-work-service-area" value={workArea} onChange={setWorkArea} />
         </div>
       )}
 
-      {oldBoxes && settings.showJobs && (
+      {settings.showJobs && (
         <section className="home-market-section" aria-label="పని కావాలి / పని ఇస్తాను">
           <div className="home-job-columns">
             {(
@@ -414,7 +410,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
         </section>
       )}
 
-      {oldBoxes && settings.showServices && (
+      {settings.showServices && (
         <section className="home-market-section" aria-label="సర్వీస్ ప్రొవైడర్లు">
           <div className="grid grid-cols-2 gap-2">
             <div className="min-w-0 space-y-2">

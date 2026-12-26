@@ -1,37 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { toast } from 'sonner';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { VoiceInputButton, cleanSpokenPlace, speechLanguages } from '@/components/VoiceInputButton';
-import { MIC_DENIED } from '@/lib/voice-recorder';
 import { WELCOME_MESSAGE } from '../../api/send-whatsapp';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }));
 
-const recorders: FakeRecorder[] = [];
-class FakeRecorder {
-  static isTypeSupported = (type: string) => type === 'audio/webm';
-  state = 'inactive'; mimeType = 'audio/webm';
-  ondataavailable: ((event: { data: Blob }) => void) | null = null;
-  onstop: (() => void) | null = null;
-  onerror: (() => void) | null = null;
-  constructor() { recorders.push(this); }
-  start() { this.state = 'recording'; }
-  stop() { this.state = 'inactive'; this.ondataavailable?.({ data: new Blob(['voice'], { type: 'audio/webm' }) }); this.onstop?.(); }
+type Fake = { lang: string; onresult: ((e: unknown) => void) | null; onerror: ((e: { error: string }) => void) | null; onend: (() => void) | null };
+const started: Fake[] = [];
+
+class FakeRecognition implements Fake {
+  lang = ''; interimResults = false; continuous = false; maxAlternatives = 1;
+  onresult: Fake['onresult'] = null; onerror: Fake['onerror'] = null; onend: Fake['onend'] = null;
+  start() { started.push(this); }
+  stop() { this.onend?.(); }
+  abort() { this.onend?.(); }
 }
 
-function phoneMic({ getUserMedia, permission = 'granted', text = 'కరీంనగర్.' }: { getUserMedia?: () => Promise<unknown>; permission?: string; text?: string } = {}) {
-  vi.stubGlobal('MediaRecorder', FakeRecorder);
-  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: vi.fn(getUserMedia ?? (async () => ({ getTracks: () => [{ stop() {} }] }))) } });
-  Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: vi.fn(async () => ({ state: permission })) } });
-  const fetchMock = vi.fn(async () => Response.json({ text }));
-  vi.stubGlobal('fetch', fetchMock);
-  return fetchMock;
-}
-
-afterEach(() => {
-  cleanup(); recorders.length = 0; vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.mocked(toast.error).mockClear();
-  Reflect.deleteProperty(navigator, 'mediaDevices'); Reflect.deleteProperty(navigator, 'permissions');
-});
+afterEach(() => { cleanup(); started.length = 0; vi.unstubAllGlobals(); });
 
 describe('From / To mic', () => {
   it('listens in Telugu first, then English', () => {
@@ -40,37 +25,38 @@ describe('From / To mic', () => {
     expect(cleanSpokenPlace(' Karimnagar. ')).toBe('Karimnagar');
   });
 
-  it('records with MediaRecorder (no SpeechRecognition), sends it to /api/transcribe and types the place name', async () => {
-    const fetchMock = phoneMic();
+  it('types the spoken Telugu place name into the box', () => {
+    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
     const onText = vi.fn();
     render(<VoiceInputButton label="నుండి · From" onText={onText} />);
     fireEvent.click(screen.getByRole('button'));
-    await waitFor(() => expect(recorders[0]?.state).toBe('recording'));
-    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 2000);
-    // Second tap stops the recording and sends it.
-    fireEvent.click(screen.getByRole('button'));
-    await waitFor(() => expect(onText).toHaveBeenLastCalledWith('కరీంనగర్'));
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('/api/transcribe');
-    expect((init.body as FormData).get('lang')).toBe('te');
-    expect((init.body as FormData).get('audio')).toBeInstanceOf(Blob);
+    expect(started[0]?.lang).toBe('te-IN');
+    started[0]!.onresult?.({ results: [{ isFinal: true, 0: { transcript: 'కరీంనగర్.' } }] });
+    started[0]!.onend?.();
+    expect(onText).toHaveBeenLastCalledWith('కరీంనగర్');
+    expect(started).toHaveLength(1);
   });
 
-  it('shows the "mic blocked" warning only when the permission is really denied', async () => {
-    const fetchMock = phoneMic({ permission: 'denied', getUserMedia: async () => { throw new DOMException('no', 'NotAllowedError'); } });
+  it('retries in English when Telugu heard nothing', () => {
+    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
+    const onText = vi.fn();
+    render(<VoiceInputButton label="వరకు · To" onText={onText} />);
+    fireEvent.click(screen.getByRole('button'));
+    started[0]!.onerror?.({ error: 'no-speech' });
+    started[0]!.onend?.();
+    expect(started[1]?.lang).toBe('en-IN');
+    started[1]!.onresult?.({ results: [{ isFinal: true, 0: { transcript: 'Hyderabad' } }] });
+    started[1]!.onend?.();
+    expect(onText).toHaveBeenLastCalledWith('Hyderabad');
+  });
+
+  it('does not retry when the microphone is blocked', () => {
+    vi.stubGlobal('webkitSpeechRecognition', FakeRecognition);
     render(<VoiceInputButton label="నుండి · From" onText={vi.fn()} />);
     fireEvent.click(screen.getByRole('button'));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(MIC_DENIED));
-    expect(fetchMock).not.toHaveBeenCalled();
+    act(() => { started[0]!.onerror?.({ error: 'not-allowed' }); started[0]!.onend?.(); });
+    expect(started).toHaveLength(1);
     expect(screen.getByRole('button').getAttribute('aria-pressed')).toBe('false');
-  });
-
-  it('a dismissed permission prompt is not reported as blocked', async () => {
-    phoneMic({ permission: 'prompt', getUserMedia: async () => { throw new DOMException('no', 'NotAllowedError'); } });
-    render(<VoiceInputButton label="నుండి · From" onText={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button'));
-    await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(toast.error).not.toHaveBeenCalledWith(MIC_DENIED);
   });
 
   it('stays visible and explains when the browser cannot listen', () => {

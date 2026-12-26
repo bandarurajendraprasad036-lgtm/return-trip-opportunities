@@ -32,13 +32,11 @@ import { AdminProfileOptions } from "@/components/AdminProfileOptions";
 import { AdminVillageListings } from "@/components/AdminVillageListings";
 import { AdminBulkContactsSwitch } from "@/components/AdminBulkContactsSwitch";
 import { AdminCompetitionSwitch } from "@/components/AdminCompetitionSwitch";
-import { AdminHomeScoreboard } from "@/components/AdminHomeScoreboard";
 import { AdminPlanGrant } from '@/components/AdminPlanGrant';
 import { InviteWhatsApp } from "@/components/InviteWhatsApp";
 import { AdminWhatsAppCampaigns, CAMPAIGNS_QUERY, scheduleWhatsAppCampaign } from "@/components/AdminWhatsAppCampaigns";
 import { ADMIN_WHATSAPP_DEFAULT_MESSAGE } from "@/lib/bulk-contacts";
 import { AdminListDeletes } from "@/components/AdminListDeletes";
-import { AdminHomeSections } from "@/components/AdminHomeSections";
 import { sendAdminWhatsApp } from "@/lib/whatsapp-notify";
 import { AdminListsEditor } from "@/components/AdminListsEditor";
 import { AdminPlacesEditor } from "@/components/AdminPlacesEditor";
@@ -241,7 +239,6 @@ function Admin() {
       <AdminFold title="3 సర్వీస్ నంబర్లు ON/OFF · Show 3 numbers to free users" keywords="free ఫ్రీ paid పేడ్ service సర్వీస్ numbers నంబర్లు blur share షేర్ switch"><AdminServiceNumbersSwitch /></AdminFold>
       <AdminFold title="బల్క్ కాంటాక్ట్స్ ON/OFF · Bulk contacts" keywords="numbers నంబర్లు switch"><AdminBulkContactsSwitch /></AdminFold>
       <AdminFold title="కాంపిటీషన్ ON/OFF · Competition" keywords="awards voting ఓటింగ్ అవార్డులు reels popup"><AdminCompetitionSwitch /></AdminFold>
-      <AdminFold title="హోమ్ స్కోర్‌బోర్డ్ ON/OFF & ఎడిట్ · Home Scoreboard" keywords="scoreboard స్కోర్‌బోర్డ్ competition కాంపిటీషన్ home హోమ్ edit"><AdminHomeScoreboard /></AdminFold>
 
       <AdminFold title="కొత్త సభ్యుల వివరాలు · New members" keywords="new members కొత్త సభ్యులు login లాగిన్ gmail whatsapp వాట్సాప్ signup joined"><AdminNewMembers /></AdminFold>
       <AdminFold title="ఇన్‌బాక్స్ · Inbox" keywords="messages మెసేజ్ chat చాట్"><AdminInbox /></AdminFold>
@@ -420,7 +417,6 @@ function Admin() {
       </section>
       </AdminFold>
       </AdminFoldSearch>
-      <AdminHomeSections />
     </div>
   );
 }
