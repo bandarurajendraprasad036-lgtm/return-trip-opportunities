@@ -1,4 +1,5 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
+import { shareMyCard } from '@/lib/share-card';
 import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Copy, Share2, Trophy, UserRoundPen } from 'lucide-react';
@@ -9,7 +10,6 @@ import { supabase } from '@/integrations/supabase/client';
 import { referralLink } from '@/lib/account-program';
 import { REFERRAL_MINIMUM, useGrowthOffers, type BoardRow } from '@/lib/growth-offers';
 import { getReferralDhamaka } from '@/lib/referral-dhamaka.functions';
-import { whatsappTextUrl } from '@/lib/competition-promo';
 import { useMe } from '@/lib/session';
 
 export const REFERRAL_BOARD_QUERY = ['referral-dhamaka'] as const;
@@ -73,6 +73,7 @@ function BoardItem({ row }: { row: BoardRow }) {
 
 function MyStanding() {
   const { data: me } = useMe();
+  const [sharing, setSharing] = useState(false);
   const standing = useQuery({
     queryKey: ['my-referral-standing', me?.id],
     enabled: !!me,
@@ -92,6 +93,12 @@ function MyStanding() {
   const copy = async () => {
     try { await navigator.clipboard.writeText(link); toast.success('లింక్ కాపీ అయింది'); } catch { toast.error('కాపీ కాలేదు'); }
   };
+  // Shares one picture: Gayatri One artwork + the member's photo + their referral code and QR.
+  const share = async () => {
+    setSharing(true);
+    try { await shareMyCard(message, { code, name: me.profile?.full_name, photoPath: me.profile?.photo_path }); }
+    finally { setSharing(false); }
+  };
   return <div className="flex flex-col gap-2 rounded-lg border p-3">
     <p className="text-sm font-bold">
       మీ రిఫరల్స్: <span className="text-lg tabular-nums text-gold">{count}</span> / {REFERRAL_MINIMUM}
@@ -99,7 +106,7 @@ function MyStanding() {
     </p>
     <Progress value={Math.min(100, (count / REFERRAL_MINIMUM) * 100)} aria-label={`${REFERRAL_MINIMUM} లో ${count} రిఫరల్స్`} />
     {link && <div className="grid grid-cols-2 gap-2">
-      <Button asChild className="min-h-11 gap-1"><a href={whatsappTextUrl(message)} target="_blank" rel="noopener noreferrer"><Share2 aria-hidden="true" />WhatsApp షేర్<span className="sr-only"> (కొత్త ట్యాబ్‌లో)</span></a></Button>
+      <Button type="button" className="min-h-11 gap-1" disabled={sharing} aria-busy={sharing} onClick={() => void share()}><Share2 aria-hidden="true" />{sharing ? 'చిత్రం సిద్ధం…' : 'WhatsApp షేర్'}</Button>
       <Button type="button" variant="outline" className="min-h-11 gap-1" onClick={() => void copy()}><Copy aria-hidden="true" />లింక్ కాపీ</Button>
     </div>}
     {missingProfile && <Button asChild variant="ghost" className="h-auto min-h-11 justify-start gap-2 whitespace-normal text-left">
