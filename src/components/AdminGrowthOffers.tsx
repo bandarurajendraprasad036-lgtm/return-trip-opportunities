@@ -9,7 +9,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { whatsappTextUrl } from '@/lib/competition-promo';
-import { DEFAULT_GROWTH, top3Message, useGrowthOffers, useSaveGrowthOffers, type GrowthOffers } from '@/lib/growth-offers';
+import { DEFAULT_DEC31, DEFAULT_GROWTH, top3Message, useGrowthOffers, useSaveGrowthOffers, type GrowthOffers } from '@/lib/growth-offers';
 import { useReferralBoard } from '@/components/ReferralDhamaka';
 
 /** Admin: referral Dhamaka, voter lifetime offer and jobs offer — ON/OFF and texts. */
@@ -27,10 +27,14 @@ export function AdminGrowthOffers() {
     finally { setBusy(false); }
   };
   const changed = JSON.stringify(form) !== JSON.stringify(data ?? DEFAULT_GROWTH);
+  const dec31 = form.dec31 ?? { ...DEFAULT_DEC31 };
 
   return <div className="flex flex-col gap-4">
-    <OfferCard title="రిఫరల్ ధమాకా స్కోర్‌బోర్డ్" enabled={form.referral.enabled} busy={busy}
-      onToggle={enabled => void persist({ ...form, referral: { ...form.referral, enabled } }, enabled ? 'స్కోర్‌బోర్డ్ ON' : 'స్కోర్‌బోర్డ్ OFF')}>
+    <OfferCard title="రిఫరల్ ధమాకా (హోమ్ పేజీ స్కోర్‌బోర్డ్)" enabled={form.referral.enabled} busy={busy}
+      onToggle={enabled => void persist({ ...form, referral: { ...form.referral, enabled } }, enabled ? 'స్కోర్‌బోర్డ్ ON' : 'స్కోర్‌బోర్డ్ OFF')}
+      empty={!form.referral.title.trim() && !form.referral.rule.trim() && !form.referral.prizes.some(p => p.trim())}
+      onAdd={() => setForm({ ...form, referral: { ...DEFAULT_GROWTH.referral, enabled: form.referral.enabled } })}
+      onDelete={() => void persist({ ...form, referral: { enabled: false, title: '', prizes: [], rule: '' } }, 'రిఫరల్ ధమాకా బ్యానర్ డిలీట్ అయింది')}>
       <Field label="టైటిల్" value={form.referral.title} max={200} onChange={title => setForm({ ...form, referral: { ...form.referral, title } })} />
       {form.referral.prizes.map((prize, index) => <div key={index} className="flex items-end gap-2">
         <div className="min-w-0 flex-1">
@@ -57,33 +61,67 @@ export function AdminGrowthOffers() {
       <Field label="బ్యానర్ మ్యాటర్" value={form.voterLifetime.text} max={400} rows={3} onChange={text => setForm({ ...form, voterLifetime: { ...form.voterLifetime, text } })} />
     </OfferCard>
 
-    <OfferCard title="జాబ్స్ ఉచిత ఆఫర్ బ్యానర్" enabled={form.jobs.enabled} busy={busy}
-      onToggle={enabled => void persist({ ...form, jobs: { ...form.jobs, enabled } }, enabled ? 'జాబ్స్ బ్యానర్ ON' : 'జాబ్స్ బ్యానర్ OFF')}>
+    <OfferCard title="డిసెంబర్ 31st ఆఫర్ (హోమ్ పేజీ)" enabled={dec31.enabled} busy={busy}
+      onToggle={enabled => void persist({ ...form, dec31: { ...dec31, enabled } }, enabled ? 'డిసెంబర్ 31 ఆఫర్ ON — హోమ్ పేజీలో కనిపిస్తుంది' : 'డిసెంబర్ 31 ఆఫర్ OFF')}
+      empty={!dec31.title.trim() && !dec31.lines.some(line => line.trim())}
+      onAdd={() => setForm({ ...form, dec31: { ...DEFAULT_DEC31, enabled: dec31.enabled } })}
+      onDelete={() => void persist({ ...form, dec31: { enabled: false, title: '', lines: [], button: '' } }, 'డిసెంబర్ 31 ఆఫర్ డిలీట్ అయింది')}>
+      <Field label="టైటిల్" value={dec31.title} max={120} onChange={title => setForm({ ...form, dec31: { ...dec31, title } })} />
+      {dec31.lines.map((line, index) => <div key={index} className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Field label={`పాయింట్ ${index + 1}`} value={line} max={400} rows={3}
+            onChange={value => setForm({ ...form, dec31: { ...dec31, lines: dec31.lines.map((l, i) => (i === index ? value : l)) } })} />
+        </div>
+        <Button type="button" size="icon" variant="ghost" className="size-11 shrink-0 text-destructive" aria-label={`పాయింట్ ${index + 1} డిలీట్`}
+          onClick={() => setForm({ ...form, dec31: { ...dec31, lines: dec31.lines.filter((_, i) => i !== index) } })}><Trash2 aria-hidden="true" /></Button>
+      </div>)}
+      {dec31.lines.length < 5 && <Button type="button" variant="outline" size="sm" className="min-h-11 gap-1 self-start"
+        onClick={() => setForm({ ...form, dec31: { ...dec31, lines: [...dec31.lines, ''] } })}><Plus aria-hidden="true" />పాయింట్ యాడ్ చేయండి</Button>}
+      <Field label="బటన్ పేరు" value={dec31.button} max={60} onChange={button => setForm({ ...form, dec31: { ...dec31, button } })} />
+    </OfferCard>
+
+    <OfferCard title="షాప్ & కంపెనీ యజమానులకు సువర్ణ అవకాశం (జాబ్స్ బ్యానర్)" enabled={form.jobs.enabled} busy={busy}
+      onToggle={enabled => void persist({ ...form, jobs: { ...form.jobs, enabled } }, enabled ? 'జాబ్స్ బ్యానర్ ON' : 'జాబ్స్ బ్యానర్ OFF')}
+      empty={!form.jobs.text.trim()}
+      onAdd={() => setForm({ ...form, jobs: { ...form.jobs, text: DEFAULT_GROWTH.jobs.text } })}
+      onDelete={() => void persist({ ...form, jobs: { enabled: false, text: '' } }, 'సువర్ణ అవకాశం బ్యానర్ డిలీట్ అయింది')}>
       <p className="text-xs leading-relaxed text-muted-foreground">యజమానులకు జాయిన్ అయిన 6 నెలల్లో 3 జాబ్ ప్రకటనలు ఉచితం; ఉద్యోగార్థుల పోస్ట్ & అప్లై ఉచితం.</p>
       <Field label="బ్యానర్ మ్యాటర్" value={form.jobs.text} max={1200} rows={6} onChange={text => setForm({ ...form, jobs: { ...form.jobs, text } })} />
     </OfferCard>
 
     <div className="flex flex-wrap gap-2">
       <Button type="button" className="min-h-11" disabled={busy || !changed}
-        onClick={() => void persist({ ...form, referral: { ...form.referral, prizes: form.referral.prizes.map(p => p.trim()).filter(Boolean) } })}>మ్యాటర్ సేవ్ (Save)</Button>
+        onClick={() => void persist({ ...form, referral: { ...form.referral, prizes: form.referral.prizes.map(p => p.trim()).filter(Boolean) }, dec31: { ...dec31, lines: dec31.lines.map(l => l.trim()).filter(Boolean) } })}>మ్యాటర్ సేవ్ (Save)</Button>
       <Button type="button" variant="ghost" className="min-h-11 gap-1" disabled={busy}
-        onClick={() => void persist({ referral: { ...DEFAULT_GROWTH.referral, enabled: form.referral.enabled }, voterLifetime: { ...DEFAULT_GROWTH.voterLifetime, enabled: form.voterLifetime.enabled }, jobs: { ...DEFAULT_GROWTH.jobs, enabled: form.jobs.enabled } }, 'అసలు మ్యాటర్ తిరిగి పెట్టాం')}>
+        onClick={() => void persist({ ...form, referral: { ...DEFAULT_GROWTH.referral, enabled: form.referral.enabled }, voterLifetime: { ...DEFAULT_GROWTH.voterLifetime, enabled: form.voterLifetime.enabled }, jobs: { ...DEFAULT_GROWTH.jobs, enabled: form.jobs.enabled }, dec31: { ...DEFAULT_DEC31, enabled: dec31.enabled } }, 'అసలు మ్యాటర్ తిరిగి పెట్టాం')}>
         <RotateCcw aria-hidden="true" />అసలు మ్యాటర్
       </Button>
     </div>
   </div>;
 }
 
-function OfferCard({ title, enabled, busy, onToggle, children }: { title: string; enabled: boolean; busy: boolean; onToggle: (on: boolean) => void; children: React.ReactNode }) {
+function OfferCard({ title, enabled, busy, onToggle, empty, onAdd, onDelete, children }: {
+  title: string; enabled: boolean; busy: boolean; onToggle: (on: boolean) => void;
+  empty?: boolean; onAdd?: () => void; onDelete?: () => void; children: React.ReactNode;
+}) {
   const id = useId();
   return <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2 rounded-xl border bg-card p-3">
     <div className="flex items-center justify-between gap-2">
       <h3 id={`${id}-title`} className="font-bold text-gold">{title}</h3>
       <span className="flex items-center gap-2 text-sm font-bold">{enabled ? 'ON' : 'OFF'}
-        <Switch aria-label={`${title} ON/OFF`} checked={enabled} disabled={busy} onCheckedChange={onToggle} />
+        <Switch aria-label={`${title} ON/OFF`} checked={enabled} disabled={busy || (empty && !enabled)} onCheckedChange={onToggle} />
       </span>
     </div>
-    {children}
+    {empty && onAdd
+      ? <div className="flex flex-col gap-2 rounded-lg border border-dashed p-3">
+        <p className="text-sm text-muted-foreground">ఈ బ్యానర్ డిలీట్ అయింది. మళ్ళీ పెట్టాలంటే యాడ్ నొక్కి, మ్యాటర్ సేవ్ చేసి ON చేయండి.</p>
+        <Button type="button" variant="outline" className="min-h-11 gap-1 self-start" onClick={onAdd}><Plus aria-hidden="true" />యాడ్ (Add)</Button>
+      </div>
+      : <>
+        {children}
+        {onDelete && <Button type="button" variant="outline" className="min-h-11 gap-1 self-start text-destructive" disabled={busy}
+          onClick={() => { if (window.confirm(`${title} డిలీట్ చేయాలా?`)) onDelete(); }}><Trash2 aria-hidden="true" />డిలీట్ (Delete)</Button>}
+      </>}
   </section>;
 }
 
