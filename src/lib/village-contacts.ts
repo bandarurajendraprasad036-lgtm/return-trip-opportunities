@@ -1,6 +1,6 @@
 export type ContactKind = 'vehicle' | 'service';
 export type ContactSection = 'goods' | 'returns' | 'cars';
-export type ContactEntry = { id: string; source: 'listing' | 'member' | 'answer'; name: string; label?: string | null; phone: string | null };
+export type ContactEntry = { id: string; source: 'listing' | 'member' | 'answer'; name: string; label?: string | null; phone: string | null; locked?: boolean };
 export type CommunityAsk = { ask?: string; notified?: number; existing?: boolean; limited?: boolean } | null;
 export type RevealResult = {
   contacts: ContactEntry[];
@@ -8,6 +8,8 @@ export type RevealResult = {
   round?: number;
   has_more?: boolean;
   need_share?: boolean;
+  /** Phone numbers are hidden until the member finishes the 10 + 3 referral unlock. */
+  viral_locked?: boolean;
   signed_in: boolean;
   asked?: CommunityAsk;
 };

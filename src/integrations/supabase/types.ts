@@ -4231,6 +4231,9 @@ export type Database = {
       resolve_admin_alert: { Args: { _id: string }; Returns: undefined }
       village_top: { Args: { _town: string }; Returns: Json }
       reveal_village_contacts: { Args: { _town: string; _kind: string; _category?: string | null; _section?: string | null; _next?: boolean }; Returns: Json }
+      submit_viral_referrals: { Args: { _mobiles: string[] }; Returns: Json }
+      my_viral_referral_status: { Args: Record<PropertyKey, never>; Returns: Json }
+      viral_unlocked: { Args: { _user: string }; Returns: boolean }
       admin_directory_numbers: { Args: { _town: string; _category?: string | null }; Returns: { name: string; phone: string; category: string | null; source: string }[] }
       record_contact_share: { Args: { _town: string; _kind: string; _category?: string | null; _section?: string | null }; Returns: boolean }
       submit_village_contact: { Args: { _town: string; _kind: string; _category: string; _name: string; _phone: string; _ask?: string | null }; Returns: Json }

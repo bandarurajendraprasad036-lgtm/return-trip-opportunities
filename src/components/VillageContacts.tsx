@@ -10,6 +10,7 @@ import { contactTown } from '@/lib/vehicle-contacts';
 import { NO_NUMBERS_MESSAGE, SHARE_TO_SEE_MORE, appShareUrl, askedLine, visibleContacts, type ContactKind, type ContactSection, type RevealResult } from '@/lib/village-contacts';
 import { ContactCallRow } from '@/components/ContactCallRow';
 import { GiveNumberForm } from '@/components/GiveNumberForm';
+import { ViralUnlock } from '@/components/ViralUnlock';
 
 /**
  * Three numbers at a time for a village and section. The next three open after sharing the app on WhatsApp.
@@ -73,8 +74,9 @@ export function VillageContacts({ town, kind, category, section, title }: { town
     {contacts.length > 0 && <ul className="flex flex-col gap-2" aria-label={`${title}: 3 నంబర్లు`}>
       {contacts.map(contact => <ContactCallRow key={`${contact.source}-${contact.id}`} contact={contact} />)}
     </ul>}
+    {result?.viral_locked && contacts.some(contact => contact.locked) && <ViralUnlock onUnlocked={() => void qc.invalidateQueries({ queryKey: ['village-contacts'] })} />}
 
-    {result?.has_more && !askingMore && <Button type="button" variant="outline" className="min-h-12 whitespace-normal" onClick={() => setAskingMore(true)}>మరిన్ని నంబర్లు చూడండి · More numbers</Button>}
+    {result?.has_more && !result.viral_locked && !askingMore && <Button type="button" variant="outline" className="min-h-12 whitespace-normal" onClick={() => setAskingMore(true)}>మరిన్ని నంబర్లు చూడండి · More numbers</Button>}
     {result?.has_more && askingMore && <div role="region" aria-label="మరిన్ని నంబర్లు" className="flex flex-col gap-2 rounded-lg border border-gold p-3">
       <p className="text-pretty font-bold leading-relaxed">{SHARE_TO_SEE_MORE}</p>
       {me ? <>
