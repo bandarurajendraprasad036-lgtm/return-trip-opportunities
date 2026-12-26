@@ -46,8 +46,12 @@ export async function buildShareCard(owner: CardOwner): Promise<File> {
   const w = canvas.width, h = canvas.height;
   ctx.drawImage(art, 0, 0);
 
-  // Member photo (or their initial) in a gold ring, top right.
-  const r = Math.round(w * 0.15), cx = w - r - Math.round(w * 0.05), cy = r + Math.round(w * 0.05);
+  // Bottom band over the artwork's empty dark strip: photo | name + referral code | QR.
+  const band = Math.round(h * 0.24), top = h - band, pad = Math.round(w * 0.045), qr = Math.round(band * 0.78);
+  ctx.fillStyle = royal; ctx.fillRect(0, top, w, band);
+  ctx.fillStyle = gold; ctx.fillRect(0, top, w, Math.max(4, Math.round(h * 0.004)));
+
+  const r = Math.round(band * 0.34), cx = pad + r, cy = top + band / 2;
   ctx.save();
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.closePath();
   ctx.fillStyle = royal; ctx.fill(); ctx.clip();
@@ -63,16 +67,13 @@ export async function buildShareCard(owner: CardOwner): Promise<File> {
   ctx.lineWidth = Math.max(6, Math.round(w * 0.012)); ctx.strokeStyle = gold;
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
 
-  // Bottom band: name, referral code, link and QR.
-  const band = Math.round(h * 0.2), top = h - band, pad = Math.round(w * 0.05), qr = band - pad;
-  ctx.fillStyle = royal; ctx.fillRect(0, top, w, band);
-  ctx.fillStyle = gold; ctx.fillRect(0, top, w, Math.max(4, Math.round(h * 0.004)));
-  const textWidth = w - qr - pad * 3;
+  // Card text stays Latin: phones without a Telugu canvas font would draw boxes.
+  const textX = cx + r + pad, textWidth = w - textX - qr - pad * 2;
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = gold;
-  if (owner.name?.trim()) { ctx.font = `bold ${Math.round(band * 0.14)}px sans-serif`; ctx.fillText(owner.name.trim(), pad, top + band * 0.24, textWidth); }
-  ctx.font = `${Math.round(band * 0.11)}px sans-serif`; ctx.fillText('రిఫరల్ కోడ్ · Referral code', pad, top + band * 0.42, textWidth);
-  ctx.font = `bold ${Math.round(band * 0.24)}px sans-serif`; ctx.fillText(owner.code, pad, top + band * 0.68, textWidth);
-  ctx.font = `bold ${Math.round(band * 0.11)}px sans-serif`; ctx.fillText('gayatrione.com', pad, top + band * 0.88, textWidth);
+  if (owner.name?.trim()) { ctx.font = `bold ${Math.round(band * 0.12)}px sans-serif`; ctx.fillText(owner.name.trim(), textX, top + band * 0.27, textWidth); }
+  ctx.font = `${Math.round(band * 0.09)}px sans-serif`; ctx.fillText('Referral code', textX, top + band * 0.44, textWidth);
+  ctx.font = `bold ${Math.round(band * 0.19)}px sans-serif`; ctx.fillText(owner.code, textX, top + band * 0.66, textWidth);
+  ctx.font = `bold ${Math.round(band * 0.09)}px sans-serif`; ctx.fillText('gayatrione.com', textX, top + band * 0.84, textWidth);
   const code = document.createElement('canvas');
   await QRCode.toCanvas(code, referralLink(owner.code), { width: qr, margin: 2, color: { dark: royal, light: gold } });
   ctx.drawImage(code, w - qr - pad, top + (band - qr) / 2, qr, qr);
