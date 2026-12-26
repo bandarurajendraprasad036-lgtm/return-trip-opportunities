@@ -4,6 +4,7 @@ import { BellRing, ChevronDown, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { SignedImg } from '@/components/SignedImg';
+import { VideoCallButton } from '@/components/VideoCallButton';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -125,6 +126,7 @@ export function AdminBellNotifications() {
             {booked && <span className="block text-sm font-bold text-primary">బుకింగ్ తేదీ: {booked}</span>}
             <span className="block text-xs text-muted-foreground">{bellDateTime(row.rang_at)}</span>
           </span>
+          <VideoCallButton peer={row.actor_id} name={name} />
           <Button type="button" variant="outline" size="icon" className="size-11 shrink-0" disabled={busy}
             aria-label={`${name} గంట డిలీట్ చేయండి`} onClick={() => setPending({ mode: 'some', keys: [key] })}>
             <Trash2 aria-hidden="true" />

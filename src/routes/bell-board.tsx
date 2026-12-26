@@ -30,6 +30,7 @@ import { PrivacyToggles } from '@/components/PrivacyToggles';
 import { bellDateTime, tripDateLabel } from '@/lib/bell-details';
 import { z } from 'zod';
 import { BellPaymentNotice } from '@/components/BellPaymentNotice';
+import { VideoCallButton } from '@/components/VideoCallButton';
 
 const options = (section: BellBoardSection, area = '', viewer = '') => queryOptions({ queryKey: ['bell-board', section, area, viewer], queryFn: () => loadBellBoard(section, area), staleTime: 0, refetchInterval: BELL_BOARD_REFRESH_MS });
 
@@ -98,6 +99,7 @@ function FreeBellRow({ row, section, busy, onRing, onChat }: { row: FreeBellCont
       <Button size="icon" className="size-11 [&_svg]:size-6" aria-label="చాట్" disabled={busy} onClick={onChat}><MessageCircle className="size-6" /></Button>
       {canDial ? <Button asChild size="icon" variant="outline" className="size-11 [&_svg]:size-6"><a href={`https://wa.me/91${digits}`} target="_blank" rel="noopener noreferrer" aria-label="వాట్సాప్ సందేశం" title="వాట్సాప్ సందేశం"><MessageSquare className="size-6" /></a></Button> : <Button size="icon" variant="outline" className="size-11 [&_svg]:size-6" disabled aria-label="వాట్సాప్ కోసం నంబర్ లేదు"><MessageSquare className="size-6" /></Button>}
       <Button size="icon" variant="outline" className="size-11 [&_svg]:size-6" aria-label="గంట కొట్టండి" disabled={busy || row.own} onClick={onRing}>{row.own ? <BellRing className="size-6" /> : <Bell className="size-6" />}</Button>
+      {!row.own && <VideoCallButton peer={row.other_id} name={name || 'గంట కొట్టిన వారు'} />}
       {canDial ? <Button asChild size="icon" variant="outline" className="size-11 [&_svg]:size-6"><a href={`tel:+91${digits}`} aria-label={`ఫోన్ ${digits}`}><Phone className="size-6" /></a></Button> : <Button size="icon" variant="outline" className="size-11 [&_svg]:size-6" disabled aria-label="ఫోన్ నంబర్ లేదు"><Phone className="size-6" /></Button>}
       <AdminBellRowAction id={row.id} source={row.source} section={section} own={row.own} />
     </div>

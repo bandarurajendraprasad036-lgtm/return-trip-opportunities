@@ -17,12 +17,13 @@ import { PrivateBellDisplay } from '@/components/PrivateBellDisplay';
 import { CommunityAskActions, CommunityReadyNumbers } from '@/components/CommunityNotice';
 import { NumberRequestAnswer } from '@/components/NumberRequestAnswer';
 import { BellNoticeContact } from '@/components/BellNoticeContact';
+import { VideoCallButton } from '@/components/VideoCallButton';
 
 // A bell notice opens the ringer's work and area (never private identity) with a chat button.
 function BellNoticeDetails({ notice }: { notice: { notification_id: string; ringer: string; category: string; area: string } }) {
   const [open, setOpen] = useState(false); const nav = useNavigate();
   if (!open) return <Button className="h-auto min-h-12 w-full whitespace-normal" onClick={() => setOpen(true)}>గంట కొట్టిన వారి వివరాలు చూడండి</Button>;
-  return <div className="space-y-2 rounded-lg border border-primary p-3"><PrivateBellDisplay /><p translate="no" className="break-words font-bold">{freeWorkLabel(notice.category)}</p><p translate="no" className="break-words">{notice.area}</p><BellNoticeContact notificationId={notice.notification_id} /><Button className="h-auto min-h-12 w-full" onClick={() => void nav({ to: "/chat/$userId", params: { userId: notice.ringer }, search: { post: undefined } })}><MessageCircle />Chat</Button></div>;
+  return <div className="space-y-2 rounded-lg border border-primary p-3"><PrivateBellDisplay /><p translate="no" className="break-words font-bold">{freeWorkLabel(notice.category)}</p><p translate="no" className="break-words">{notice.area}</p><BellNoticeContact notificationId={notice.notification_id} /><Button className="h-auto min-h-12 w-full" onClick={() => void nav({ to: "/chat/$userId", params: { userId: notice.ringer }, search: { post: undefined } })}><MessageCircle />Chat</Button><div className="flex justify-center"><VideoCallButton peer={notice.ringer} name="గంట కొట్టిన వారు" /></div></div>;
 }
 
 export function DashboardNotifications() {
