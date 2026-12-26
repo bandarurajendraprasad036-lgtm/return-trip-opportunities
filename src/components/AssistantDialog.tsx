@@ -5,6 +5,10 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Textarea } from '@/components/ui/textarea';
 import { ADMIN_WHATSAPP } from '@/components/AboutDialog';
 import { askAssistant } from '@/lib/assistant.functions';
+import { askFamily } from '@/lib/family-assistant.functions';
+import { supabase } from '@/integrations/supabase/client';
+import { useMe } from '@/lib/session';
+import { askedLine, NUMBER_REQUEST_SENT, type CommunityAsk } from '@/lib/village-contacts';
 
 type Message = { role: 'user' | 'assistant'; content: string };
 
@@ -17,9 +21,32 @@ const SUGGESTIONS = [
 
 const GREETING: Message = { role: 'assistant', content: 'నమస్కారం! నేను గాయత్రి వన్ AI సహాయకుడిని. గంట, ప్లాన్లు, రిటర్న్ ట్రిప్స్, లోకల్ కార్లు, పోస్ట్ చేయడం, ఓటింగ్ — ఏదైనా అడగండి. Ask in Telugu or English.' };
 
+const NUMBER_ASK = /నంబర్|నెంబర్|నంబరు|కావాలి|కావాలా|ఫోన్|number|kavali|kaavali|contact/i;
+
+type Revealed = { contacts?: { name?: string | null; phone?: string | null }[]; asked?: CommunityAsk };
+
+/**
+ * "మంచిర్యాలలో ప్లంబర్ నంబర్ కావాలి": numbers already in Gayatri One are given straight away; with none, the members
+ * of that area are asked (the same request as the service search) and the owner's reply is shown.
+ * null = not a service-number question, so the normal assistant answers.
+ */
+async function askForNumber(text: string, signedIn: boolean): Promise<string | null> {
+  const understood = await askFamily({ data: { message: text.slice(0, 500) } });
+  if (understood.action.type !== 'share_gate' || understood.action.kind !== 'service') return understood.intent === 'service' ? understood.reply : null;
+  if (!signedIn) return 'నంబర్ కోసం ముందుగా పైన లాగిన్ అవ్వండి. లాగిన్ అయ్యాక మళ్ళీ అడగండి — వెంటనే మన యాప్‌లో అందరికీ రిక్వెస్ట్ పంపుతాం.';
+  const { service, town } = understood.action;
+  const { data, error } = await supabase.rpc('reveal_village_contacts', { _town: town, _kind: 'service', _category: service });
+  if (error) throw error;
+  const result = data as Revealed | null;
+  const found = (result?.contacts ?? []).filter(contact => contact.phone);
+  if (found.length) return [`${town} లో ${service} నంబర్లు:`, ...found.map(contact => `${contact.name ?? service}: ${contact.phone}`)].join('\n');
+  return askedLine(result?.asked) ?? NUMBER_REQUEST_SENT;
+}
+
 /** "నిర్వాహకుడితో మాట్లాడండి": a quick AI chat about using Gayatri One, with the Admin's WhatsApp always one tap away. */
 export function AssistantDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const id = useId();
+  const { data: me } = useMe();
   const [messages, setMessages] = useState<Message[]>([GREETING]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -34,7 +61,8 @@ export function AssistantDialog({ open, onOpenChange }: { open: boolean; onOpenC
     const next = [...messages, { role: 'user' as const, content: text }];
     setMessages(next); setDraft(''); setError(''); setBusy(true);
     try {
-      const { reply } = await askAssistant({ data: { messages: next.filter(message => message !== GREETING).slice(-12) } });
+      const numberReply = NUMBER_ASK.test(text) ? await askForNumber(text, Boolean(me)) : null;
+      const reply = numberReply ?? (await askAssistant({ data: { messages: next.filter(message => message !== GREETING).slice(-12) } })).reply;
       setMessages([...next, { role: 'assistant', content: reply }]);
     } catch (failure) {
       const busyNow = failure instanceof Error && failure.message.includes('ASSISTANT_BUSY');

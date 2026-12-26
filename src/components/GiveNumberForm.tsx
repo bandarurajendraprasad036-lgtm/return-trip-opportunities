@@ -16,12 +16,26 @@ function contactsApi(): ContactsManager | null {
   return nav.contacts && typeof nav.contacts.select === 'function' ? nav.contacts : null;
 }
 
+export type PickedContact = { name: string; phone: string };
+
+/** Opens the phone's contact list (Android Chrome). null when the browser has none or the member closed it. */
+export async function pickPhoneContact(): Promise<PickedContact | null | 'unsupported'> {
+  const api = contactsApi();
+  if (!api) return 'unsupported';
+  try {
+    const [picked] = await api.select(['name', 'tel'], { multiple: false });
+    if (!picked) return null;
+    const tel = picked.tel?.find(number => /^[6-9]\d{9}$/.test(number.replace(/\D/g, '').slice(-10))) ?? picked.tel?.[0] ?? '';
+    return { name: (picked.name?.[0] ?? '').slice(0, 60), phone: tel.replace(/\D/g, '').slice(-10) };
+  } catch { return null; }
+}
+
 /** Name + mobile of someone the member knows. Saved in the village directory and, for a request, sent to whoever asked. */
-export function GiveNumberForm({ target, submitLabel = 'సబ్మిట్ చేయండి · Submit', onSaved }: { target: Target; submitLabel?: string; onSaved?: () => void }) {
+export function GiveNumberForm({ target, submitLabel = 'సబ్మిట్ చేయండి · Submit', onSaved, initial }: { target: Target; submitLabel?: string; onSaved?: () => void; initial?: PickedContact | undefined }) {
   const id = useId();
   const qc = useQueryClient();
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
+  const [name, setName] = useState(initial?.name ?? '');
+  const [phone, setPhone] = useState(initial?.phone ?? '');
   const [busy, setBusy] = useState(false);
   const digits = phone.replace(/\D/g, '').slice(-10);
   const valid = /^[6-9]\d{9}$/.test(digits);
