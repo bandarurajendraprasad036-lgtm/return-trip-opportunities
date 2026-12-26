@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 // The `.js` extension is required: Vercel runs these functions as plain ES modules.
 import { accountForMobile, supabaseAdmin, toIndianMobile } from './send-whatsapp.js';
-import { GUIDE_CHOICE, MENU_TITLES, REFERRAL_ASK, hiReplyText, isMenuChoice, mainThenBulkKeys, menuReplyText, paymentLinkText, readSecondSim, readTemplates, referralThanks, replyKeys, sendWithFailover, vehicleGuideText, type MenuChoice, type SecondSim } from './_whatsapp-config.js';
+import { GUIDE_CHOICE, MENU_TITLES, REFERRAL_ASK, hiReplyText, isMenuChoice, mainThenBulkKeys, menuReplyText, paymentLinkText, readSecondSim, readTemplates, referralThanks, reportSessionStatus, replyKeys, sendWithFailover, vehicleGuideText, type MenuChoice, type SecondSim } from './_whatsapp-config.js';
 import { registerHelpText, registeredMessage } from './_onboarding.js';
 import { ASK_NEED, NEED_LIMIT, helpFoundText, helpListedText, helpThanks, needQueuedText } from './_community-help.js';
 
@@ -296,6 +296,12 @@ export default async function handler(req: any, res: any) {
 
   const body = typeof req.body === 'string' ? (() => { try { return JSON.parse(req.body); } catch { return null; } })() : req.body;
   const handled: Reply[] = [];
+  // WaSender reports the SIM's login state: logged out / disconnected rings the admin, connected clears it.
+  if (body?.event === 'session.status') {
+    const which = sim ? 'SIM 2' : 'Main SIM';
+    await reportSessionStatus(db, sim ? 'second' : 'main', which, String(body?.data?.status ?? body?.status ?? ''));
+    return res.status(200).json({ received: true, handled: ['session_status'] });
+  }
   try {
     for (const message of incomingMessages(body)) {
       const earlier = await db.from('whatsapp_inbound').select('message_id', { count: 'exact', head: true }).eq('phone', message.mobile);

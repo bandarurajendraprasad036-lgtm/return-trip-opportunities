@@ -227,8 +227,8 @@ async function reportLoginIssue(db: SupabaseClient, reason: string, mobile: stri
   try {
     await db.rpc('raise_admin_alert', {
       _kind: 'whatsapp', _key: `whatsapp:login-otp:${reason}`,
-      _te: `🚨🔔 WhatsApp OTP పంపలేకపోయాం (${reason}) — యూజర్‌ను Google లాగిన్‌కి పంపాం`,
-      _en: `WhatsApp login code not delivered (${reason}); member moved to Google sign-in`,
+      _te: `⚠️ అలర్ట్: ${mobile ?? 'యూజర్'} కు OTP వెళ్ళలేదు / వాట్సాప్ API (7032436036) లాగౌట్ అయింది, వెంటనే చెక్ చేయండి.`,
+      _en: `Alert: OTP to ${mobile ?? 'a member'} not delivered (${reason}) / WhatsApp API (7032436036) may be logged out. Check now.`,
       _details: `phone=${mobile ?? '-'} reason=${detail} at=${at}`.slice(0, 1000),
     });
   } catch (error) { console.error('[send-whatsapp] admin alert failed', error instanceof Error ? error.message : error); }
