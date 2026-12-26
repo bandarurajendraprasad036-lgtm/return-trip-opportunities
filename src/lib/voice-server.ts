@@ -50,7 +50,32 @@ async function sarvamText(audio: Uint8Array, mediaType: string, lang: FamilyLang
 }
 
 /** What the member said, as text in their language (Telugu by default). */
+const GEMINI_MODEL = process.env['GEMINI_TRANSCRIBE_MODEL']?.trim() || 'gemini-3.5-flash-lite';
+const GEMINI_PROMPT = 'You are a speech-to-text engine for a Telugu community app in Telangana and Andhra Pradesh. People say their name, a 10-digit mobile number, their work (driver, plumber, electrician, shop owner, job seeker) and their town, or ask for a service in a town (for example: మంచిర్యాలలో ప్లంబర్ నంబర్ కావాలి). Write exactly the words spoken, in the script of the spoken language (Telugu in Telugu script; English words in English; digits as digits). Output only the transcript, no quotes or notes. If nothing is spoken, output nothing.';
+
+/** Google Gemini (free tier with GEMINI_API_KEY): the recording → the exact words, in Telugu script. */
+async function geminiText(audio: Uint8Array, mediaType: string, lang: FamilyLang, key: string) {
+  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: `${GEMINI_PROMPT} Expected language: ${LANG_VOICE[lang].locale}.` }] },
+      contents: [{ parts: [{ inline_data: { mime_type: mediaType, data: Buffer.from(audio).toString('base64') } }] }],
+      generationConfig: { temperature: 0, maxOutputTokens: 300 },
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  const body = await response.json().catch(() => null) as { candidates?: { content?: { parts?: { text?: string }[] } }[]; error?: { message?: string } } | null;
+  if (!response.ok) throw new Error(`gemini ${response.status}: ${body?.error?.message ?? ''}`.slice(0, 200));
+  return (body?.candidates?.[0]?.content?.parts ?? []).map(part => part.text ?? '').join(' ').replace(/^["'“]|["'”]$/g, '').trim();
+}
+
 export async function speechToText(audio: Uint8Array, mediaType: string, lang: FamilyLang) {
+  const gemini = process.env['GEMINI_API_KEY']?.trim();
+  if (gemini) {
+    try { return await geminiText(audio, mediaType, lang, gemini); }
+    catch (error) { console.error('gemini transcribe failed', error instanceof Error ? error.message : error); }
+  }
   const sarvam = process.env['SARVAM_API_KEY']?.trim();
   if (sarvam) {
     try { return (await sarvamText(audio, mediaType, lang, sarvam)).trim(); }

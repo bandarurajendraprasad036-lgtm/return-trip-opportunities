@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Camera, List, Lock, Mic, MicOff, Phone, SendHorizontal, Share2, Square } from 'lucide-react';
+import { Camera, List, Lock, Mic, Phone, SendHorizontal, Share2, Square } from 'lucide-react';
 import { LIST_LABEL, type QuickListKind } from '@/lib/quick-pills';
 import { BELL_FIRST, BELL_SIGNUP_EVENT, cleanSpoken, isRequestNotAnswer, missingSteps, parseMobile, readVoiceSignup, registerByVoice, saveVoiceSignup, SIGNUP_ASK, signupDoneLine, VOICE_LOGIN_EVENT, VOICE_REGISTERED_EVENT, type SignupStep } from '@/lib/voice-signup';
 import { useHomeBellRung } from '@/lib/home-bell';
@@ -16,7 +16,7 @@ import { GREETING_COUNT, isFamilyLang, line, shareMessage, variedGreeting, type 
 import type { ActionOutcome } from '@/lib/family-actions';
 import { useLanguage } from '@/lib/language';
 import { useMe } from '@/lib/session';
-import { MIC_DENIED, REOPEN_MIC_MS, useFamilyVoice } from '@/lib/use-family-voice';
+import { REOPEN_MIC_MS, useFamilyVoice } from '@/lib/use-family-voice';
 import { telHref } from '@/lib/india-search';
 import { setVoiceChoice, useVoiceChoice } from '@/lib/voice-choice';
 import { GUIDE_THANKS, guideGreeting, nextGuide, type GuideState } from '@/lib/voice-guide';
@@ -59,6 +59,9 @@ function areaAlert(gate: ShareGate, listed: number): FamilyAction {
  * women and transgender members the male one, unless the member picks a voice. Microsoft Neural voices when the
  * free Azure key is set, else the free browser voice.
  */
+/** "Yes, that number is right" in Telugu / English, said or typed. */
+const CONFIRM_YES = /^(అవును|ఔను|అవునండి|అవునండీ|సరైనది|సరిగ్గా ఉంది|కరెక్ట్|హా|yes|yeah|correct|ok|okay)/iu;
+
 export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
   const { data: me } = useMe();
   const gender = (me?.profile?.gender ?? null) as MemberGender;
@@ -111,7 +114,14 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
     await voice.speak(text, 'te');
   };
 
-  const signupAsk = (step: SignupStep) => say(SIGNUP_ASK[step](signupName.current));
+  /** The registration question on screen now: the mobile one turns the typing box into a 10-digit keypad. */
+  const [stepNow, setStepNow] = useState<SignupStep | null>(null);
+  /** A 10-digit number heard or typed, waiting for "అవును" before it is saved. */
+  const [pendingMobile, setPendingMobileState] = useState('');
+  const pendingMobileRef = useRef('');
+  const setPendingMobile = (mobile: string) => { pendingMobileRef.current = mobile; setPendingMobileState(mobile); };
+
+  const signupAsk = (step: SignupStep) => { setStepNow(step); return say(SIGNUP_ASK[step](signupName.current)); };
 
   /** Step 1: someone not signed in touched the box or the mic: ring the bell first, then say the name. */
   const bellFirst = async () => {
@@ -169,11 +179,20 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
     setTurns(list => [...list, { role: 'user', content: said }]);
     if (step === 'mobile') {
       const mobile = parseMobile(said);
-      if (!mobile) {
-        await say('క్షమించండి, నంబర్ సరిగ్గా వినిపించలేదు. 10 అంకెల మొబైల్ నంబర్ నెమ్మదిగా ఒక్కొక్క అంకె చెప్పండి.');
+      const waiting = pendingMobileRef.current;
+      if (waiting && !mobile) {
+        setPendingMobile('');
+        if (!CONFIRM_YES.test(said.trim())) { await say('సరే, మళ్ళీ మీ 10 అంకెల మొబైల్ నంబర్ చెప్పండి లేదా టైప్ చేయండి.'); return; }
+        saveVoiceSignup({ mobile: waiting });
+      } else if (!mobile) {
+        await say('క్షమించండి, నంబర్ సరిగ్గా రాలేదు. 10 అంకెల మొబైల్ నంబర్ ఒక్కొక్క అంకె చెప్పండి లేదా కింద టైప్ చేయండి.');
+        return;
+      } else {
+        // Read back digit by digit; it is saved only after "అవును".
+        setPendingMobile(mobile);
+        await say(`మీ నంబర్ ${mobile.split('').join(' ')} — సరైనదేనా? సరైనది అయితే "అవును" అనండి లేదా కింద "అవును, సరైనది" నొక్కండి.`);
         return;
       }
-      saveVoiceSignup({ mobile });
     } else {
       const value = cleanSpoken(said, step === 'town' ? 80 : 60);
       if (Array.from(value).length < 2) { await signupAsk(step); return; }
@@ -183,13 +202,14 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
     signupSteps.current = signupSteps.current.slice(1);
     const next = signupSteps.current[0];
     if (next) { await signupAsk(next); return; }
+    setStepNow(null);
     await finishSignup();
   };
 
   /** Step 2: the bell above was rung and Allow pressed: the mic opens and the details are asked one by one. */
   const afterBell = async () => {
     voice.stopSpeaking();
-    handsFree.current = voice.canListen;
+    handsFree.current = voice.canListen && !micBlocked;
     quietListens.current = 0;
     bellPrompted.current = true;
     card.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -357,32 +377,40 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
     try {
       const said = await voice.listen();
       if (said) { quietListens.current = 0; await ask(said); return; }
+      // Cancelled because a typed answer is already being handled.
+      if (busy.current) return;
       quietListens.current += 1;
       // Two quiet turns in a row: stop listening on its own.
       if (handsFree.current && quietListens.current < 2) { void talk(true); return; }
       handsFree.current = false;
-      setError('ఏమీ వినిపించలేదు. మైక్ నొక్కి మళ్ళీ చెప్పండి, లేదా కింద టైప్ చేయండి.');
-    } catch (failure) {
+      typeBox.current?.focus();
+      if (!signupSteps.current.length) setError('ఏమీ వినిపించలేదు. మైక్ నొక్కి మళ్ళీ చెప్పండి, లేదా కింద టైప్ చేయండి.');
+    } catch {
+      // The site mic did not open: no warning; the typing box (with the keyboard's own mic) carries on the talk.
       handsFree.current = false;
-      const message = failure instanceof Error ? failure.message : 'మైక్ పని చేయలేదు';
-      // Only a real "denied" permission shows the allow button; the typing box right here keeps the talk going.
-      if (message === MIC_DENIED) { setMicBlocked(true); typeBox.current?.focus(); }
-      setError(message);
+      setMicBlocked(true);
+      typeBox.current?.focus();
     }
   };
 
-  /** Asks the phone for the mic again and listens; the warning only comes back if it is still denied. */
-  const allowMic = () => {
-    setMicBlocked(false);
-    setError('');
-    void talk();
+  const mobileMode = stepNow === 'mobile' && !pendingMobile;
+  useEffect(() => { if (mobileMode) { setTyped(''); typeBox.current?.focus(); } }, [mobileMode]);
+
+  /** "అవును, సరైనది" / "మార్చాలి" under a read-back number: answered like a typed reply. */
+  const confirmMobile = (yes: boolean) => {
+    if (voice.state === 'listening') voice.cancelListening();
+    handsFree.current = voice.canListen && !micBlocked;
+    quietListens.current = 0;
+    void ask(yes ? 'అవును' : 'కాదు');
   };
 
   /** Typed in the avatar box: answered by voice at once, like a spoken question. */
   const askTyped = () => {
     const question = typed.trim();
-    if (!question) return;
+    if (!question || (mobileMode && !/^[6-9]\d{9}$/.test(question))) return;
     setTyped('');
+    // A typed answer replaces the open mic, so its recording never comes back as a second answer.
+    if (voice.state === 'listening') voice.cancelListening();
     handsFree.current = voice.canListen && !micBlocked;
     quietListens.current = 0;
     void ask(question);
@@ -501,9 +529,6 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
 
     {error && <p role="alert" className="rounded-lg border border-destructive p-2 text-sm leading-relaxed">{error}</p>}
 
-    {micBlocked && <Button type="button" onClick={() => void allowMic()} className="min-h-12 gap-2 bg-gold text-base font-bold text-royal hover:bg-gold">
-      <MicOff className="size-5" aria-hidden="true" />మైక్ అనుమతి ఇవ్వండి · Allow mic
-    </Button>}
     <div className="flex items-center gap-2">
       <Button type="button" onClick={micTap} disabled={state === 'thinking'} aria-pressed={state === 'listening'}
         className="min-h-12 flex-1 gap-2 whitespace-normal bg-gold text-base font-bold text-royal hover:bg-gold">
@@ -513,14 +538,25 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
       </Button>
       {(active || handsFree.current) && <Button type="button" variant="outline" onClick={stop} className="min-h-12 gap-2 border-gold text-gold"><Square className="size-4" aria-hidden="true" />ఆపండి</Button>}
     </div>
+    {pendingMobile && <div className="flex flex-col gap-2" role="group" aria-label="మొబైల్ నంబర్ నిర్ధారణ">
+      <p className="text-center font-mono text-2xl font-extrabold tracking-widest text-gold">{pendingMobile.slice(0, 5)} {pendingMobile.slice(5)}</p>
+      <div className="flex gap-2">
+        <Button type="button" onClick={() => confirmMobile(true)} className="min-h-12 flex-1 bg-gold text-base font-bold text-royal hover:bg-gold">అవును, సరైనది</Button>
+        <Button type="button" variant="outline" onClick={() => confirmMobile(false)} className="min-h-12 flex-1 border-gold text-base font-bold text-gold">మార్చాలి</Button>
+      </div>
+    </div>}
+    <p id={`${typeId}-hint`} className="text-pretty text-sm font-bold leading-relaxed text-gold">
+      {mobileMode ? 'మీ 10 అంకెల మొబైల్ నంబర్ కింద టైప్ చేయండి (లేదా మాట్లాడండి నొక్కి చెప్పండి)' : '🎙️ మాట్లాడటానికి కింది బాక్స్ నొక్కి కీబోర్డు మైక్ వాడండి — లేదా టైప్ చేసి అడగండి'}
+    </p>
     <form className="flex items-center gap-2 rounded-full border border-gold py-1 pl-4 pr-1" onSubmit={event => { event.preventDefault(); askTyped(); }}>
       <label htmlFor={`${typeId}-type`} className="sr-only">ఇక్కడ టైప్ చేసి అడగండి</label>
-      <input ref={typeBox} id={`${typeId}-type`} type="text" enterKeyHint="send" autoComplete="off" maxLength={500} value={typed}
-        onChange={event => setTyped(event.target.value)}
+      <input ref={typeBox} id={`${typeId}-type`} type={mobileMode ? 'tel' : 'text'} inputMode={mobileMode ? 'numeric' : 'text'} enterKeyHint="send"
+        autoComplete={mobileMode ? 'tel-national' : 'off'} maxLength={mobileMode ? 10 : 500} value={typed} aria-describedby={`${typeId}-hint`}
+        onChange={event => setTyped(mobileMode ? event.target.value.replace(/\D/g, '').slice(0, 10) : event.target.value)}
         onKeyDown={event => { if (event.key === 'Enter' && (event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault(); }}
-        placeholder="ఇక్కడ టైప్ చేసి అడగండి..."
+        placeholder={mobileMode ? `10 అంకెల మొబైల్ నంబర్ (${typed.length}/10)` : 'ఇక్కడ టైప్ చేసి అడగండి...'}
         className="min-h-11 min-w-0 flex-1 bg-transparent text-base leading-normal text-on-royal outline-none placeholder:text-on-royal/70" />
-      <button type="submit" aria-label="పంపండి · Send" disabled={!typed.trim() || state === 'thinking'}
+      <button type="submit" aria-label="పంపండి · Send" disabled={(mobileMode ? !/^[6-9]\d{9}$/.test(typed) : !typed.trim()) || state === 'thinking'}
         className="grid size-11 shrink-0 place-items-center rounded-full bg-gold text-royal disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold">
         <SendHorizontal className="size-5" aria-hidden="true" />
       </button>

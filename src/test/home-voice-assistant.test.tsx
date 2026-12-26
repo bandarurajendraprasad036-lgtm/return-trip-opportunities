@@ -168,8 +168,13 @@ describe('home page wiring', () => {
     expect(ask.indexOf('<FamilyAvatarCard start={start} />')).toBeGreaterThan(-1);
     expect(ask.indexOf('<FamilyAvatarCard')).toBeLessThan(ask.indexOf('QUICK_PILLS.map'));
     const card = readFileSync('src/components/FamilyAvatarCard.tsx', 'utf8');
-    expect(card).toContain('placeholder="ఇక్కడ టైప్ చేసి అడగండి..."');
-    expect(card).toContain('మైక్ అనుమతి ఇవ్వండి · Allow mic');
+    expect(card).toContain("'ఇక్కడ టైప్ చేసి అడగండి...'");
+    // The mobile question turns the box into a 10-digit keypad; the number is saved only after "అవును".
+    expect(card).toContain("type={mobileMode ? 'tel' : 'text'} inputMode={mobileMode ? 'numeric' : 'text'}");
+    expect(card).toContain('అవును, సరైనది');
+    expect(card).not.toContain('Allow mic');
+    expect(card).toContain('🎙️ మాట్లాడటానికి కింది బాక్స్ నొక్కి కీబోర్డు మైక్ వాడండి — లేదా టైప్ చేసి అడగండి');
+    expect(home).toContain('<InstallPill />');
     // Photo and voice choices only for admins.
     expect(card).toContain('{isAdmin && <button type="button" onClick={() => setPhotoOpen(true)}');
     expect(card).toContain('{isAdmin && <div role="radiogroup"');

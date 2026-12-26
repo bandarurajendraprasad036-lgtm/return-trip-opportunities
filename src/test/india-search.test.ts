@@ -73,7 +73,9 @@ describe('two-way voice turn', () => {
     expect(hook).toContain("fetch('/api/tts'");
     const card = readFileSync('src/components/FamilyAvatarCard.tsx', 'utf8');
     expect(card).toContain("if (voice.state === 'listening') { voice.stopListening(); return; }");
-    expect(card).toContain('if (message === MIC_DENIED)');
+    // A mic that will not open never shows a warning: the typing box (keyboard mic) takes over.
+    expect(card).not.toContain('MIC_DENIED');
+    expect(card).toContain('typeBox.current?.focus()');
     expect(card).not.toContain('మైక్ ఇంకా బ్లాక్‌లో ఉంది');
     expect(card).toContain('setTimeout(() => { if (handsFree.current && !busy.current) void talk(true); }, REOPEN_MIC_MS)');
   });

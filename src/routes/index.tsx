@@ -10,7 +10,7 @@ import mataIvory from "@/assets/gayatri-bell-ivory-daily.jpg";
 import { dailyDevotionalIndex, devotionalFallback, indianDay } from "@/lib/daily-devotional";
 import { DesignFooter } from "@/components/DesignFooter";
 import { AboutDialog } from "@/components/AboutDialog";
-import { AssistantPill, WhatsAppPill } from "@/components/HeroSideButtons";
+import { AssistantPill, InstallPill } from "@/components/HeroSideButtons";
 import { BellJoin } from "@/components/BellJoin";
 import { DailyWelcome } from "@/components/DailyWelcome";
 import { ResponsibilityNotice } from "@/components/ResponsibilityNotice";
@@ -82,7 +82,7 @@ function Index() {
             )}
             <SafeSection name="admin-chat"><AssistantPill /></SafeSection>
           </div>
-          <div className="absolute right-0 top-2 z-10 max-w-[34%]"><WhatsAppPill /></div>
+          <div className="absolute right-0 top-2 z-10 max-w-[34%]"><SafeSection name="install-app"><InstallPill /></SafeSection></div>
           {profileReady ? <BellJoin voiceSignup actionRow={sections.bellActions} foundingOffer={sections.foundingOffer} belowTitle={<SafeSection name="home-ask"><HomeAsk /></SafeSection>}>
             <img key={day} src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత చెక్కిన బంగారు గుడి గంట · Gayatri Mata engraved gold temple bell" className="home-engraved-bell" width={768} height={768} onError={event => { const el = event.currentTarget; const tried = (el.dataset["tried"] ?? "").split("|").filter(Boolean); const next = devotionalFallback(el.src, [mata, mataGreen, mataIvory], devotional, tried); if (next) { el.dataset["tried"] = [...tried, el.src].join("|"); el.src = next; } else el.style.visibility = "hidden"; }} />
           </BellJoin> : <img src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత బంగారు గంట" className="home-engraved-bell" width={768} height={768} />}
