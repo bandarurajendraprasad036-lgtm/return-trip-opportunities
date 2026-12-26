@@ -7,22 +7,25 @@ import { googleVoice } from '@/lib/family-languages';
 import { QUICK_PILLS } from '@/lib/quick-pills';
 
 describe('clean home', () => {
-  it('hides the 8 old big boxes until the admin switches them ON', () => {
-    expect(DEFAULT_HOME_SETTINGS.showOldBoxes).toBe(false);
-    expect(parseHomeSettings(JSON.stringify({ showJobs: true })).showOldBoxes).toBe(false);
-    expect(parseHomeSettings(JSON.stringify({ showOldBoxes: true })).showOldBoxes).toBe(true);
+  it('home is back to the 24 Dec layout: every vehicle, job and service box shows again', () => {
     const listings = readFileSync('src/components/HomeListings.tsx', 'utf8');
-    expect(listings.match(/oldBoxes && \(?settings\./g)?.length).toBe(5);
-    expect(readFileSync('src/routes/_authenticated/admin-settings.tsx', 'utf8')).toContain("key: 'showOldBoxes'");
+    expect(listings).not.toContain('oldBoxes');
+    expect(listings).toContain('settings.showVehicles && (');
+    expect(listings).toContain('settings.showJobs && (');
+    expect(listings).toContain('settings.showServices && (');
+    const home = readFileSync('src/routes/index.tsx', 'utf8');
+    for (const block of ['<SetupGuide />', '<ReferralDhamaka />', '<AwardsBox />', '<TopProfileBox compact />', '<DailyWelcome />', '<WhatsAppPill />']) expect(home).toContain(block);
+    expect(readFileSync('src/routes/_authenticated/admin.tsx', 'utf8')).not.toContain('<AdminHomeSections />');
   });
 
-  it('keeps only the bell, voice search, quick buttons and two videos ON by default', () => {
-    const on = Object.entries(DEFAULT_HOME_SETTINGS.sections).filter(([, value]) => value).map(([key]) => key);
-    expect(on).toEqual(['video1', 'video2']);
-    // Settings saved before this switch panel existed still parse with every extra block OFF.
-    expect(parseHomeSettings(JSON.stringify({ showLocation: true, showJobs: true })).sections.areaBox).toBe(false);
-    expect(parseHomeSettings(JSON.stringify({ sections: { routeSearch: true } })).sections).toMatchObject({ routeSearch: true, jobsOffer: false, video1: true });
-    expect(readFileSync('src/routes/_authenticated/admin.tsx', 'utf8')).toMatch(/<\/AdminFoldSearch>\s*<AdminHomeSections \/>/);
+  it('keeps the voice avatar code but OFF until the admin switches it ON', () => {
+    expect(DEFAULT_HOME_SETTINGS.showVoiceAvatar).toBe(false);
+    expect(parseHomeSettings(JSON.stringify({ showJobs: true })).showVoiceAvatar).toBe(false);
+    expect(parseHomeSettings(JSON.stringify({ showVoiceAvatar: true })).showVoiceAvatar).toBe(true);
+    expect(readFileSync('src/routes/_authenticated/admin-settings.tsx', 'utf8')).toContain("key: 'showVoiceAvatar'");
+    const home = readFileSync('src/routes/index.tsx', 'utf8');
+    expect(home).toContain('<BellJoin voiceSignup={homeSettings.showVoiceAvatar}');
+    expect(home).toContain('homeSettings.showVoiceAvatar ? <SafeSection name="home-ask"><HomeAsk /></SafeSection> : undefined');
   });
 
   it('stacks the quick buttons in a column under a black and gold search box', () => {

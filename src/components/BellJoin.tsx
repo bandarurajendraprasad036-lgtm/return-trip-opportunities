@@ -221,7 +221,9 @@ export function BellJoin({ children, redirectTo, voiceSignup = false, autoRing =
       {children ?? <Bell className="size-16" />}
     </Button>
     <p className="flex justify-center"><BellLiveBadge /></p>
-    <h2 className="bell-title text-balance px-3 py-1 text-center font-extrabold text-gold">ఏది కావాలన్నా నన్ను అడుగు</h2>
+    {voiceSignup
+      ? <h2 className="bell-title text-balance px-3 py-1 text-center font-extrabold text-gold">ఏది కావాలన్నా నన్ను అడుగు</h2>
+      : <p className="text-center text-2xl font-extrabold text-gold">ఏది కావాలన్నా గంట కొట్టు</p>}
     {belowTitle ?? (competitionOn && <p className="text-pretty px-2 text-center text-base font-bold leading-relaxed">{BELL_VOTE_NOTICE}</p>)}
     {actionRow && <div className="home-action-row" aria-label="గంట కింద ఎంపికలు">
       <Button variant="outline" className={`home-action ${touched || homeRung ? '' : 'homeRow-reminder'}`} onClick={() => void click()}><Bell className="size-5" /><span>గంట కొట్టండి</span></Button>

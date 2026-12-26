@@ -152,18 +152,18 @@ describe('official photos are only for Gayatri One information', () => {
 describe('home page wiring', () => {
   const home = readFileSync('src/routes/index.tsx', 'utf8');
   const bell = readFileSync('src/components/BellJoin.tsx', 'utf8');
-  it('home keeps only the compact scoreboard; competition cards moved to /competition', () => {
-    for (const removed of ['<AwardsBox', '<ReferralDhamaka', '<ReferralTop3Ticker', '<TopProfileBox', '<SharingImage']) expect(home).not.toContain(removed);
-    expect(home).toContain('<HomeScoreboard />');
+  it('home has the 24 Dec competition boxes again (shown only when the competition switch is ON)', () => {
+    for (const block of ['<AwardsBox', '<ReferralDhamaka', '<ReferralTop3Ticker', '<TopProfileBox', '<SharingImage']) expect(home).toContain(block);
+    expect(home).not.toContain('<HomeScoreboard />');
     expect(readFileSync('src/routes/competition.tsx', 'utf8')).toContain('<AwardsBox />');
   });
-  it('the home bell stays home, asks Allow for notifications + mic, then the avatar takes the details; avatar box first, then the 9 buttons', () => {
-    expect(home).toContain('<BellJoin voiceSignup ');
+  it('with the avatar switch ON the bell asks Allow for notifications + mic, then the avatar takes the details; avatar box first, then the 9 buttons', () => {
+    expect(home).toContain('<BellJoin voiceSignup={homeSettings.showVoiceAvatar}');
     expect(home).not.toContain('redirectTo="/competition"');
-    expect(home).toContain('belowTitle={<SafeSection name="home-ask"><HomeAsk /></SafeSection>}');
     expect(bell).toContain('navigator.mediaDevices.getUserMedia({ audio: true })');
     expect(bell).toContain('window.dispatchEvent(new Event(BELL_SIGNUP_EVENT))');
     expect(bell).toContain('ఏది కావాలన్నా నన్ను అడుగు');
+    expect(bell).toContain('ఏది కావాలన్నా గంట కొట్టు');
     const ask = readFileSync('src/components/HomeAsk.tsx', 'utf8');
     expect(ask.indexOf('<FamilyAvatarCard start={start} />')).toBeGreaterThan(-1);
     expect(ask.indexOf('<FamilyAvatarCard')).toBeLessThan(ask.indexOf('QUICK_PILLS.map'));
@@ -174,7 +174,8 @@ describe('home page wiring', () => {
     expect(card).toContain('అవును, సరైనది');
     expect(card).not.toContain('Allow mic');
     expect(card).toContain('🎙️ మాట్లాడటానికి కింది బాక్స్ నొక్కి కీబోర్డు మైక్ వాడండి — లేదా టైప్ చేసి అడగండి');
-    expect(home).toContain('<InstallPill />');
+    // 24 Dec header: admin chat on the left, WhatsApp chat on the right.
+    expect(home).toContain('<WhatsAppPill />');
     // Photo and voice choices only for admins.
     expect(card).toContain('{isAdmin && <button type="button" onClick={() => setPhotoOpen(true)}');
     expect(card).toContain('{isAdmin && <div role="radiogroup"');

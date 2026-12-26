@@ -1,8 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Download, MessageCircle, Phone } from 'lucide-react';
-import { toast } from 'sonner';
-import { isStandalone, promptInstall, useInstallPrompt } from '@/lib/install-prompt';
-import { safeLocal } from '@/lib/safe-storage';
+import { useState } from 'react';
+import { Headset, MessageCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ADMIN_WHATSAPP } from '@/components/AboutDialog';
 import { AssistantDialog } from '@/components/AssistantDialog';
@@ -22,35 +19,11 @@ export function AssistantPill() {
   const [open, setOpen] = useState(false);
   return <>
     <Button type="button" variant="outline" className={PILL} aria-label="నిర్వాహకుడితో మాట్లాడండి" onClick={() => setOpen(true)}>
-      <Phone className="size-4 shrink-0" aria-hidden="true" />
+      <Headset className="size-4 shrink-0" aria-hidden="true" />
       <TwoLines first="నిర్వాహకుడితో" second="మాట్లాడండి" />
     </Button>
     <AssistantDialog open={open} onOpenChange={setOpen} />
   </>;
-}
-
-/** Right of the bell: one touch opens the browser's own "Install" pop-up; pulses gently until the app is on the phone. */
-export function InstallPill() {
-  const prompt = useInstallPrompt();
-  const [installed, setInstalled] = useState(false);
-  useEffect(() => {
-    setInstalled(isStandalone() || safeLocal.getItem('gayatri-installed-confirmed') === '1');
-    const done = () => setInstalled(true);
-    window.addEventListener('appinstalled', done);
-    return () => window.removeEventListener('appinstalled', done);
-  }, []);
-  const install = async () => {
-    if (installed && isStandalone()) { toast.info('గాయత్రి వన్ యాప్ ఇప్పటికే మీ ఫోన్‌లో ఉంది'); return; }
-    const outcome = await promptInstall();
-    if (outcome === 'accepted') { setInstalled(true); toast.success('గాయత్రి వన్ మీ హోమ్ స్క్రీన్‌పై వస్తోంది'); }
-    else if (outcome === 'unavailable' && /iPad|iPhone|iPod/.test(navigator.userAgent)) toast.info('Share నొక్కి “Add to Home Screen” ఎంచుకోండి');
-    else if (outcome === 'unavailable') toast.info(installed ? 'గాయత్రి వన్ యాప్ ఇప్పటికే మీ ఫోన్‌లో ఉంది' : 'యాప్ సిద్ధమవుతోంది — కొద్ది సెకన్లలో మళ్ళీ టచ్ చేయండి');
-  };
-  return <Button type="button" variant="outline" onClick={() => void install()} data-ready={prompt ? 'true' : 'false'}
-    aria-label="యాప్ డౌన్‌లోడ్ · Download app" className={`${PILL} ${installed ? '' : 'install-pulse'}`}>
-    <Download className="size-4 shrink-0" aria-hidden="true" />
-    <TwoLines first="యాప్" second="డౌన్‌లోడ్" />
-  </Button>;
 }
 
 export function WhatsAppPill() {
