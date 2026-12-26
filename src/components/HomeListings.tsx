@@ -18,6 +18,7 @@ import { useCurrentArea } from '@/lib/use-current-area';
 import type { HomeSettings } from '@/lib/home-settings';
 import { ServiceDirectory } from '@/components/ServiceDirectory';
 import { HomeServiceCategories } from '@/components/HomeServiceCategories';
+import { useLocalRadius, withinLocalRadius } from '@/lib/use-local-radius';
 import { requireHomeBell, useHomeBellRung } from '@/lib/home-bell';
 import { BellBoardLink } from '@/components/BellBoardLink';
 import { rememberAreaIfEmpty, useMasterArea } from '@/lib/master-area';
@@ -122,7 +123,11 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
 
   const { data: alongRoute } = useAlongRoute(route.from, route.to, route.date ?? '', { from: route.fromPoint, to: route.toPoint });
 
-  const vehicleRows = homeVehicleResults(posts, { from: route.from, to: route.to, area: '', date: route.date, alongRoute }, today, vehicleSection);
+  const sectionRows = homeVehicleResults(posts, { from: route.from, to: route.to, area: '', date: route.date, alongRoute }, today, vehicleSection);
+  // Local goods and local cars: only vehicles based within 20 km of the searched town.
+  const localSection = vehicleSection === 'local' || vehicleSection === 'cars';
+  const { data: nearTowns } = useLocalRadius(route.from, sectionRows.map(post => post.from_place ?? ''), localSection);
+  const vehicleRows = localSection ? withinLocalRadius(sectionRows, route.from, nearTowns) : sectionRows;
   // Every section at once for the list under the route map, each vehicle once.
   const availableVehicles = searched
     ? [...new Map(vehicleSections.flatMap(section => homeVehicleResults(posts, { from: route.from, to: route.to, area: '', date: route.date, alongRoute }, today, section.key)).map(post => [post.id, post])).values()]
