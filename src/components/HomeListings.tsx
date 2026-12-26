@@ -17,6 +17,7 @@ import type { Coordinates } from '@/lib/india-places';
 import { useCurrentArea } from '@/lib/use-current-area';
 import type { HomeSettings } from '@/lib/home-settings';
 import { ServiceDirectory } from '@/components/ServiceDirectory';
+import { HomeServiceCategories } from '@/components/HomeServiceCategories';
 import { requireHomeBell, useHomeBellRung } from '@/lib/home-bell';
 import { BellBoardLink } from '@/components/BellBoardLink';
 import { rememberAreaIfEmpty, useMasterArea } from '@/lib/master-area';
@@ -422,6 +423,7 @@ export function HomeListings({ today, settings }: { today: string; settings: Hom
               <BellBoardLink section="service-wanted" />
             </div>
           </div>
+          <HomeServiceCategories />
         </section>
       )}
     </>
