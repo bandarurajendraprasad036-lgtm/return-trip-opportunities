@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { startCall } from '@/components/CallManager';
+import { AdminMemberProfile } from '@/components/AdminMemberProfile';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
 
@@ -111,6 +112,7 @@ export function AdminMemberContacts() {
               {row.blocked ? <CircleCheck aria-hidden="true" /> : <Ban aria-hidden="true" />}{row.blocked ? 'అన్‌బ్లాక్' : 'బ్లాక్'}
             </Button>
           </div>
+          <AdminMemberProfile userId={row.id} />
         </li>)}
       </ul>
     </div>}
