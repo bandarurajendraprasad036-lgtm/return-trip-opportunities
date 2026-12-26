@@ -4,7 +4,7 @@ import { BellRing, ChevronDown, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { SignedImg } from '@/components/SignedImg';
-import { VideoCallButton } from '@/components/VideoCallButton';
+import { ContactActions } from '@/components/ContactActions';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -115,7 +115,8 @@ export function AdminBellNotifications() {
         const name = row.full_name.trim() || digits || 'పేరు లేదు';
         const booked = tripDateLabel(row.trip_date);
         const checkboxId = `${id}-${row.kind}-${row.id}`;
-        return <article key={key} className="flex items-center gap-3 rounded-md border p-2">
+        return <article key={key} className="flex flex-col gap-2 rounded-md border p-2">
+          <div className="flex items-center gap-3">
           <Checkbox id={checkboxId} checked={selected.has(key)} disabled={busy} onCheckedChange={on => toggle(key, on === true)}
             aria-label={`${name} ఎంచుకోండి`} className="size-5" />
           {row.photo ? <SignedImg src={row.photo} alt="" className="size-12 shrink-0 rounded-full border-2 border-primary object-cover" /> : <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-primary text-xl font-bold text-primary-foreground">{(name[0] ?? '?').toUpperCase()}</span>}
@@ -126,11 +127,12 @@ export function AdminBellNotifications() {
             {booked && <span className="block text-sm font-bold text-primary">బుకింగ్ తేదీ: {booked}</span>}
             <span className="block text-xs text-muted-foreground">{bellDateTime(row.rang_at)}</span>
           </span>
-          <VideoCallButton peer={row.actor_id} name={name} />
           <Button type="button" variant="outline" size="icon" className="size-11 shrink-0" disabled={busy}
             aria-label={`${name} గంట డిలీట్ చేయండి`} onClick={() => setPending({ mode: 'some', keys: [key] })}>
             <Trash2 aria-hidden="true" />
           </Button>
+          </div>
+          <ContactActions peer={row.actor_id} phone={digits} name={name} />
         </article>;
       })}
     </div>}

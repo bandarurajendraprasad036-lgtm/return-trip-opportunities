@@ -1,7 +1,7 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 // The `.js` extension is required: Vercel runs these functions as plain ES modules.
-import { ADMIN_ALERT_PHONE, bulkKeys, hiReplyText, mainThenBulkKeys, readTemplates, sendAllRotating, sendWithFailover, type Templates } from './_whatsapp-config.js';
+import { ADMIN_ALERT_PHONE, bulkKeys, mainThenBulkKeys, readTemplates, sendAllRotating, sendWithFailover, type Templates } from './_whatsapp-config.js';
 
 const WASENDER_ENDPOINT = 'https://www.wasenderapi.com' + '/api/send-message';
 // Each request sends a small chunk so it finishes well inside the function timeout; clients loop for more.
@@ -44,11 +44,10 @@ const CONTACT_MESSAGE =
 export const VIRAL_INVITE_MESSAGE =
   'నమస్తే! మన మంచిర్యాల లోకల్ సేవల యాప్ గాయత్రి వన్ (www.gayatrione.com) లో మీ మిత్రులు మిమ్మల్ని ఆహ్వానించారు. రిటర్న్ గూడ్స్ వెహికల్స్, జాబ్స్, ప్లంబర్ & ఎలక్ట్రీషియన్ సేవల కోసం ఇప్పుడే గంట కొట్టి జాయిన్ అవ్వండి!';
 
-export const OTP_HI_HINT = 'వివరాల కోసం Hi అని రిప్లై ఇవ్వండి.';
+export const OTP_HI_HINT = 'గాయత్రి వన్ (Gayatri One) కి స్వాగతం! పూర్తి వివరాల కోసం Hi అని రిప్లై ఇవ్వండి';
 
-/** The code first; below it the full Welcome Menu when the admin switched it on, otherwise just "reply Hi". */
-export const otpMessage = (code: string, templates: Templates = {}) =>
-  `గాయత్రి వన్ లాగిన్ కోడ్: ${code}\nYour Gayatri One login code is ${code}. It expires in 5 minutes. Do not share it with anyone.\n\n${templates.otpWithMenu ? hiReplyText(templates) : OTP_HI_HINT}`;
+/** Only the code and one short welcome line; the menu and guides go out only when the member replies "Hi". */
+export const otpMessage = (code: string, _templates: Templates = {}) => `గాయత్రి వన్ లాగిన్ కోడ్: ${code}\n\n${OTP_HI_HINT}`;
 
 type SendResult = { phone: string; ok: boolean; error?: string };
 

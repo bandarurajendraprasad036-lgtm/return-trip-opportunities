@@ -4,7 +4,6 @@ import { MessageSquareText, Pencil, Plus, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
@@ -43,7 +42,6 @@ export function AdminWhatsAppWelcomeMenu() {
   const saved = useQuery({ queryKey: WELCOME_MENU_QUERY, enabled: !!me?.isAdmin, queryFn: readTemplates });
 
   const custom = saved.data?.hiReply?.trim() ?? '';
-  const otpWithMenu = !!saved.data?.otpWithMenu;
 
   const store = async (patch: Partial<WhatsAppTemplates>, done: string) => {
     setBusy(true);
@@ -74,16 +72,9 @@ export function AdminWhatsAppWelcomeMenu() {
     {saved.isError && <p role="alert">సెట్టింగ్ రాలేదు</p>}
 
     {saved.data && <>
-      <div className="flex items-start justify-between gap-3 rounded-lg border p-3">
-        <Label htmlFor={`${id}-otp`} className="flex flex-col gap-1">
-          <span className="text-base font-bold">OTP తో పాటు ఈ పూర్తి Welcome Menu కూడా పంపండి</span>
-          <span className="text-sm font-normal leading-relaxed text-muted-foreground">
-            {otpWithMenu ? 'ON: OTP కింద ఈ పూర్తి మెనూ వెళ్తుంది.' : 'OFF: OTP + "వివరాల కోసం Hi అని రిప్లై ఇవ్వండి" మాత్రమే వెళ్తుంది.'}
-          </span>
-        </Label>
-        <Switch id={`${id}-otp`} checked={otpWithMenu} disabled={busy}
-          onCheckedChange={on => void store({ otpWithMenu: on }, on ? 'OTP తో మెనూ: ON' : 'OTP తో మెనూ: OFF')} />
-      </div>
+      <p className="rounded-lg border p-3 text-sm leading-relaxed">
+        OTP మెసేజ్‌లో కోడ్ మరియు &quot;గాయత్రి వన్ (Gayatri One) కి స్వాగతం! పూర్తి వివరాల కోసం Hi అని రిప్లై ఇవ్వండి&quot; అనే లైన్ మాత్రమే వెళ్తుంది. ఈ మెనూ యూజర్ Hi అని రిప్లై ఇచ్చినప్పుడే వెళ్తుంది.
+      </p>
 
       {draft === null ? <div className="flex flex-col gap-3">
         <p className="flex flex-wrap items-center gap-2 text-sm font-bold">

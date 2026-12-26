@@ -24,5 +24,5 @@ export function MyPhoneVerification({ purpose = 'register', onDone }: { purpose?
     <BadgeCheck className="size-5" aria-hidden="true" />+91 {phone.slice(-10)} ధృవీకరించబడింది · Verified
   </p>;
   return <WhatsAppOtp mode="verify" initialPhone={phone} onDone={onDone}
-    title={phone ? 'మీ మొబైల్ నంబర్‌ను WhatsApp కోడ్‌తో ధృవీకరించండి' : 'మీ మొబైల్ నంబర్ ఇవ్వండి (WhatsApp కోడ్‌తో ధృవీకరణ)'} />;
+    title={phone ? 'మీ నంబర్‌కు WhatsApp కోడ్ పంపి ధృవీకరించండి' : 'మీ మొబైల్ నంబర్ ఇవ్వండి (WhatsApp కోడ్‌తో ధృవీకరణ)'} />;
 }

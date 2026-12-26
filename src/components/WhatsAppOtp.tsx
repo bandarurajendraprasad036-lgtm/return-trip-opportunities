@@ -22,6 +22,8 @@ export function WhatsAppOtp({ onDone, onDeliveryFailed, mode = 'login', initialP
   const qc = useQueryClient();
   const id = `wa${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const [phone, setPhone] = useState(() => initialPhone.replace(/\D/g, '').slice(-10));
+  // A signed-in member's saved number is never typed again: it is shown and the code goes straight to it.
+  const knownPhone = mode === 'verify' && /^[6-9]\d{9}$/.test(initialPhone.replace(/\D/g, '').slice(-10));
   // Opened from a WhatsApp setup link: the number is filled in (after hydration); the code still proves it.
   useEffect(() => { if (mode === 'login') setPhone(current => current || savedSetupPhone()); }, [mode]);
   const [code, setCode] = useState('');
@@ -73,14 +75,16 @@ export function WhatsAppOtp({ onDone, onDeliveryFailed, mode = 'login', initialP
 
   return <form className="flex flex-col gap-3 rounded-lg border p-3" onSubmit={event => { event.preventDefault(); void (sent ? confirm() : send()); }}>
     <p className="font-bold text-gold">{title ?? (mode === 'verify' ? 'WhatsApp కోడ్‌తో మీ నంబర్ ధృవీకరించండి · Verify on WhatsApp' : 'WhatsApp కోడ్‌తో లాగిన్ · WhatsApp OTP')}</p>
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={`${id}-phone`}>WhatsApp నంబర్ · WhatsApp number</Label>
-      <div className="flex items-center gap-2">
-        <span className="text-base" aria-hidden="true">+91</span>
-        <Input id={`${id}-phone`} type="tel" inputMode="numeric" autoComplete="tel-national" value={phone} maxLength={10} disabled={busy || sent}
-          onChange={event => { setPhone(event.target.value.replace(/\D/g, '').slice(0, 10)); setError(''); }} className="h-12 text-lg" placeholder="9XXXXXXXXX" />
-      </div>
-    </div>
+    {knownPhone
+      ? <p className="text-base">మీ నంబర్: <span translate="no" className="font-bold">+91 {phone}</span></p>
+      : <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`${id}-phone`}>WhatsApp నంబర్ · WhatsApp number</Label>
+        <div className="flex items-center gap-2">
+          <span className="text-base" aria-hidden="true">+91</span>
+          <Input id={`${id}-phone`} type="tel" inputMode="numeric" autoComplete="tel-national" value={phone} maxLength={10} disabled={busy || sent}
+            onChange={event => { setPhone(event.target.value.replace(/\D/g, '').slice(0, 10)); setError(''); }} className="h-12 text-lg" placeholder="9XXXXXXXXX" />
+        </div>
+      </div>}
     {sent && <div className="flex flex-col gap-1.5">
       <Label htmlFor={`${id}-code`}>WhatsApp కోడ్ · 6-digit code</Label>
       <Input id={`${id}-code`} inputMode="numeric" autoComplete="one-time-code" value={code} maxLength={6} disabled={busy} autoFocus
@@ -95,7 +99,7 @@ export function WhatsAppOtp({ onDone, onDeliveryFailed, mode = 'login', initialP
     </Button>
     {sent && <div className="flex flex-wrap gap-2">
       <Button type="button" variant="ghost" disabled={busy} onClick={() => void send()}>కోడ్ మళ్ళీ పంపండి</Button>
-      <Button type="button" variant="ghost" disabled={busy} onClick={() => { setSent(false); setCode(''); setError(''); }}>నంబర్ మార్చండి</Button>
+      {!knownPhone && <Button type="button" variant="ghost" disabled={busy} onClick={() => { setSent(false); setCode(''); setError(''); }}>నంబర్ మార్చండి</Button>}
     </div>}
     {error && <p role="alert" className="rounded-md border border-destructive p-2 text-sm leading-relaxed">{error}</p>}
   </form>;

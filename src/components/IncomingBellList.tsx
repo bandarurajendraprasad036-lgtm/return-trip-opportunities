@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { SignedImg } from '@/components/SignedImg';
 import { useHydrated, useNavigate, useRouterState } from '@tanstack/react-router';
-import { BellRing, MessageCircle, MessageSquare, Phone, Trash2, Video } from 'lucide-react';
-import { startCall } from '@/components/CallManager';
+import { BellRing, Trash2 } from 'lucide-react';
+import { ContactActions } from '@/components/ContactActions';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -55,11 +55,6 @@ export function IncomingBellList({ section, post, hideEmpty = false }: { section
     if (result.error || !pair) { toast.error('సంభాషణ తెరుచుకోలేదు. మళ్లీ ప్రయత్నించండి'); return; }
     await nav({ to: '/chat/$userId', params: { userId: pair.other_id }, search: { post: source === 'free' ? undefined : pair.post_id ?? undefined } });
   }
-  async function videoCall(other: string) {
-    const allowed = await supabase.rpc('can_call_member', { _other: other });
-    if (allowed.data === true) startCall(other, true);
-    else toast.info('యాప్‌లో వీడియో కాల్స్ ₹749 ప్లాన్‌లో ఉంటాయి. ముందు చాట్ తెరిచి మాట్లాడండి.');
-  }
   // An empty list is noise for the owner; show the section only once someone has rung.
   if (!isPending && !isError && !rows.length) return null;
   return <section data-subscription-exempt className="space-y-3 border-y py-4" aria-label="మీ ప్రకటనకు గంట కొట్టిన వాళ్ళు">
@@ -70,15 +65,12 @@ export function IncomingBellList({ section, post, hideEmpty = false }: { section
       const canDial = digits.length === 10;
       const dateTime = bellDateTime(row.rang_at);
       const tripDate = tripDateLabel(row.trip_date);
-      return <div key={`${row.source}-${row.id}`} className="flex min-h-20 w-full items-center gap-2 rounded-md border border-primary p-2">
+      return <div key={`${row.source}-${row.id}`} className="flex w-full flex-col gap-2 rounded-md border border-primary p-2">
+        <div className="flex min-h-16 w-full items-center gap-2">
         {row.photo ? <SignedImg src={row.photo} alt="" className="size-16 shrink-0 rounded-full border-2 border-primary object-cover" /> : <span aria-hidden className="flex size-16 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-primary text-3xl font-bold text-primary-foreground">{(name[0] ?? '?').toUpperCase()}</span>}
         <span className="min-w-0 flex-1 break-words" translate="no"><span className="block text-xl font-bold leading-tight">{name}</span>{digits && name !== digits && <span className="block text-lg font-semibold">{digits}</span>}<span className="block text-sm">{row.need} · {displayBellArea(section, row.area)}</span>{tripDate && <span className="block text-base font-bold text-primary">బుకింగ్ తేదీ · Booked for: <time dateTime={row.trip_date ?? undefined}>{tripDate}</time></span>}{dateTime ? <span className="block text-xs text-muted-foreground">గంట కొట్టిన సమయం: <time dateTime={row.rang_at ?? undefined}>{dateTime}</time></span> : <span className="block text-sm">గంట కొట్టిన సమయం అందుబాటులో లేదు</span>}</span>
-        <div className="grid shrink-0 grid-cols-2 items-center gap-1 sm:flex">
-          <Button size="icon" className="size-11 [&_svg]:size-6" aria-label={`${name} తో చాట్`} onClick={() => void open(row.id, row.source, row.other_id, row.can_delete)}><MessageCircle className="size-6" /></Button>
-          {canDial ? <Button asChild size="icon" variant="outline" className="size-11 [&_svg]:size-6"><a href={`https://wa.me/91${digits}`} target="_blank" rel="noopener noreferrer" aria-label={`${name} కు వాట్సాప్ సందేశం`} title="వాట్సాప్ సందేశం"><MessageSquare className="size-6" /></a></Button> : <Button size="icon" variant="outline" className="size-11 [&_svg]:size-6" disabled aria-label="వాట్సాప్ కోసం నంబర్ లేదు"><MessageSquare className="size-6" /></Button>}
+        <div className="flex shrink-0 flex-col items-center gap-1">
           <span role="img" aria-label="గంట కొట్టారు" className="flex size-11 items-center justify-center rounded-md border border-primary text-primary"><BellRing className="size-6" /></span>
-          {canDial ? <Button asChild size="icon" variant="outline" className="size-11 [&_svg]:size-6"><a href={`tel:+91${digits}`} aria-label={`ఫోన్ ${digits}`}><Phone className="size-6" /></a></Button> : <Button size="icon" variant="outline" className="size-11 [&_svg]:size-6" disabled aria-label="ఫోన్ నంబర్ లేదు"><Phone className="size-6" /></Button>}
-          {row.other_id && row.other_id !== me?.id && <Button size="icon" variant="outline" className="size-11 [&_svg]:size-6" aria-label={`${name} కు వీడియో కాల్`} title="వీడియో కాల్" onClick={() => void videoCall(row.other_id)}><Video className="size-6" /></Button>}
           {row.can_delete && me?.isAdmin && onAdminPage && <Button size="icon" variant="ghost" className="size-11" aria-label="గంట వివరాలు తొలగించండి" title="గంట వివరాలు తొలగించండి" onClick={async () => {
             if (!window.confirm('ఈ గంట వివరాలను మీ ఖాతా నుంచి తొలగించాలా?')) return;
             const r = await supabase.rpc('dismiss_incoming_bell', { _id: row.id, _source: row.source, _section: section, ...(post ? { _post: post } : {}) });
@@ -86,6 +78,8 @@ export function IncomingBellList({ section, post, hideEmpty = false }: { section
             await qc.invalidateQueries({ queryKey: ['incoming-bells'] });
           }}><Trash2 /></Button>}
         </div>
+        </div>
+        <ContactActions peer={row.other_id} phone={canDial ? digits : null} name={name} onChat={() => void open(row.id, row.source, row.other_id, row.can_delete)} />
       </div>;
     })}
   </section>;
