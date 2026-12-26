@@ -1,5 +1,6 @@
 import { findPlaces, normalizePlace, placeShards, type Coordinates, type PlaceRow } from '@/lib/india-places';
 import { hasTelugu, teluguToLatin } from '@/lib/telugu-latin';
+import { fixedPlacePoint } from '@/lib/fixed-place-points';
 
 // Our own bundled village list (public/places); shard files are cached for instant repeat searches.
 const shardCache = new Map<string, Promise<PlaceRow[] | null>>();
@@ -86,6 +87,8 @@ export function placePoint(name: string): Promise<Coordinates | null> {
   let hit = pointCache.get(key);
   if (!hit) {
     hit = (async () => {
+      const fixed = fixedPlacePoint(name);
+      if (fixed) return fixed;
       const clean = name.trim();
       const first = clean.split(/[,\s]+/).find(Boolean) ?? '';
       const tries = [clean, first];

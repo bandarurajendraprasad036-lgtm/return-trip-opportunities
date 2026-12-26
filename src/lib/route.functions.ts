@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { hasTelugu, teluguToLatin } from '@/lib/telugu-latin';
+import { fixedPlacePoint } from '@/lib/fixed-place-points';
 
 // Free OpenStreetMap services: Nominatim for place names, the public OSRM server for road routes.
 const USER_AGENT = 'GayatriOne/1.0 (+https://gayatrione.com)';
@@ -61,14 +62,16 @@ const NEAR_DEGREES = 1;
  * Many towns share a name ("Srirampur" is also near Kolkata). The second town is looked up near the first
  * one; only when nothing of that name is nearby does the all-India result count.
  */
-async function geocodeNear(name: string, near: RoutePoint | null): Promise<RoutePoint | null> {
+async function geocodeNear(name: string, near: RoutePoint | null, hint?: RoutePoint | null): Promise<RoutePoint | null> {
+  const fixed = fixedPlacePoint(name);
+  if (fixed) return fixed;
   if (near) {
     for (const spelling of nearSpellings(name)) {
-      const nearby = await geocodeOnce(spelling, near);
+      const nearby = await geocodeOnce(spelling, near).catch(() => null);
       if (nearby) return nearby;
     }
   }
-  return geocode(name);
+  return hint ?? geocode(name);
 }
 
 /** "శ్రీరాంపూర్" → shrirampur, srirampur, sirampur: map data uses the simpler English spellings. */
@@ -115,11 +118,13 @@ export const getRoute = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => input.parse(data))
   .handler(async ({ data }): Promise<RouteResult | null> => {
     const saved = data.postId ? await postPoints(data.postId) : null;
-    const fromKnown = data.fromPoint ?? saved?.from ?? data.fromHint ?? null;
-    const toKnown = data.toPoint ?? saved?.to ?? data.toHint ?? null;
-    // A town without a point is looked up near the other town ("Srirampur" next to Mancherial, not Kolkata).
-    const from = fromKnown ?? (toKnown ? await geocodeNear(data.from, toKnown) : await geocode(data.from));
-    const to = toKnown ?? await geocodeNear(data.to, from);
+    // Picked points and fixed local towns are certain; the browser's hint is only a guess from the bundled list.
+    const fromKnown = data.fromPoint ?? saved?.from ?? fixedPlacePoint(data.from);
+    const toKnown = data.toPoint ?? saved?.to ?? fixedPlacePoint(data.to);
+    // A town without a certain point is looked up near the other town first ("Srirampur" next to Mancherial,
+    // not the Peddapalli or Maharashtra one); the hint is used only when nothing of that name is nearby.
+    const from = fromKnown ?? (toKnown ? await geocodeNear(data.from, toKnown, data.fromHint) : data.fromHint ?? await geocode(data.from));
+    const to = toKnown ?? await geocodeNear(data.to, from, data.toHint);
     if (!from || !to) return null;
     const key = [from.latitude, from.longitude, to.latitude, to.longitude].map(value => value.toFixed(4)).join(',');
     if (routeCache.has(key)) return routeCache.get(key) ?? null;
