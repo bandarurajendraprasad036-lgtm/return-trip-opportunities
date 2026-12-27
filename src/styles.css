@@ -61,6 +61,8 @@
   --color-destructive: var(--destructive);
   --color-payment-warning: var(--payment-warning);
   --color-scanner-paper: var(--scanner-paper);
+  --color-paper-ink: var(--paper-ink);
+  --color-paper-accent: var(--paper-accent);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-success: var(--success);
@@ -147,6 +149,9 @@
   --destructive: var(--alert);
   --payment-warning: #ff6a65;
   --scanner-paper: #ffffff;
+  /* Biodata paper: dark ink and a deep temple-gold for headings, readable when printed in black and white. */
+  --paper-ink: #1c1710;
+  --paper-accent: #7a5200;
   --destructive-foreground: var(--alert-foreground);
   --success: var(--live);
   --success-foreground: var(--royal);
@@ -215,6 +220,17 @@ body { color-scheme: dark; letter-spacing: 0; }
 .home-temple-trigger { display: block; width: min(100%, 22rem); height: auto; margin: 1rem auto 0; padding: 0; background: var(--royal); border-radius: 0; border: 0; box-shadow: none; }
 .home-temple-trigger:hover, .home-temple-trigger:active { background: var(--royal); }
 .home-engraved-bell { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
+/* The bell hangs from the language button: its ring touches the button's lower edge and it sways from there. */
+.home-bell-swing { display: block; transform-origin: 50% 0; animation: bell-sway 3.2s ease-in-out infinite; }
+@keyframes bell-sway { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+.horoscope-glow { box-shadow: 0 0 14px color-mix(in oklab, var(--destructive) 70%, transparent); }
+@media (prefers-reduced-motion: reduce) { .home-bell-swing { animation: none; } }
+@media print {
+  body * { visibility: hidden; }
+  .biodata-print, .biodata-print * { visibility: visible; }
+  .biodata-print { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0; }
+  .biodata-sheet { min-height: 100vh; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
 .home-market-section { padding: 1rem 0; border-top: 2px solid var(--gold); }
 .home-section-title { display:flex; gap:.5rem; align-items:center; font-size: 1.125rem; font-weight:700; }
 .home-section-title svg { width:1.25rem; flex-shrink:0; }

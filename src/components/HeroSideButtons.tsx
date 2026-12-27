@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Headset, MessageCircle } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { FileText, Headset, MessageCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ADMIN_WHATSAPP } from '@/components/AboutDialog';
 import { AssistantDialog } from '@/components/AssistantDialog';
 import { translateText, useLanguage } from '@/lib/language';
 
-const PILL = 'h-auto min-h-12 gap-1.5 rounded-full bg-royal px-2.5 py-1.5 text-left text-xs font-bold leading-tight';
+const PILL = 'h-auto min-h-12 max-w-full gap-1.5 whitespace-normal rounded-full bg-royal px-2.5 py-1.5 text-left text-xs font-bold leading-tight';
 
 /** Telugu splits the label over two short lines; other languages show the translated full label. */
 function TwoLines({ first, second }: { first: string; second: string }) {
@@ -24,6 +25,17 @@ export function AssistantPill() {
     </Button>
     <AssistantDialog open={open} onOpenChange={setOpen} />
   </>;
+}
+
+/** Top-right: the free marriage / job biodata maker, with a small "ఉచితం" badge on top. */
+export function BiodataPill() {
+  return <Button asChild variant="outline" className={`${PILL} relative`}>
+    <Link to="/biodata" aria-label="పెళ్లి / జాబ్ బయోడేటా · ఉచితం">
+      <span className="absolute -top-2.5 right-2 rounded-full bg-gold px-2 py-0.5 text-xs font-extrabold leading-none text-royal">ఉచితం</span>
+      <FileText className="size-4 shrink-0" aria-hidden="true" />
+      <TwoLines first="పెళ్లి / జాబ్" second="బయోడేటా" />
+    </Link>
+  </Button>;
 }
 
 export function WhatsAppPill() {

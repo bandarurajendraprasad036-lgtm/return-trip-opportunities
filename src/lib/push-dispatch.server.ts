@@ -38,6 +38,8 @@ export async function dispatchPush() {
   const { sendLiveTripNotices } = await import('./live-notices.server');
   await sendLiveTripNotices(db).catch(error => console.error('live trip notices failed', error instanceof Error ? error.message : error));
   await sendPaymentReminders(db).catch(error => console.error('payment reminders failed', error instanceof Error ? error.message : error));
+  const { sendDailyPanchang } = await import('./panchang-notices.server');
+  await sendDailyPanchang(db).catch(error => console.error('daily panchang failed', error instanceof Error ? error.message : error));
   for (const job of ['dispatch_award_gap_notices', 'dispatch_award_daily_leader', 'dispatch_award_opportunity_notices'] as const) {
     const result = await db.rpc(job);
     if (result.error) await raiseAdminAlert(db, 'database', job, 'అవార్డు నోటిఫికేషన్ జాబ్ విఫలమైంది', `Award notice job ${job} failed`, result.error.message);
@@ -52,7 +54,7 @@ export async function dispatchPush() {
     const [device, prefs, notice, eligibility, sound] = await Promise.all([
       db.from('push_devices').select('token,sound_enabled').eq('id', row.device_id).maybeSingle(),
       db.from('notification_preferences').select('*').eq('user_id', row.user_id).maybeSingle(),
-      db.from('notifications').select('id,is_read,message,vehicle_bell,post_id,community_ask,community_ready').eq('id', row.notification_id).maybeSingle(),
+      db.from('notifications').select('id,is_read,message,vehicle_bell,post_id,community_ask,community_ready,daily_panchang').eq('id', row.notification_id).maybeSingle(),
       db.rpc('notification_delivery_allowed', { _user: row.user_id, _notice: row.notification_id }),
       db.rpc('notice_sound', { _notice: row.notification_id }),
     ]);
@@ -60,8 +62,11 @@ export async function dispatchPush() {
     // ₹749 owners always hear vehicle bells; ₹349 and others get a silent screen notice unless they chose sound.
     // "Your 3 numbers arrived" rings at any hour (no daytime window / quiet hours) unless the member switched alerts off.
     const numbersReady = Boolean(notice.data?.community_ready);
+    // The 5 AM tithi notice was asked for at that hour, so it skips the daytime window; sound follows the phone's choice.
     const policy = numbersReady
       ? { allowed: prefs.data?.enabled !== false, silent: false }
+      : notice.data?.daily_panchang
+      ? { allowed: prefs.data?.enabled !== false && prefs.data?.daily_panchang === true, silent: !(device.data?.sound_enabled ?? false) }
       : pushPolicy(new Date(), prefs.data, noticeSoundOn(sound.data, device.data?.sound_enabled ?? false));
     if (!eligibility.data || !device.data || !notice.data || !policy.allowed) {
       const skipped = await db.from('push_deliveries').update({ status: 'skipped', updated_at: new Date().toISOString() }).eq('id', row.id);

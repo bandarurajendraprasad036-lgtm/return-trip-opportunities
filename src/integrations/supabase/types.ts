@@ -2013,8 +2013,23 @@ export type Database = {
           },
         ]
       }
+      daily_panchang_log: {
+        Row: { created_at: string; day: string; user_id: string }
+        ComputedFields: never
+        Insert: { created_at?: string; day: string; user_id: string }
+        Update: { created_at?: string; day?: string; user_id?: string }
+        Relationships: []
+      }
+      horoscope_requests: {
+        Row: { access: string; attempts: number; birth_date: string; birth_place: string | null; birth_time: string | null; created_at: string; full_name: string; id: string; language: string; phone: string; price: number; rashi: string | null; report: string | null; screenshot_path: string | null; sent_at: string | null; status: string }
+        ComputedFields: never
+        Insert: { access: string; attempts?: number; birth_date: string; birth_place?: string | null; birth_time?: string | null; created_at?: string; full_name: string; id?: string; language?: string; phone: string; price: number; rashi?: string | null; report?: string | null; screenshot_path?: string | null; sent_at?: string | null; status?: string }
+        Update: { access?: string; attempts?: number; birth_date?: string; birth_place?: string | null; birth_time?: string | null; created_at?: string; full_name?: string; id?: string; language?: string; phone?: string; price?: number; rashi?: string | null; report?: string | null; screenshot_path?: string | null; sent_at?: string | null; status?: string }
+        Relationships: []
+      }
       notification_preferences: {
         Row: {
+          daily_panchang: boolean
           vehicle_bell_sound: boolean
           always_on: boolean
           daily_limit: number | null
@@ -2026,6 +2041,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          daily_panchang?: boolean
           vehicle_bell_sound?: boolean
           always_on?: boolean
           daily_limit?: number | null
@@ -2036,6 +2052,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          daily_panchang?: boolean
           vehicle_bell_sound?: boolean
           always_on?: boolean
           daily_limit?: number | null
@@ -2057,6 +2074,7 @@ export type Database = {
       }
       notifications: {
         Row: {
+          daily_panchang: boolean
           number_request: string | null
           admin_bell: boolean
           return_route_post: string | null
@@ -2079,6 +2097,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          daily_panchang?: boolean
           admin_bell?: boolean
           return_route_post?: string | null
           app_call_id?: string | null
@@ -2099,6 +2118,7 @@ export type Database = {
           vehicle_bell?: boolean
         }
         Update: {
+          daily_panchang?: boolean
           admin_bell?: boolean
           return_route_post?: string | null
           app_call_id?: string | null
@@ -4141,6 +4161,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      dispatch_daily_panchang: { Args: { _day: string; _message: string }; Returns: number }
       vehicle_owner_cards: { Args: { _posts: string[] }; Returns: { full_name: string; owner_id: string; phone: string; photo: string; post_id: string }[] }
       notice_sound: { Args: { _notice: string }; Returns: string }
       call_overrides_choices: { Args: { _call: string }; Returns: boolean }

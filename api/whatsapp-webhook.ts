@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { accountForMobile, supabaseAdmin, toIndianMobile } from './send-whatsapp.js';
 import { GUIDE_CHOICE, MENU_TITLES, REFERRAL_ASK, hiReplyText, isMenuChoice, mainThenBulkKeys, menuReplyText, paymentLinkText, readSecondSim, readTemplates, referralThanks, reportSessionStatus, replyKeys, sendWithFailover, vehicleGuideText, type MenuChoice, type SecondSim } from './_whatsapp-config.js';
 import { registerHelpText, registeredMessage } from './_onboarding.js';
+import { deliverWaitingHoroscope } from './_horoscope.js';
 import { ASK_NEED, NEED_LIMIT, helpFoundText, helpListedText, helpThanks, needQueuedText } from './_community-help.js';
 
 const YES_WORDS = new Set(['yes', 'yess', 'yes sir', 'ఎస్', 'అవును', 'అవునండి']);
@@ -325,6 +326,8 @@ export default async function handler(req: any, res: any) {
         const saved = await db.from('whatsapp_opt_outs').upsert({ phone: message.mobile }, { onConflict: 'phone', ignoreDuplicates: true });
         if (saved.error) throw saved.error;
         await db.from('help_suggestions').update({ status: 'declined', answered_at: new Date().toISOString() }).eq('phone', message.mobile).eq('status', 'pending');
+      } else if (await deliverWaitingHoroscope(db, message.mobile, reply)) {
+        // The "Hi" sent from the AI horoscope form: their report goes back instead of the menu.
       } else if (kind === 'yes' && await acceptHelp(db, message.mobile, reply)) {
         // Listed in village search.
       } else if (kind === 'referrals' && await saveHelpNumbers(db, message.mobile, message.text, reply)) {

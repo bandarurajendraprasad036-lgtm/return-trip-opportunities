@@ -15,6 +15,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdminLoginRouteImport } from './routes/admin-login'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as BellBoardRouteImport } from './routes/bell-board'
+import { Route as BiodataRouteImport } from './routes/biodata'
 import { Route as CompetitionRouteImport } from './routes/competition'
 import { Route as FeedRouteImport } from './routes/feed'
 import { Route as PaymentRouteImport } from './routes/payment'
@@ -75,6 +76,11 @@ const AuthRoute = AuthRouteImport.update({
 const BellBoardRoute = BellBoardRouteImport.update({
   id: '/bell-board',
   path: '/bell-board',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BiodataRoute = BiodataRouteImport.update({
+  id: '/biodata',
+  path: '/biodata',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CompetitionRoute = CompetitionRouteImport.update({
@@ -248,6 +254,7 @@ export interface FileRoutesByFullPath {
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
   '/bell-board': typeof BellBoardRoute
+  '/biodata': typeof BiodataRoute
   '/competition': typeof CompetitionRoute
   '/feed': typeof FeedRoute
   '/payment': typeof PaymentRoute
@@ -287,6 +294,7 @@ export interface FileRoutesByTo {
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
   '/bell-board': typeof BellBoardRoute
+  '/biodata': typeof BiodataRoute
   '/competition': typeof CompetitionRoute
   '/feed': typeof FeedRoute
   '/payment': typeof PaymentRoute
@@ -328,6 +336,7 @@ export interface FileRoutesById {
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
   '/bell-board': typeof BellBoardRoute
+  '/biodata': typeof BiodataRoute
   '/competition': typeof CompetitionRoute
   '/feed': typeof FeedRoute
   '/payment': typeof PaymentRoute
@@ -369,6 +378,7 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/auth'
     | '/bell-board'
+    | '/biodata'
     | '/competition'
     | '/feed'
     | '/payment'
@@ -408,6 +418,7 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/auth'
     | '/bell-board'
+    | '/biodata'
     | '/competition'
     | '/feed'
     | '/payment'
@@ -448,6 +459,7 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/auth'
     | '/bell-board'
+    | '/biodata'
     | '/competition'
     | '/feed'
     | '/payment'
@@ -489,6 +501,7 @@ export interface RootRouteChildren {
   AdminLoginRoute: typeof AdminLoginRoute
   AuthRoute: typeof AuthRoute
   BellBoardRoute: typeof BellBoardRoute
+  BiodataRoute: typeof BiodataRoute
   CompetitionRoute: typeof CompetitionRoute
   FeedRoute: typeof FeedRoute
   PaymentRoute: typeof PaymentRoute
@@ -553,6 +566,13 @@ declare module '@tanstack/react-router' {
       path: '/bell-board'
       fullPath: '/bell-board'
       preLoaderRoute: typeof BellBoardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/biodata': {
+      id: '/biodata'
+      path: '/biodata'
+      fullPath: '/biodata'
+      preLoaderRoute: typeof BiodataRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/competition': {
@@ -822,6 +842,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminLoginRoute: AdminLoginRoute,
   AuthRoute: AuthRoute,
   BellBoardRoute: BellBoardRoute,
+  BiodataRoute: BiodataRoute,
   CompetitionRoute: CompetitionRoute,
   FeedRoute: FeedRoute,
   PaymentRoute: PaymentRoute,

@@ -1,0 +1,36 @@
+import { useQuery } from '@tanstack/react-query';
+import { z } from 'zod';
+import { supabase } from '@/integrations/supabase/client';
+
+export const HOROSCOPE_OFFER_KEY = 'horoscope_offer';
+export const HOROSCOPE_WHATSAPP = 'https://wa.me/917032436036?text=Hi';
+
+/** Admin-set prices: ₹50 shown by default (Mancherial), ₹20 for the outside-town offer; optional uploaded QR image. */
+export const offerSchema = z.object({
+  local: z.coerce.number().int().min(0).max(10000).catch(50),
+  outside: z.coerce.number().int().min(0).max(10000).catch(20),
+  qr: z.string().max(1_500_000).catch(''),
+});
+export type HoroscopeOffer = z.infer<typeof offerSchema>;
+export const DEFAULT_OFFER: HoroscopeOffer = { local: 50, outside: 20, qr: '' };
+
+export function parseOffer(value: string | null | undefined): HoroscopeOffer {
+  try { return offerSchema.parse(JSON.parse(value ?? '{}')); } catch { return DEFAULT_OFFER; }
+}
+
+export function useHoroscopeOffer() {
+  return useQuery({
+    queryKey: ['horoscope-offer'],
+    queryFn: async () => {
+      const r = await supabase.from('app_settings').select('value').eq('key', HOROSCOPE_OFFER_KEY).maybeSingle();
+      if (r.error) throw r.error;
+      return parseOffer(r.data?.value);
+    },
+    staleTime: 60_000,
+  });
+}
+
+export const indianMobile = (value: string) => {
+  const digits = value.replace(/\D/g, '').replace(/^(?:91)?0?(?=[6-9]\d{9}$)/, '');
+  return /^[6-9]\d{9}$/.test(digits) ? digits : null;
+};
