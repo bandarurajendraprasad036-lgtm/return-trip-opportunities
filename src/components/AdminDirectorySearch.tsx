@@ -11,7 +11,7 @@ export type DirectoryNumber = { name: string; phone: string; category: string | 
 
 /**
  * Admin "Telephone Directory Search": village/area + optional category loads only that area's saved numbers,
- * which go into the send list below (Select All or one by one) for the WaSender auto-send.
+ * which go into the send list below (Select All or one by one) for the Authkey auto-send.
  */
 export function AdminDirectorySearch({ onFound }: { onFound: (rows: DirectoryNumber[]) => void }) {
   const id = useId();

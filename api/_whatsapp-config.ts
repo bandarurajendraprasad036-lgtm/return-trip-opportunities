@@ -1,61 +1,15 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 // The `.js` extension is required: Vercel runs these functions as plain ES modules.
-import { sendOne } from './send-whatsapp.js';
+import { readAuthkeyConfig, sendConversationText, sendNoticeWith, type NoticeKind, type SendResult } from './_authkey.js';
 
 /** Must stay in step with src/lib/whatsapp-settings.ts (admin screens) and public.saved_contacts. */
-export const BULK_SIMS_KEY = 'whatsapp_bulk_sims';
 export const TEMPLATES_KEY = 'whatsapp_templates';
-export const MAX_BULK_SIMS = 9;
 const SITE = 'https://www.gayatrione.com';
 const DEFAULT_VIDEO = 'https://youtube.com/shorts/2CyZUshmrrU?si=9qq3llD4CcI_Jr9r';
-const SEND_GAP_MS = 3000;
+// The official API has no per-SIM ban risk; a short gap only keeps a long list inside Authkey's rate limit.
+const SEND_GAP_MS = 300;
 
-const SESSION_DOWN = new Set(['disconnected', 'need_scan', 'need_passkey', 'logged_out', 'expired']);
-
-/** A WaSender SIM's login state: logged out / disconnected rings the admin (bell push + red banner), connected clears it. */
-export async function reportSessionStatus(db: SupabaseClient, simKey: string, which: string, status: string) {
-  const key = `whatsapp:session:${simKey}`;
-  const state = status.trim().toLowerCase();
-  if (state === 'connected') {
-    await db.from('admin_alerts').update({ resolved_at: new Date().toISOString() }).eq('dedupe_key', key).is('resolved_at', null).then(() => {}, () => {});
-    return;
-  }
-  if (!SESSION_DOWN.has(state)) return;
-  const phone = simKey === 'main' ? ` (${MAIN_SIM_PHONE})` : '';
-  await db.rpc('raise_admin_alert', {
-    _kind: 'whatsapp', _key: key,
-    _te: `⚠️ అలర్ట్: వాట్సాప్ API${phone} ${which} లాగౌట్ అయింది (${state}), వెంటనే చెక్ చేయండి.`,
-    _en: `Alert: WhatsApp API${phone} ${which} is ${state}. OTPs and replies are not going out. Check WaSender now.`,
-    _details: `status=${state} at=${new Date().toISOString()}`,
-  }).then(() => {}, error => console.error('[whatsapp] session alert failed', error instanceof Error ? error.message : error));
-}
-
-/** Asks WaSender for a SIM's login state; '' when WaSender cannot be reached (that alone is not a logout). */
-export async function fetchSessionStatus(apiKey: string): Promise<string> {
-  try {
-    const response = await fetch('https://www.wasenderapi.com/api/status', { headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(8000) });
-    if (response.status === 401 || response.status === 403) return 'logged_out';
-    const body = await response.json().catch(() => null) as { status?: unknown; data?: { status?: unknown } } | null;
-    return String(body?.status ?? body?.data?.status ?? '');
-  } catch { return ''; }
-}
-
-/** Every 15 minutes: the main SIM (7032436036) and SIM 2 are checked even when no one is logging in. */
-export async function checkSessions(db: SupabaseClient) {
-  const sims: [string, string, string | undefined][] = [['main', 'Main SIM', process.env['WASENDER_API_KEY']]];
-  const second = await readSecondSim(db).catch(() => null);
-  if (second) sims.push(['second', 'SIM 2', second.apiKey]);
-  const result: Record<string, string> = {};
-  for (const [simKey, which, apiKey] of sims) {
-    if (!apiKey) continue;
-    const status = await fetchSessionStatus(apiKey);
-    result[simKey] = status || 'unknown';
-    if (status) await reportSessionStatus(db, simKey, which, status);
-  }
-  return result;
-}
-
-/** The admin's number: payment help alerts go here (sent from a bulk SIM, since a SIM cannot message itself). */
+/** The admin's own number (direct chats and calls): payment help alerts go here from 917995799088. */
 export const ADMIN_ALERT_PHONE = '7032436036';
 
 /** Must stay in step with MENU_CHOICES in src/lib/whatsapp-settings.ts. */
@@ -163,88 +117,29 @@ export const REFERRAL_INVITE = `నమస్కారం! 🙏 మీకు త�
 
 (ఇవి వద్దంటే NO అని రిప్లై ఇవ్వండి — మళ్ళీ మెసేజ్ రాదు.)`;
 
-/** The saved bulk SIM keys (Admin Settings, SIM 2-10), without any fallback. */
-async function savedBulkKeys(db: SupabaseClient): Promise<string[]> {
-  const value = await readSetting(db, BULK_SIMS_KEY) as { keys?: unknown } | null;
-  return Array.isArray(value?.keys)
-    ? [...new Set(value!.keys.filter((key): key is string => typeof key === 'string').map(key => key.trim()).filter(key => key.length >= 10))].slice(0, MAX_BULK_SIMS)
-    : [];
+/** A message the app starts (not a reply): Authkey template 60026 (service) or 60025 (vehicle) with the text as {{1}}. */
+export async function sendNotice(db: SupabaseClient, mobile: string, text: string, kind: NoticeKind = 'service'): Promise<SendResult> {
+  return sendNoticeWith(await readAuthkeyConfig(db), mobile, text, kind);
 }
 
-/**
- * API keys of the bulk SIMs (SIM 2-10). Bulk campaigns and the 8 AM messages use only these, so the
- * Main Promotion SIM (WASENDER_API_KEY) stays free for OTPs, welcome messages and replies. With no bulk SIM
- * saved yet it falls back to the main key so nothing stops.
- */
-export async function bulkKeys(db: SupabaseClient): Promise<string[]> {
-  const keys = await savedBulkKeys(db);
-  if (keys.length) return keys;
-  const main = process.env['WASENDER_API_KEY'];
-  return main ? [main] : [];
-}
-
-/** Main SIM first, then SIM 2-10 in order: used for replies, OTPs and welcome messages. */
-export async function mainThenBulkKeys(db: SupabaseClient): Promise<string[]> {
-  const main = process.env['WASENDER_API_KEY'];
-  return [...new Set([...(main ? [main] : []), ...(await savedBulkKeys(db))])];
-}
-
-/** Must stay in step with SECOND_SIM_KEY in src/lib/whatsapp-settings.ts. */
-export const SECOND_SIM_KEY = 'whatsapp_second_sim';
-export const MAIN_SIM_PHONE = '7032436036';
-export type SecondSim = { phone: string; apiKey: string; webhookSecret: string };
-
-/** The New SIM (Admin Settings): it takes "Hi" and 1-8 replies like the main SIM, on `/api/whatsapp-webhook?sim=2`. */
-export async function readSecondSim(db: SupabaseClient): Promise<SecondSim | null> {
-  const value = await readSetting(db, SECOND_SIM_KEY) as Partial<Record<keyof SecondSim, unknown>> | null;
-  const text = (field: unknown) => typeof field === 'string' ? field.trim() : '';
-  const apiKey = text(value?.apiKey);
-  if (apiKey.length < 10) return null;
-  return { phone: text(value?.phone).replace(/\D/g, '').slice(-10), apiKey, webhookSecret: text(value?.webhookSecret) };
-}
-
-/** Replies go back from the SIM the person wrote to; only if that SIM is blocked or fails, the others in turn. */
-export async function replyKeys(db: SupabaseClient, sim: SecondSim | null): Promise<string[]> {
-  const rest = await mainThenBulkKeys(db);
-  return sim ? [...new Set([sim.apiKey, ...rest])] : rest;
-}
-
-// A wrong number fails on every SIM, so only sender-side problems (blocked / logged-out SIM, rate limit,
-// provider or network outage) move the message to the next SIM.
-const SENDER_PROBLEM = /^(NETWORK_ERROR|HTTP_(400|401|402|403|404|408|409|423|425|429|5\d\d))$/;
-const senderProblem = (error?: string) => !error || SENDER_PROBLEM.test(error);
-
-/**
- * Tries the keys in order until one SIM delivers (Multi-SIM failover). `dead` collects SIMs that are
- * blocked or logged out, so the rest of the same run skips them.
- */
-export async function sendWithFailover(keys: string[], mobile: string, text: string, dead = new Set<string>()) {
-  let last: { phone: string; ok: boolean; error?: string } = { phone: `+91${mobile}`, ok: false, error: 'NO_SENDER' };
-  for (const key of keys) {
-    if (dead.has(key)) continue;
-    last = await sendOne(key, mobile, text);
-    if (last.ok) return last;
-    if (/^HTTP_(401|403|423)$/.test(last.error ?? '')) dead.add(key);
-    if (!senderProblem(last.error)) return last;
-  }
-  return last;
-}
-
-/**
- * Sends one by one, rotating evenly across the given keys (random start so every SIM takes turns first).
- * When a SIM fails (blocked, logged out, rate limited) the same message moves on to the next SIM.
- */
-export async function sendAllRotating(keys: string[], mobiles: string[], text: string) {
-  const results: { phone: string; ok: boolean; error?: string }[] = [];
-  if (!keys.length) return mobiles.map(mobile => ({ phone: `+91${mobile}`, ok: false, error: 'NO_SENDER' }));
-  const start = Math.floor(Math.random() * keys.length);
-  const dead = new Set<string>();
+/** The same notice to many numbers, one after another; one result per number in the same order. */
+export async function sendNotices(db: SupabaseClient, mobiles: string[], text: string, kind: NoticeKind = 'service') {
+  const config = await readAuthkeyConfig(db);
+  const results: SendResult[] = [];
   for (let i = 0; i < mobiles.length; i++) {
-    const first = (start + i) % keys.length;
-    const order = [...keys.slice(first), ...keys.slice(0, first)];
-    results.push(await sendWithFailover(order, mobiles[i]!, text, dead));
-    // Each SIM waits for its own turn; with many SIMs the overall pace is faster but each SIM stays slow.
-    if (i < mobiles.length - 1) await new Promise(resolve => setTimeout(resolve, Math.max(500, Math.round(SEND_GAP_MS / keys.length))));
+    results.push(await sendNoticeWith(config, mobiles[i]!, text, kind));
+    if (i < mobiles.length - 1) await new Promise(resolve => setTimeout(resolve, SEND_GAP_MS));
   }
   return results;
+}
+
+/**
+ * Reply to someone who just wrote to 917995799088: free text, line breaks kept. If WhatsApp's 24-hour window has
+ * already closed (a slow retry), the service template carries it instead so the answer still arrives.
+ */
+export async function sendReply(db: SupabaseClient, mobile: string, text: string): Promise<SendResult> {
+  const config = await readAuthkeyConfig(db);
+  const sent = await sendConversationText(config, mobile, text);
+  if (sent.ok || sent.error === 'NOT_CONFIGURED') return sent;
+  return sendNoticeWith(config, mobile, text, 'service');
 }

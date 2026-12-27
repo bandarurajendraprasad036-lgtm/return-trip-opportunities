@@ -18,7 +18,7 @@ export type LoginMethod = 'google' | 'phone' | 'whatsapp';
 
 /**
  * Login with automatic fallback:
- *   1. WhatsApp code (WasenderAPI) — "sent" only after WaSender confirms delivery.
+ *   1. WhatsApp code (Authkey) — "sent" only after Authkey accepts it.
  *   2. Not delivered / 5 s timeout → the admin's bell rings and Google sign-in opens by itself.
  *   3. Google fails or is cancelled → Firebase SMS code.
  */

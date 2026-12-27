@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 
 /**
- * Same WasenderAPI handler as the Vercel function in /api/send-whatsapp.ts, served by the app server too so the
+ * Same Authkey WhatsApp handler as the Vercel function in /api/send-whatsapp.ts, served by the app server too so the
  * WhatsApp OTP login also works in the v0 preview and local dev (Vercel serves its own function first in production).
  */
 async function run(request: Request) {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { isFakeMobile as serverIsFake, sendOne } from '../../api/send-whatsapp';
+import { isFakeMobile as serverIsFake } from '../../api/send-whatsapp';
+import { sendTemplate } from '../../api/_authkey';
 import { isFakeMobile } from '@/lib/login-issues';
 import { isWhatsAppDeliveryFailure, WhatsAppOtpError } from '@/lib/whatsapp-login';
 import { encodedChunks } from '@/integrations/supabase/dual-storage';
@@ -9,26 +10,30 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 const reply = (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
 
-describe('WhatsApp code is "sent" only when WaSender accepted it', () => {
+const OTP_CONFIG = { apiKey: 'key-12345678', otpWid: '111', serviceWid: '60026', vehicleWid: '60025', brandNumber: '917995799088', webhookToken: '' };
+
+describe('WhatsApp code is "sent" only when Authkey accepted it', () => {
   it('rejects HTTP 200 that does not accept the message', async () => {
-    vi.stubGlobal('fetch', reply(200, { success: false, message: 'session not connected' }));
-    expect(await sendOne('key', '9123456780', 'code', { strict: true })).toMatchObject({ ok: false, error: 'NOT_ACCEPTED' });
+    vi.stubGlobal('fetch', reply(200, { Message: 'Template not approved' }));
+    expect(await sendTemplate(OTP_CONFIG, '9123456780', '111', { '1': '123456' })).toMatchObject({ ok: false, error: 'NOT_ACCEPTED' });
   });
-  it('accepts success:true or a message id', async () => {
-    vi.stubGlobal('fetch', reply(200, { success: true, data: { msgId: 42, status: 'in_progress' } }));
-    expect(await sendOne('key', '9123456780', 'code', { strict: true })).toMatchObject({ ok: true });
-    vi.stubGlobal('fetch', reply(200, { data: { msgId: 7 } }));
-    expect(await sendOne('key', '9123456780', 'code', { strict: true })).toMatchObject({ ok: true });
+  it('accepts a log id or a submitted answer', async () => {
+    vi.stubGlobal('fetch', reply(200, { Message: 'Submitted Successfully', LogID: '42' }));
+    expect(await sendTemplate(OTP_CONFIG, '9123456780', '111', { '1': '123456' })).toMatchObject({ ok: true });
+    vi.stubGlobal('fetch', reply(200, { Message: 'Submitted Successfully' }));
+    expect(await sendTemplate(OTP_CONFIG, '9123456780', '111', { '1': '123456' })).toMatchObject({ ok: true });
   });
   it('reports a timeout separately', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw Object.assign(new Error('timed out'), { name: 'TimeoutError' }); }));
-    expect(await sendOne('key', '9123456780', 'code', { strict: true, timeoutMs: 10 })).toMatchObject({ ok: false, error: 'TIMEOUT' });
+    expect(await sendTemplate(OTP_CONFIG, '9123456780', '111', { '1': '123456' }, 10)).toMatchObject({ ok: false, error: 'TIMEOUT' });
   });
-  it('keeps the 5 s budget and moves the member to Google on failure', () => {
+  it('keeps the 5 s budget, uses the OTP template and moves the member to Google on failure', () => {
     const source = readFileSync('api/send-whatsapp.ts', 'utf8');
     expect(source).toContain('const OTP_SEND_BUDGET_MS = 5000');
     expect(source).toContain("raise_admin_alert");
-    expect(source).toMatch(/sendOtpWithin\(.*OTP_SEND_BUDGET_MS\)/);
+    expect(source).toMatch(/sendOtpCode\(.*OTP_SEND_BUDGET_MS\)/);
+    expect(source).toContain("sendTemplate(config, mobile, config.otpWid, { '1': code }, budgetMs)");
+    expect(source).not.toMatch(/wasender/i);
   });
 });
 

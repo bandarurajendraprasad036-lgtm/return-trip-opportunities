@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 // The `.js` extension is required: Vercel runs these functions as plain ES modules.
 import { supabaseAdmin } from './send-whatsapp.js';
-import { DAILY_MENU_BLOCK, bulkKeys, sendAllRotating } from './_whatsapp-config.js';
+import { DAILY_MENU_BLOCK, sendNotices } from './_whatsapp-config.js';
 import { cronAuthorized } from './cron-send-whatsapp.js';
 import { notifyInApp, runOnboarding, runPushFallbacks } from './_onboarding.js';
 import { runVehicleReminders } from './_vehicle-referrals.js';
@@ -39,11 +39,10 @@ export async function runDailyWork(db: SupabaseClient) {
     sent++;
     await db.from('daily_work_alert_log').update({ channel: 'app', notification_id: notificationId, message: whatsappText, fallback_checked: false, sent: true }).eq('day', today).eq('phone', row.phone);
   }
-  const keys = due.length ? await bulkKeys(db) : [];
   for (const subscribed of [true, false]) {
     const phones = due.filter(row => row.subscribed === subscribed).map(row => row.phone);
     if (!phones.length) continue;
-    const results = await sendAllRotating(keys, phones, subscribed ? SUBSCRIBED_MESSAGE : NOT_SUBSCRIBED_MESSAGE);
+    const results = await sendNotices(db, phones, subscribed ? SUBSCRIBED_MESSAGE : NOT_SUBSCRIBED_MESSAGE);
     for (const [i, phone] of phones.entries()) {
       const ok = Boolean(results[i]?.ok);
       if (ok) sent++;
@@ -60,7 +59,7 @@ export default async function handler(req: any, res: any) {
   if (!cronAuthorized(req.headers?.authorization)) return res.status(401).json({ error: 'UNAUTHORIZED' });
 
   const db = supabaseAdmin();
-  if (!process.env['WASENDER_API_KEY'] || !db) return res.status(503).json({ error: 'WHATSAPP_NOT_CONFIGURED' });
+  if (!db) return res.status(503).json({ error: 'WHATSAPP_NOT_CONFIGURED' });
 
   try {
     // Work alerts first (a real new job wins the morning), then the 5-day / Sunday messages, then push fallbacks.

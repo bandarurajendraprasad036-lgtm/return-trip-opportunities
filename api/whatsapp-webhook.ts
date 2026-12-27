@@ -1,8 +1,8 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 // The `.js` extension is required: Vercel runs these functions as plain ES modules.
 import { accountForMobile, supabaseAdmin, toIndianMobile } from './send-whatsapp.js';
-import { GUIDE_CHOICE, MENU_TITLES, REFERRAL_ASK, hiReplyText, isMenuChoice, mainThenBulkKeys, menuReplyText, paymentLinkText, readSecondSim, readTemplates, referralThanks, reportSessionStatus, replyKeys, sendWithFailover, vehicleGuideText, type MenuChoice, type SecondSim } from './_whatsapp-config.js';
+import { GUIDE_CHOICE, MENU_TITLES, REFERRAL_ASK, hiReplyText, isMenuChoice, menuReplyText, paymentLinkText, readTemplates, referralThanks, sendNotice, sendReply, vehicleGuideText, type MenuChoice } from './_whatsapp-config.js';
+import { readAuthkeyConfig, tokenMatches } from './_authkey.js';
 import { registerHelpText, registeredMessage } from './_onboarding.js';
 import { deliverWaitingHoroscope, handleHoroscopeChat } from './_horoscope.js';
 import { ASK_NEED, NEED_LIMIT, helpFoundText, helpListedText, helpThanks, needQueuedText } from './_community-help.js';
@@ -31,12 +31,6 @@ export function extractPhones(text: string) {
   return [...new Set(found)].slice(0, 10);
 }
 
-function verified(header: unknown, secret: string | undefined) {
-  const given = String(Array.isArray(header) ? header[0] : header ?? '');
-  if (!secret || !given) return false;
-  const digest = (value: string) => createHash('sha256').update(value, 'utf8').digest();
-  return timingSafeEqual(digest(given), digest(secret));
-}
 
 /** "Ok.", " OK 👍", "1)" → "ok", "ok", "1". */
 export function replyWord(text: string) {
@@ -215,7 +209,7 @@ async function acceptHelp(db: SupabaseClient, mobile: string, reply: Send) {
   const listed = data as { town: string; category: string; requester_phone: string | null };
   await reply(helpListedText(listed.town, listed.category));
   if (listed.requester_phone) {
-    const sent = await sendWithFailover(await mainThenBulkKeys(db), listed.requester_phone, helpFoundText(listed.town, listed.category, mobile));
+    const sent = await sendNotice(db, listed.requester_phone, helpFoundText(listed.town, listed.category, mobile));
     if (!sent.ok) console.error('[whatsapp-webhook] requester not told', sent.error);
   }
   return true;
@@ -241,78 +235,87 @@ async function saveReferrals(db: SupabaseClient, mobile: string, text: string, r
   if (counts.new + counts.duplicate + counts.limited > 0) await reply(referralThanks(counts));
 }
 
-type IncomingMessage = { id: string; mobile: string; text: string; image: boolean };
+export type IncomingMessage = { id: string; mobile: string; text: string; image: boolean };
 
-function incomingMessages(body: any): IncomingMessage[] {
-  if (!body || (body.event !== 'messages.received' && body.event !== 'messages.upsert')) return [];
-  const raw = body.data?.messages;
-  const list: any[] = Array.isArray(raw) ? raw : raw ? [raw] : [];
-  return list.flatMap(message => {
-    const key = message?.key ?? {};
-    if (key.fromMe === true || typeof key.id !== 'string') return [];
-    const jid = typeof key.remoteJid === 'string' && key.remoteJid.endsWith('@s.whatsapp.net') ? key.remoteJid.split('@')[0] : null;
-    const mobile = toIndianMobile(key.cleanedSenderPn ?? String(key.senderPn ?? '').split('@')[0] ?? jid) ?? toIndianMobile(jid);
-    if (!mobile) return [];
-    const imageMessage = message.message?.imageMessage;
-    const text = String(message.messageBody ?? message.message?.conversation ?? message.message?.extendedTextMessage?.text ?? imageMessage?.caption ?? '').slice(0, MAX_BODY);
-    // A photo (a payment screenshot for the horoscope remedies) arrives as an imageMessage, sometimes with a caption.
-    return [{ id: key.id.slice(0, 128), mobile, text, image: !!imageMessage || message.type === 'image' }];
+const str = (value: unknown) => (typeof value === 'string' || typeof value === 'number' ? String(value) : '');
+
+/** Text of one message in either shape: Meta's `{ text: { body } }` / button / list reply, or a flat `message` field. */
+function messageText(message: Record<string, any>) {
+  const nested = message['text'];
+  return str(typeof nested === 'object' && nested ? nested.body : nested)
+    || str(message['interactive']?.button_reply?.title) || str(message['interactive']?.list_reply?.title) || str(message['button']?.text)
+    || str(message['image']?.caption) || str(message['document']?.caption)
+    || str(message['message']) || str(message['body']) || str(message['msg']) || str(message['content']) || str(message['caption']);
+}
+
+/**
+ * Messages from an Authkey incoming webhook. Authkey forwards Meta's WhatsApp Cloud format
+ * (`entry[].changes[].value.messages[]`); a flat `{ mobile, message, message_type }` body (one or a list) is read too.
+ * Delivery / read status callbacks and our own brand number's messages are ignored.
+ */
+export function incomingMessages(body: unknown, brandNumber = ''): IncomingMessage[] {
+  if (!body || typeof body !== 'object') return [];
+  const record = body as Record<string, any>;
+  const own = brandNumber.replace(/\D/g, '').slice(-10);
+  const candidates: Record<string, any>[] = [];
+  for (const entry of Array.isArray(record['entry']) ? record['entry'] : []) {
+    for (const change of Array.isArray(entry?.changes) ? entry.changes : []) {
+      for (const message of Array.isArray(change?.value?.messages) ? change.value.messages : []) candidates.push(message);
+    }
+  }
+  if (!candidates.length) {
+    const list = Array.isArray(record['messages']) ? record['messages'] : Array.isArray(record['data']) ? record['data'] : Array.isArray(body) ? body as unknown[] : [record['data'] && typeof record['data'] === 'object' ? record['data'] : record];
+    for (const item of list) if (item && typeof item === 'object') candidates.push(item as Record<string, any>);
+  }
+  return candidates.flatMap(message => {
+    if (message['statuses'] || message['fromMe'] === true || message['from_me'] === true || /^(sent|delivered|read|failed)$/i.test(str(message['status'])) && !messageText(message)) return [];
+    const from = message['from'] ?? message['mobile'] ?? message['sender'] ?? message['wa_id'] ?? message['customer_number'] ?? message['phone'] ?? message['number'] ?? message['contact'];
+    const mobile = toIndianMobile(str(from).split('@')[0]);
+    if (!mobile || mobile === own) return [];
+    const type = str(message['type'] ?? message['message_type'] ?? message['messageType']).toLowerCase();
+    const image = type === 'image' || !!message['image'] || (/^https?:\/\//.test(str(message['media_url'])) && /image|jpe?g|png|webp/i.test(`${type} ${str(message['media_url'])} ${str(message['mime_type'])}`));
+    const text = messageText(message).slice(0, MAX_BODY);
+    if (!text && !image) return [];
+    const id = str(message['id'] ?? message['message_id'] ?? message['wamid'] ?? message['msgid'] ?? message['LogID'] ?? message['logid'])
+      // No id from the provider: same sender + same text + same minute counts as one message, so a retry is not answered twice.
+      || `ak:${mobile}:${Math.floor(Number(message['timestamp'] ?? Date.now() / 1000) / 60)}:${text.slice(0, 40)}`;
+    return [{ id: id.slice(0, 128), mobile, text, image }];
   });
 }
 
-/** `?sim=2` is the New SIM's webhook address; anything else is the Main SIM (7032436036). */
-export const webhookSim = (query: unknown) => {
-  const value = (query as Record<string, unknown> | undefined)?.['sim'];
-  return (Array.isArray(value) ? value[0] : value) === '2' ? 'second' : 'main';
-};
+const firstValue = (value: unknown) => str(Array.isArray(value) ? value[0] : value);
 
 /**
- * WaSender webhook for the Main SIM (7032436036) and the New SIM (Admin Settings, `?sim=2`). Replies go back
- * from the SIM the person wrote to, and only if it is blocked or fails from the other SIMs: "Hi"/greeting or a
- * first message → 1-8 menu; "1"-"8" → that option's saved video + site, then town → automatic registration →
- * app setup link → request for 5 numbers (8 = app guide, no registration); numbers sent → new/known counts;
- * "పేమెంట్ చేస్తాను"/"Pay"/"749" → payment link; "తెలియదు" → vehicle post guide video; "OK" → recorded;
- * "NO"/"STOP" → opted out at once. Each message is handled once.
+ * Authkey incoming webhook for the official number 917995799088 (`/api/whatsapp/webhook?token=…`, URL shown in
+ * Admin Settings). Every reply goes back as free text inside WhatsApp's 24-hour window: "Hi"/greeting or a first
+ * message → 1-8 menu; "1"-"8" → that option's saved video + site, then town → automatic registration → app setup
+ * link → request for 5 numbers (8 = app guide, no registration); numbers sent → new/known counts; AI horoscope
+ * details, remedies screenshot and follow-up questions → astrologer; "పేమెంట్ చేస్తాను"/"Pay"/"749" → payment link;
+ * "తెలియదు" → vehicle post guide video; "OK" → recorded; "NO"/"STOP" → opted out at once. Each message is handled once.
  */
 export default async function handler(req: any, res: any) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   const db = supabaseAdmin();
   if (!db) return res.status(503).json({ error: 'WHATSAPP_NOT_CONFIGURED' });
-
-  let sim: SecondSim | null = null;
-  if (webhookSim(req.query) === 'second') {
-    sim = await readSecondSim(db);
-    if (!sim) return res.status(503).json({ error: 'SECOND_SIM_NOT_CONFIGURED' });
-  } else if (!process.env['WASENDER_API_KEY']) return res.status(503).json({ error: 'WHATSAPP_NOT_CONFIGURED' });
-  // The New SIM may have its own webhook secret in WaSender; without one it uses the main secret.
-  const secret = sim?.webhookSecret || process.env['WASENDER_WEBHOOK_SECRET'];
-  if (!secret) return res.status(500).json({ error: 'WEBHOOK_NOT_CONFIGURED' });
-  if (!verified(req.headers?.['x-webhook-signature'], secret)) {
-    // A signed call that does not match means WaSender's webhook secret no longer matches ours: every "Hi" goes
-    // unanswered until it is fixed, so ring the admin bell (one deduplicated alert; unsigned probes stay silent).
-    if (req.headers?.['x-webhook-signature']) {
-      const which = sim ? 'SIM 2' : 'Main SIM';
-      console.error('[whatsapp-webhook] signature mismatch', which);
-      await db.rpc('raise_admin_alert', {
-        _kind: 'whatsapp', _key: `whatsapp:webhook-signature:${sim ? 'second' : 'main'}`,
-        _te: `🚨 WhatsApp రిప్లైలు ఆగిపోయాయి (${which}): WaSender webhook secret సరిపోలడం లేదు`,
-        _en: `WhatsApp replies stopped (${which}): WaSender webhook secret does not match WASENDER_WEBHOOK_SECRET`,
-        _details: 'WaSender dashboard → Session → Webhook Secret must equal the app\'s WASENDER_WEBHOOK_SECRET (or the SIM 2 secret in Admin Settings).',
-      }).then(() => {}, () => {});
-    }
-    return res.status(401).json({ error: 'Invalid signature' });
-  }
+  const config = await readAuthkeyConfig(db);
+  // No token saved yet means no one can post here (fail closed): open Admin Settings once to create it.
+  if (!config.webhookToken) return res.status(503).json({ error: 'WEBHOOK_NOT_CONFIGURED' });
+  const query = (req.query ?? {}) as Record<string, unknown>;
+  const authHeader = String(req.headers?.authorization ?? '').replace(/^Bearer\s+/i, '');
+  const token = firstValue(query['token']) || firstValue(req.headers?.['x-webhook-token']) || authHeader;
+  if (!tokenMatches(token, config.webhookToken)) return res.status(401).json({ error: 'UNAUTHORIZED' });
+  // Meta-style URL verification, used by some dashboards when the webhook URL is saved.
+  if (req.method === 'GET') return res.status(200).send(firstValue(query['hub.challenge']) || 'ok');
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   const body = typeof req.body === 'string' ? (() => { try { return JSON.parse(req.body); } catch { return null; } })() : req.body;
   const handled: Reply[] = [];
-  // WaSender reports the SIM's login state: logged out / disconnected rings the admin, connected clears it.
-  if (body?.event === 'session.status') {
-    const which = sim ? 'SIM 2' : 'Main SIM';
-    await reportSessionStatus(db, sim ? 'second' : 'main', which, String(body?.data?.status ?? body?.status ?? ''));
-    return res.status(200).json({ received: true, handled: ['session_status'] });
+  const messages = incomingMessages(body, config.brandNumber);
+  if (!messages.length && body && typeof body === 'object' && !(body as Record<string, unknown>)['entry']) {
+    // Field names only (never values): enough to adjust the parser if Authkey ever sends another shape.
+    console.error('[whatsapp-webhook] no message found; payload keys:', Object.keys(body as object).slice(0, 20).join(','));
   }
   try {
-    for (const message of incomingMessages(body)) {
+    for (const message of messages) {
       const earlier = await db.from('whatsapp_inbound').select('message_id', { count: 'exact', head: true }).eq('phone', message.mobile);
       const kind = classify(message.text, (earlier.count ?? 0) === 0);
       const logged = await db.from('whatsapp_inbound').insert({ message_id: message.id, phone: message.mobile, body: message.text, reply_kind: kind });
@@ -320,9 +323,8 @@ export default async function handler(req: any, res: any) {
       if (logged.error?.code === '23505') continue;
       if (logged.error) throw logged.error;
 
-      // The SIM the person wrote to first; if it is blocked or fails, the other SIMs in turn.
       const reply = async (text: string) => {
-        const sent = await sendWithFailover(await replyKeys(db, sim), message.mobile, withSiteLink(text));
+        const sent = await sendReply(db, message.mobile, withSiteLink(text));
         if (!sent.ok) console.error('[whatsapp-webhook] reply failed', sent.error);
       };
       const onboarding = await db.from('whatsapp_onboarding').select('stage, town, need_asked_at').eq('phone', message.mobile).maybeSingle();
@@ -380,7 +382,7 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({ received: true, handled });
   } catch (error) {
     console.error('[whatsapp-webhook] failed', error instanceof Error ? error.message : error);
-    // 200 so WaSender does not keep retrying a message that already reached our log.
+    // 200 so Authkey does not keep retrying a message that already reached our log.
     return res.status(200).json({ received: true, error: 'PROCESSING_FAILED' });
   }
 }

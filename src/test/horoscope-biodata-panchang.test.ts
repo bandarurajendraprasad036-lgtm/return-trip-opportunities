@@ -113,7 +113,7 @@ describe('AI horoscope', () => {
 
   it('opens the right wa.me number with the encoded details', () => {
     const url = horoscopeWhatsappUrl({ unlocked: true, name: 'రాము', dob: '1990-05-15', time: '', place: '', rashi: '', phone: '7032436036', question: '' });
-    expect(url.startsWith('https://wa.me/917032436036?text=')).toBe(true);
+    expect(url.startsWith('https://wa.me/917995799088?text=')).toBe(true);
     expect(decodeURIComponent(url.split('text=')[1]!)).toContain('• పేరు: రాము');
   });
 

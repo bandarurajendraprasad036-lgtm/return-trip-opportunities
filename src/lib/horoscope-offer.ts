@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { supabase } from '@/integrations/supabase/client';
 
 export const HOROSCOPE_OFFER_KEY = 'horoscope_offer';
-export const HOROSCOPE_WHATSAPP_NUMBER = '917032436036';
+/** The official Authkey number: 24/7 automatic AI horoscope and menu replies, so the admin's own 7032436036 stays free. */
+export const HOROSCOPE_WHATSAPP_NUMBER = '917995799088';
 export const HOROSCOPE_WHATSAPP = `https://wa.me/${HOROSCOPE_WHATSAPP_NUMBER}?text=Hi`;
 
 /** Admin-set prices: ₹50 shown by default, ₹20 for the outside-town offer, ₹30 for the optional full remedies; optional QR image. */

@@ -11,12 +11,12 @@ import { isWhatsAppDeliveryFailure, sendWhatsAppLoginCode, sendWhatsAppVerifyCod
 import { isFakeMobile, reportLoginProblem } from '@/lib/login-issues';
 
 /**
- * Mobile number → 6-digit code sent on WhatsApp (WasenderAPI, Main SIM first) → signed in.
+ * Mobile number → 6-digit code sent on WhatsApp (Authkey OTP template, 917995799088) → signed in.
  * `mode="verify"`: a signed-in member confirms their own mobile with the same code instead.
  */
 export function WhatsAppOtp({ onDone, onDeliveryFailed, mode = 'login', initialPhone = '', title }: {
   onDone?: ((phone: string) => void) | undefined; mode?: 'login' | 'verify'; initialPhone?: string; title?: string;
-  /** The code could not be delivered (verified with WaSender): the caller moves on to the next login method. */
+  /** The code could not be delivered (verified with Authkey): the caller moves on to the next login method. */
   onDeliveryFailed?: ((phone: string, code: string) => void) | undefined;
 }) {
   const qc = useQueryClient();
@@ -36,7 +36,7 @@ export function WhatsAppOtp({ onDone, onDeliveryFailed, mode = 'login', initialP
     if (isFakeMobile(phone)) { setError(whatsAppOtpMessage(new WhatsAppOtpError('FAKE_MOBILE', null))); return; }
     setBusy(true); setError('');
     try {
-      // Resolves only after the server confirmed WaSender accepted the message; only then say "sent".
+      // Resolves only after the server confirmed Authkey accepted the message; only then say "sent".
       await (mode === 'verify' ? sendWhatsAppVerifyCode(phone) : sendWhatsAppLoginCode(phone));
       setSent(true);
       toast.success(`+91 ${phone} WhatsApp కు 6 అంకెల కోడ్ పంపాం`);

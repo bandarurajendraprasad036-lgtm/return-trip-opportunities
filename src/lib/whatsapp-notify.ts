@@ -57,6 +57,27 @@ export function sendProviderContactsWhatsApp(batchId: string) {
   })();
 }
 
+export type AuthkeySettings = {
+  hasApiKey: boolean; apiKeyFromEnv: boolean; apiKeyHint: string;
+  otpWid: string; serviceWid: string; vehicleWid: string; brandNumber: string; webhookUrl: string;
+};
+export type AuthkeySettingsInput = { apiKey?: string; clearApiKey?: boolean; otpWid: string; serviceWid: string; vehicleWid: string };
+
+/** Admin Settings → Authkey (server-checked admin only). The API key is write-only; only its last 4 characters come back. */
+export async function authkeySettings(save?: AuthkeySettingsInput): Promise<AuthkeySettings> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error('UNAUTHORIZED');
+  const response = await fetch('/api/send-whatsapp', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(save ? { type: 'authkey_settings_save', ...save } : { type: 'authkey_settings_get' }),
+  });
+  const body = (await response.json().catch(() => null)) as (AuthkeySettings & { error?: string }) | null;
+  if (!response.ok || !body) throw new Error(body?.error ?? `HTTP_${response.status}`);
+  return body;
+}
+
 /** Admin-only custom message; resolves with the phones the provider accepted. Errors never throw. */
 export async function sendAdminWhatsApp(phones: string[], message: string, onProgress?: (done: number, sent: number) => void) {
   const accepted: string[] = [];

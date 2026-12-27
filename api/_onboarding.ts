@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 // The `.js` extension is required: Vercel runs these functions as plain ES modules.
-import { APP_GUIDE_STEPS, bulkKeys, sendAllRotating } from './_whatsapp-config.js';
+import { APP_GUIDE_STEPS, sendNotice } from './_whatsapp-config.js';
 
 const SITE = 'https://www.gayatrione.com';
 const PER_RUN = 10;
@@ -56,7 +56,6 @@ export async function runOnboarding(db: SupabaseClient) {
   if (error) throw error;
   const due = (data ?? []) as { phone: string; user_id: string | null; kind: OnboardingKind; business: boolean; push: boolean }[];
   let app = 0, whatsapp = 0;
-  const keys = due.some(row => !row.push) ? await bulkKeys(db) : [];
   for (const row of due) {
     if (row.push && row.user_id) {
       const message = onboardingMessage(row.kind, row.phone, row.business, false);
@@ -68,7 +67,7 @@ export async function runOnboarding(db: SupabaseClient) {
         continue;
       }
     }
-    const [result] = await sendAllRotating(keys.length ? keys : await bulkKeys(db), [row.phone], onboardingMessage(row.kind, row.phone, row.business, true));
+    const result = await sendNotice(db, row.phone, onboardingMessage(row.kind, row.phone, row.business, true));
     if (result?.ok) whatsapp++;
     await db.from('whatsapp_onboarding').update({ last_channel: result?.ok ? 'whatsapp' : 'failed' }).eq('phone', row.phone);
   }
@@ -81,10 +80,9 @@ export async function runPushFallbacks(db: SupabaseClient) {
   if (error) throw error;
   const due = (data ?? []) as { phone: string; message: string }[];
   if (!due.length) return { fallbacks: 0 };
-  const keys = await bulkKeys(db);
   let sent = 0;
   for (const row of due) {
-    const [result] = await sendAllRotating(keys, [row.phone], row.message);
+    const result = await sendNotice(db, row.phone, row.message);
     if (result?.ok) sent++;
   }
   return { fallbacks: due.length, sent };

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 // The `.js` extension is required: Vercel runs these functions as plain ES modules.
-import { REFERRAL_INVITE, VEHICLE_REMINDER, bulkKeys, readTemplates, sendWithFailover, sendAllRotating, vehicleReminderPush } from './_whatsapp-config.js';
+import { REFERRAL_INVITE, VEHICLE_REMINDER, readTemplates, sendNotice, sendNotices, vehicleReminderPush } from './_whatsapp-config.js';
 import { notifyInApp } from './_onboarding.js';
 
 const VEHICLE_PER_RUN = 10;
@@ -27,7 +27,7 @@ export async function runVehicleReminders(db: SupabaseClient) {
   }
   let sent = 0;
   if (whatsapp.length) {
-    const results = await sendAllRotating(await bulkKeys(db), whatsapp, VEHICLE_REMINDER);
+    const results = await sendNotices(db, whatsapp, VEHICLE_REMINDER, 'vehicle');
     for (let i = 0; i < whatsapp.length; i++) {
       const ok = results[i]?.ok === true;
       if (ok) sent++;
@@ -43,12 +43,10 @@ export async function runReferralInvites(db: SupabaseClient) {
   if (error) throw error;
   const due = ((data ?? []) as { phone: string }[]).map(row => row.phone);
   if (!due.length) return { invited: 0 };
-  const keys = await bulkKeys(db);
-  const dead = new Set<string>();
   let sent = 0;
   for (let i = 0; i < due.length; i++) {
     if (i > 0) await new Promise(resolve => setTimeout(resolve, INVITE_GAP_MS));
-    const result = await sendWithFailover(keys, due[i]!, REFERRAL_INVITE, dead);
+    const result = await sendNotice(db, due[i]!, REFERRAL_INVITE);
     if (result.ok) sent++;
     await db.from('whatsapp_referrals').update({ invite_ok: result.ok }).eq('phone', due[i]!);
   }
