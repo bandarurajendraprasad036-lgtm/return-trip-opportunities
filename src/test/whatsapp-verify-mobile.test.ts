@@ -41,7 +41,7 @@ const fakeDb = {
 };
 vi.mock('@supabase/supabase-js', () => ({ createClient: () => fakeDb }));
 
-process.env['WASENDER_API_KEY'] = 'test-key';
+process.env['AUTHKEY_API_KEY'] = 'test-key';
 process.env['SUPABASE_URL'] = 'https://example.supabase.co';
 process.env['SUPABASE_SERVICE_ROLE_KEY'] = 'service-key';
 

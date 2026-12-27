@@ -11,7 +11,6 @@ import { AdminRegionalBroadcast } from "@/components/AdminRegionalBroadcast";
 import { AdminTextEditor } from "@/components/AdminTextEditor";
 import { AdminDashboardNotices } from "@/components/AdminDashboardNotices";
 import { AdminAlertBell } from "@/components/AdminAlertBell";
-import { AdminWhatsAppDownBanner } from "@/components/AdminWhatsAppDownBanner";
 import { AdminAwardCategories } from "@/components/AdminAwardCategories";
 import { AdminCompetitionBoxes } from "@/components/AdminCompetitionBoxes";
 import { AdminCompetitionPromo } from "@/components/AdminCompetitionPromo";
@@ -231,7 +230,6 @@ function Admin() {
         </div>
       </div>
 
-      <AdminWhatsAppDownBanner />
 
       <AdminTestBell />
 
@@ -261,7 +259,7 @@ function Admin() {
       <AdminFold title="అవార్డులు & ఓటింగ్ · Awards & Voting (పోటీ బాక్స్‌లు + 12 కేటగిరీలు)" keywords="award అవార్డు competition కాంపిటీషన్ పోటీ voting ఓటింగ్ ipl box బాక్స్ victory కేటగిరీలు categories"><div className="flex flex-col gap-4"><AdminCompetitionBoxes /><AdminAwardCategories /></div></AdminFold>
       <AdminFold title="ఊరి నంబర్లు · Village listings" keywords="village ఊరు listings numbers నంబర్లు"><AdminVillageListings /></AdminFold>
       <AdminFold title="ప్లాన్ / అడ్మిన్ పవర్ ఇవ్వండి · Plan grant" keywords="prime ప్రైమ్ permanent 749 admin అడ్మిన్ grant"><AdminPlanGrant /></AdminFold>
-      <AdminFold title="వాట్సాప్ మెసేజ్ (WaSender) · డైరెక్టరీ సెర్చ్" keywords="whatsapp invite ఆహ్వానం bulk directory డైరెక్టరీ telephone search wasender">
+      <AdminFold title="వాట్సాప్ మెసేజ్ (Authkey 917995799088) · డైరెక్టరీ సెర్చ్" keywords="whatsapp invite ఆహ్వానం bulk directory డైరెక్టరీ telephone search wasender">
       <InviteWhatsApp bulk onAutoSend={autoSendWhatsApp} defaultMessage={ADMIN_WHATSAPP_DEFAULT_MESSAGE}
         onSchedule={async (phones, message, sendAt) => {
           if (!me) return false;

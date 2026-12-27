@@ -1,9 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 
 /** Must stay in step with api/_whatsapp-config.ts and public.saved_contacts. */
-export const BULK_SIMS_KEY = 'whatsapp_bulk_sims';
 export const TEMPLATES_KEY = 'whatsapp_templates';
-export const MAX_BULK_SIMS = 9;
 
 export const CONTACT_CATEGORIES = [
   { key: 'vehicle_drivers', label: 'వెహికల్ డ్రైవర్లు · Vehicle Drivers' },
@@ -29,11 +27,6 @@ export const MENU_CHOICES = [
   { key: '8', label: 'Option 8 · యాప్ ఎలా వాడాలి & పూర్తి వివరాలు (How to Use App - Full Guide)' },
 ] as const;
 
-/** Must stay in step with SECOND_SIM_KEY in api/_whatsapp-config.ts. */
-export const SECOND_SIM_KEY = 'whatsapp_second_sim';
-export const MAIN_SIM_PHONE = '7032436036';
-export const DEFAULT_SECOND_SIM_PHONE = '7995799088';
-export const SECOND_SIM_WEBHOOK_URL = 'https://www.gayatrione.com/api/whatsapp-webhook?sim=2';
 export type MenuKey = typeof MENU_CHOICES[number]['key'];
 
 const DEFAULT_MENU_TITLES = [

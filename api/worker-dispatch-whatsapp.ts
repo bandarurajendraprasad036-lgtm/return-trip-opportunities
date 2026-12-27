@@ -16,7 +16,7 @@ export default async function handler(req: any, res: any) {
   if (!cronAuthorized(req.headers?.authorization)) return res.status(401).json({ error: 'UNAUTHORIZED' });
 
   const db = supabaseAdmin();
-  if (!process.env['WASENDER_API_KEY'] || !db) return res.status(503).json({ error: 'WHATSAPP_NOT_CONFIGURED' });
+  if (!db) return res.status(503).json({ error: 'WHATSAPP_NOT_CONFIGURED' });
 
   const result: Record<string, unknown> = {};
   let failed = false;

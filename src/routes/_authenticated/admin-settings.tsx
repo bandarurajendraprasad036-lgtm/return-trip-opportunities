@@ -12,8 +12,7 @@ import { AdminBulkContactsSwitch } from '@/components/AdminBulkContactsSwitch';
 import { AdminCompetitionSwitch } from '@/components/AdminCompetitionSwitch';
 import { AdminRazorpaySwitch } from '@/components/AdminRazorpaySwitch';
 import { AdminHoroscopeSettings } from '@/components/AdminHoroscopeSettings';
-import { AdminWhatsAppMainSims } from '@/components/AdminWhatsAppMainSims';
-import { AdminWhatsAppSims } from '@/components/AdminWhatsAppSims';
+import { AdminAuthkeySettings } from '@/components/AdminAuthkeySettings';
 import { AdminWhatsAppTemplates } from '@/components/AdminWhatsAppTemplates';
 import { AdminWhatsAppWelcomeMenu } from '@/components/AdminWhatsAppWelcomeMenu';
 import { AdminServiceNumbersSwitch } from '@/components/AdminServiceNumbersSwitch';
@@ -74,8 +73,7 @@ function AdminSettings() {
     <AdminCompetitionSwitch />
     <AdminRazorpaySwitch />
     <AdminHoroscopeSettings />
-    <AdminWhatsAppMainSims />
-    <AdminWhatsAppSims />
+    <AdminAuthkeySettings />
     <AdminWhatsAppWelcomeMenu />
     <AdminWhatsAppTemplates />
     {isPending && <p role="status">సెట్టింగులు వస్తున్నాయి · Loading</p>}

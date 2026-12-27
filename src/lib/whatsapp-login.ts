@@ -4,7 +4,7 @@ type OtpPayload =
   | { type: 'login_otp_send' | 'verify_otp_send'; phone: string }
   | { type: 'login_otp_verify' | 'verify_otp_verify'; phone: string; code: string };
 
-/** The server gives WaSender 5 s; this covers that plus the network, then counts as not delivered. */
+/** The server gives Authkey 5 s; this covers that plus the network, then counts as not delivered. */
 const SEND_TIMEOUT_MS = 8000;
 
 async function postLoginOtp(payload: OtpPayload, accessToken?: string) {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WHERE_REPLY, classify, cleanAnswer, withSiteLink } from '../../api/whatsapp-webhook';
-import { sendAllRotating, sendWithFailover } from '../../api/_whatsapp-config';
+import { WHERE_REPLY, classify, cleanAnswer, incomingMessages, withSiteLink } from '../../api/whatsapp-webhook';
+import { oneLine, sendConversationText, sendNoticeWith, sendTemplate, tokenMatches, type AuthkeyConfig } from '../../api/_authkey';
 import { onboardingMessage, registerHelpText } from '../../api/_onboarding';
 
 describe('WhatsApp auto-reply rules', () => {
@@ -55,51 +55,99 @@ describe('WhatsApp registration answers and morning messages', () => {
   });
 });
 
-describe('multi-SIM failover', () => {
+const CONFIG: AuthkeyConfig = { apiKey: 'ak-test-key', otpWid: '111', serviceWid: '60026', vehicleWid: '60025', brandNumber: '917995799088', webhookToken: 'token-'.repeat(5) };
+
+describe('Authkey official WhatsApp sending', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  const stubProvider = (status: Record<string, number>) => {
-    const calls: string[] = [];
-    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
-      const key = String((init.headers as Record<string, string>)['Authorization']).replace('Bearer ', '');
-      calls.push(key);
-      return new Response('{}', { status: status[key] ?? 200 });
+  const capture = (status = 200, answer: unknown = { Message: 'Submitted Successfully', LogID: 'abc123' }) => {
+    const calls: { url: string; headers: Record<string, string>; body: Record<string, unknown> }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url, headers: init.headers as Record<string, string>, body: JSON.parse(String(init.body)) });
+      return new Response(JSON.stringify(answer), { status });
     }));
     return calls;
   };
 
-  it('moves to the next SIM when the main SIM is blocked, and skips it for the rest of the run', async () => {
-    const calls = stubProvider({ 'main-sim-key-1': 403 });
-    const dead = new Set<string>();
-    const keys = ['main-sim-key-1', 'bulk-sim-key-2', 'bulk-sim-key-3'];
-    expect((await sendWithFailover(keys, '9123456701', 'hi', dead)).ok).toBe(true);
-    expect((await sendWithFailover(keys, '9123456702', 'hi', dead)).ok).toBe(true);
-    expect(calls).toEqual(['main-sim-key-1', 'bulk-sim-key-2', 'bulk-sim-key-2']);
+  it('sends a template with the key as Basic auth and the text as {{1}}', async () => {
+    const calls = capture();
+    expect(await sendNoticeWith(CONFIG, '9123456701', 'నమస్కారం!\n\n1️⃣ వెహికల్స్\n2️⃣ పనులు', 'vehicle')).toEqual({ phone: '+919123456701', ok: true });
+    expect(calls[0]!.url).toBe('https://console.authkey.io/restapi/requestjson.php');
+    expect(calls[0]!.headers['Authorization']).toBe('Basic ak-test-key');
+    expect(calls[0]!.body).toEqual({ country_code: '91', mobile: '9123456701', wid: '60025', type: 'text', bodyValues: { '1': 'నమస్కారం! | 1️⃣ వెహికల్స్ | 2️⃣ పనులు' } });
+    await sendNoticeWith(CONFIG, '9123456701', 'hi');
+    expect(calls[1]!.body['wid']).toBe('60026');
   });
 
-  it('does not try every SIM for a number WhatsApp rejects', async () => {
-    const calls = stubProvider({ 'main-sim-key-1': 422 });
-    expect((await sendWithFailover(['main-sim-key-1', 'bulk-sim-key-2'], '9123456701', 'hi')).ok).toBe(false);
-    expect(calls).toEqual(['main-sim-key-1']);
+  it('replies with free text from 917995799088, line breaks kept', async () => {
+    const calls = capture(200, { status: 'success' });
+    expect((await sendConversationText(CONFIG, '9123456701', 'line 1\nline 2')).ok).toBe(true);
+    expect(calls[0]!.url).toBe('https://console.authkey.io/restapi/convjson.php');
+    expect(calls[0]!.body).toEqual({ mobile: '919123456701', message_type: 'text', brand_number: '917995799088', message: 'line 1\nline 2' });
+  });
+
+  it('counts only a log id or a submitted/success answer as sent', async () => {
+    capture(200, { Message: 'Invalid Authkey' });
+    expect(await sendTemplate(CONFIG, '9123456701', '111', { '1': '123456' })).toMatchObject({ ok: false, error: 'NOT_ACCEPTED' });
+    capture(200, { Message: 'Insufficient balance' });
+    expect((await sendTemplate(CONFIG, '9123456701', '111', { '1': '123456' })).ok).toBe(false);
+    capture(401, { Message: 'Unauthorized' });
+    expect(await sendTemplate(CONFIG, '9123456701', '111', { '1': '123456' })).toMatchObject({ ok: false, error: 'HTTP_401' });
+    capture(200, { logid: 'x1' });
+    expect((await sendTemplate(CONFIG, '9123456701', '111', { '1': '123456' })).ok).toBe(true);
+    vi.stubGlobal('fetch', vi.fn(async () => { throw Object.assign(new Error('timed out'), { name: 'TimeoutError' }); }));
+    expect(await sendTemplate(CONFIG, '9123456701', '111', { '1': '123456' }, 10)).toMatchObject({ ok: false, error: 'TIMEOUT' });
+  });
+
+  it('never calls Authkey without a key or template id', async () => {
+    const calls = capture();
+    expect(await sendTemplate({ ...CONFIG, apiKey: '' }, '9123456701', '111', {})).toMatchObject({ ok: false, error: 'NOT_CONFIGURED' });
+    expect(await sendTemplate(CONFIG, '9123456701', '', {})).toMatchObject({ ok: false, error: 'NOT_CONFIGURED' });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('keeps template variables on one line and within the length limit', () => {
+    expect(oneLine('a\n\n  b   c\r\nd')).toBe('a | b c | d');
+    const long = oneLine('పదం '.repeat(400));
+    expect(long.length).toBeLessThanOrEqual(900);
+    expect(long.endsWith('…')).toBe(true);
+    expect(long).not.toMatch(/\n| {5}/);
   });
 });
 
-describe('bulk SIM rotation', () => {
-  afterEach(() => vi.unstubAllGlobals());
+describe('Authkey incoming webhook', () => {
+  it('reads Meta-format text, buttons and images, and ignores delivery statuses and our own number', () => {
+    const body = { entry: [{ changes: [{ value: {
+      messages: [
+        { from: '919123456701', id: 'wamid.1', type: 'text', text: { body: 'Hi' } },
+        { from: '919123456702', id: 'wamid.2', type: 'interactive', interactive: { button_reply: { id: '1', title: '1' } } },
+        { from: '919123456703', id: 'wamid.3', type: 'image', image: { id: 'm1', caption: 'paid' } },
+        { from: '917995799088', id: 'wamid.4', type: 'text', text: { body: 'echo' } },
+      ],
+      statuses: [{ id: 'wamid.0', status: 'delivered', recipient_id: '919123456709' }],
+    } }] }] };
+    expect(incomingMessages(body, '917995799088')).toEqual([
+      { id: 'wamid.1', mobile: '9123456701', text: 'Hi', image: false },
+      { id: 'wamid.2', mobile: '9123456702', text: '1', image: false },
+      { id: 'wamid.3', mobile: '9123456703', text: 'paid', image: true },
+    ]);
+    expect(incomingMessages({ entry: [{ changes: [{ value: { statuses: [{ status: 'read' }] } }] }] }, '917995799088')).toEqual([]);
+  });
 
-  it('spreads messages evenly across every bulk SIM', async () => {
-    vi.useFakeTimers();
-    const used: string[] = [];
-    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => {
-      used.push(String((init.headers as Record<string, string>)['Authorization']));
-      return new Response('{}', { status: 200 });
-    }));
-    const sending = sendAllRotating(['key-aaaaaaaaaa', 'key-bbbbbbbbbb', 'key-cccccccccc'], ['9123456701', '9123456702', '9123456703', '9123456704', '9123456705', '9123456706'], 'hello');
-    await vi.runAllTimersAsync();
-    const results = await sending;
-    vi.useRealTimers();
-    expect(results.every(r => r.ok)).toBe(true);
-    const counts = used.reduce<Record<string, number>>((all, key) => ({ ...all, [key]: (all[key] ?? 0) + 1 }), {});
-    expect(Object.values(counts)).toEqual([2, 2, 2]);
+  it('reads a flat Authkey body and gives a stable id when none is sent', () => {
+    expect(incomingMessages({ mobile: '919123456701', message: 'నా AI జాతకం', message_type: 'text', message_id: 'ak-1' })).toEqual([{ id: 'ak-1', mobile: '9123456701', text: 'నా AI జాతకం', image: false }]);
+    const [first] = incomingMessages({ from: '9123456701', text: 'Hi', timestamp: 1798350000 });
+    const [again] = incomingMessages({ from: '9123456701', text: 'Hi', timestamp: 1798350010 });
+    expect(first!.id).toBe(again!.id);
+    expect(incomingMessages({ mobile: '919123456701', message_type: 'image', media_url: 'https://cdn.example/pay.jpg' })[0]).toMatchObject({ image: true, text: '' });
+    expect(incomingMessages({ mobile: '12345', message: 'Hi' })).toEqual([]);
+  });
+
+  it('accepts only the exact webhook token', () => {
+    expect(tokenMatches(CONFIG.webhookToken, CONFIG.webhookToken)).toBe(true);
+    expect(tokenMatches('wrong', CONFIG.webhookToken)).toBe(false);
+    expect(tokenMatches('', CONFIG.webhookToken)).toBe(false);
+    expect(tokenMatches('anything', '')).toBe(false);
   });
 });
+

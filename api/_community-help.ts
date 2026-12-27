@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 // The `.js` extension is required: Vercel runs these functions as plain ES modules.
-import { bulkKeys, sendAllRotating, sendWithFailover } from './_whatsapp-config.js';
+import { sendNotice, sendNotices } from './_whatsapp-config.js';
 
 const SITE = 'https://gayatrione.com';
 const SENDS_PER_RUN = 10;
@@ -63,7 +63,7 @@ export async function runHelpAlerts(db: SupabaseClient) {
   const due = (data ?? []) as { alert_id: string; phone: string; town: string; category: string }[];
   if (!due.length) return { asked: 0 };
   const first = due[0]!;
-  const results = await sendAllRotating(await bulkKeys(db), due.map(row => row.phone), helpAlertText(first.town, first.category));
+  const results = await sendNotices(db, due.map(row => row.phone), helpAlertText(first.town, first.category));
   let sent = 0;
   for (let i = 0; i < due.length; i++) {
     const ok = results[i]?.ok === true;
@@ -79,13 +79,11 @@ export async function runHelpConsentInvites(db: SupabaseClient) {
   if (error) throw error;
   const due = (data ?? []) as { phone: string; town: string; category: string }[];
   if (!due.length) return { invited: 0 };
-  const keys = await bulkKeys(db);
-  const dead = new Set<string>();
   let sent = 0;
   for (let i = 0; i < due.length; i++) {
     if (i > 0) await new Promise(resolve => setTimeout(resolve, INVITE_GAP_MS));
     const row = due[i]!;
-    const result = await sendWithFailover(keys, row.phone, helpConsentText(row.town, row.category), dead);
+    const result = await sendNotice(db, row.phone, helpConsentText(row.town, row.category));
     if (result.ok) sent++;
     await db.from('help_suggestions').update({ invite_ok: result.ok }).eq('phone', row.phone);
   }

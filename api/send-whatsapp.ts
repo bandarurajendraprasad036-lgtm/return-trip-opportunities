@@ -1,12 +1,14 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 // The `.js` extension is required: Vercel runs these functions as plain ES modules.
-import { ADMIN_ALERT_PHONE, bulkKeys, mainThenBulkKeys, readTemplates, sendAllRotating, sendWithFailover, type Templates } from './_whatsapp-config.js';
+import { ADMIN_ALERT_PHONE, sendNotice, sendNotices, type Templates } from './_whatsapp-config.js';
+import {
+  DEFAULT_BRAND_NUMBER, DEFAULT_SERVICE_WID, DEFAULT_VEHICLE_WID, forgetAuthkeyConfig, newWebhookToken, readAuthkeyConfig, sendTemplate, type SendResult,
+} from './_authkey.js';
 
-const WASENDER_ENDPOINT = 'https://www.wasenderapi.com' + '/api/send-message';
 // Each request sends a small chunk so it finishes well inside the function timeout; clients loop for more.
 const CHUNK_SIZE = 5;
-const SEND_GAP_MS = 3000;
+const SITE_WEBHOOK = 'https://www.gayatrione.com/api/whatsapp/webhook';
 const WELCOME_WINDOW_MS = 30 * 60 * 1000;
 const PAYMENT_HELP_WINDOW_MS = 30 * 60_000;
 const CONTACTS_WINDOW_MS = 30 * 60 * 1000;
@@ -49,8 +51,6 @@ export const OTP_HI_HINT = 'గాయత్రి వన్ (Gayatri One) కి
 /** Only the code and one short welcome line; the menu and guides go out only when the member replies "Hi". */
 export const otpMessage = (code: string, _templates: Templates = {}) => `గాయత్రి వన్ లాగిన్ కోడ్: ${code}\n\n${OTP_HI_HINT}`;
 
-type SendResult = { phone: string; ok: boolean; error?: string };
-
 export function supabaseAdmin() {
   const url = process.env['NEXT_PUBLIC_SUPABASE_URL'] || process.env['SUPABASE_URL'] || process.env['VITE_SUPABASE_URL'];
   const key = process.env['SUPABASE_SERVICE_ROLE_KEY'];
@@ -62,36 +62,6 @@ export function toIndianMobile(value: unknown): string | null {
   const digits = String(value ?? '').replace(/\D/g, '');
   const local = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
   return MOBILE.test(local) ? local : null;
-}
-
-/**
- * `strict` (login codes): HTTP 200 alone is not proof — WaSender must answer `success: true` or return a message id,
- * otherwise the code was never queued and the member must not be told "code sent".
- */
-export async function sendOne(apiKey: string, mobile: string, text: string, options: { timeoutMs?: number; strict?: boolean } = {}): Promise<SendResult> {
-  const phone = `+91${mobile}`;
-  try {
-    const response = await fetch(WASENDER_ENDPOINT, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ to: phone, text }),
-      signal: AbortSignal.timeout(options.timeoutMs ?? 15000),
-    });
-    if (response.ok && options.strict) {
-      const body = await response.json().catch(() => null) as { success?: unknown; data?: { msgId?: unknown } } | null;
-      if (body?.success === true || (body?.success !== false && body?.data?.msgId != null)) return { phone, ok: true };
-      console.error('[send-whatsapp] provider answered 200 without accepting the message', JSON.stringify(body).slice(0, 200));
-      return { phone, ok: false, error: 'NOT_ACCEPTED' };
-    }
-    if (response.ok) return { phone, ok: true };
-    const detail = (await response.text().catch(() => '')).slice(0, 200);
-    console.error('[send-whatsapp] provider rejected message', response.status, detail);
-    return { phone, ok: false, error: `HTTP_${response.status}` };
-  } catch (error) {
-    console.error('[send-whatsapp] provider request failed', error instanceof Error ? error.message : error);
-    const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
-    return { phone, ok: false, error: timedOut ? 'TIMEOUT' : 'NETWORK_ERROR' };
-  }
 }
 
 /** Numbers that replied NO; admin messages (now or scheduled) skip them. */
@@ -114,15 +84,6 @@ async function recordWelcomed(db: SupabaseClient, results: SendResult[], source:
   if (!rows.length) return;
   const { error } = await db.from('whatsapp_welcome_sent').upsert(rows, { onConflict: 'phone', ignoreDuplicates: true });
   if (error) console.error('[send-whatsapp] could not record welcome', error.message);
-}
-
-export async function sendAll(apiKey: string, mobiles: string[], text: string) {
-  const results: SendResult[] = [];
-  for (let i = 0; i < mobiles.length; i++) {
-    results.push(await sendOne(apiKey, mobiles[i]!, text));
-    if (i < mobiles.length - 1) await new Promise(resolve => setTimeout(resolve, SEND_GAP_MS));
-  }
-  return results;
 }
 
 type OtpRecord = { hash: string; expiresAt: number; attempts: number; sentAt: number; windowStart: number; sends: number };
@@ -206,17 +167,11 @@ export function isFakeMobile(mobile: string) {
   return '01234567890123456789'.includes(mobile) || '98765432109876543210'.includes(mobile);
 }
 
-/** Tries each SIM in turn with what is left of the time budget; never runs past it. */
-async function sendOtpWithin(keys: string[], mobile: string, text: string, budgetMs: number): Promise<SendResult> {
-  const deadline = Date.now() + budgetMs;
-  let last: SendResult = { phone: `+91${mobile}`, ok: false, error: 'NO_SENDER' };
-  for (const key of keys) {
-    const left = deadline - Date.now();
-    if (left < 300) return last.error === 'NO_SENDER' ? { ...last, error: 'TIMEOUT' } : last;
-    last = await sendOne(key, mobile, text, { timeoutMs: left, strict: true });
-    if (last.ok || last.error === 'TIMEOUT') return last;
-  }
-  return last;
+/** The OTP template (Admin Settings → OTP WID) with the code as {{1}}, within the 5 s budget. */
+async function sendOtpCode(db: SupabaseClient, mobile: string, code: string, budgetMs: number): Promise<SendResult> {
+  const config = await readAuthkeyConfig(db);
+  if (!config.apiKey || !config.otpWid) return { phone: `+91${mobile}`, ok: false, error: 'NOT_CONFIGURED' };
+  return sendTemplate(config, mobile, config.otpWid, { '1': code }, budgetMs);
 }
 
 /** One log row per failure plus the admin's red bell (grouped by reason). Never throws. */
@@ -226,8 +181,8 @@ async function reportLoginIssue(db: SupabaseClient, reason: string, mobile: stri
   try {
     await db.rpc('raise_admin_alert', {
       _kind: 'whatsapp', _key: `whatsapp:login-otp:${reason}`,
-      _te: `⚠️ అలర్ట్: ${mobile ?? 'యూజర్'} కు OTP వెళ్ళలేదు / వాట్సాప్ API (7032436036) లాగౌట్ అయింది, వెంటనే చెక్ చేయండి.`,
-      _en: `Alert: OTP to ${mobile ?? 'a member'} not delivered (${reason}) / WhatsApp API (7032436036) may be logged out. Check now.`,
+      _te: `⚠️ అలర్ట్: ${mobile ?? 'యూజర్'} కు OTP వెళ్ళలేదు (${reason}). Authkey API key, OTP WID, బ్యాలెన్స్ చెక్ చేయండి.`,
+      _en: `Alert: OTP to ${mobile ?? 'a member'} not delivered (${reason}). Check the Authkey API key, OTP template (WID) and balance.`,
       _details: `phone=${mobile ?? '-'} reason=${detail} at=${at}`.slice(0, 1000),
     });
   } catch (error) { console.error('[send-whatsapp] admin alert failed', error instanceof Error ? error.message : error); }
@@ -251,11 +206,11 @@ async function sendLoginOtp(db: SupabaseClient, body: Record<string, unknown>, r
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
   const next: OtpRecord = { hash: otpHash(mobile, code), expiresAt: now + OTP_TTL_MS, attempts: 0, sentAt: now, windowStart: sameWindow ? record.windowStart : now, sends };
   if (!(await replaceOtp(db, mobile, previous, next))) return res.status(409).json({ error: 'OTP_BUSY' });
-  // Main SIM first, then SIM 2-10 — all within one 5 s budget, after which the member is moved to Google sign-in.
-  const result = await sendOtpWithin(await mainThenBulkKeys(db), mobile, otpMessage(code, await readTemplates(db)), OTP_SEND_BUDGET_MS);
+  // One 5 s budget, after which the member is moved to Google sign-in.
+  const result = await sendOtpCode(db, mobile, code, OTP_SEND_BUDGET_MS);
   if (!result.ok) {
-    // 401/402/403/423 from WaSender: every SIM is expired (trial/plan), logged out or blocked, not the number.
-    const senderDown = /^(NO_SENDER|HTTP_(401|402|403|423))$/.test(result.error ?? '');
+    // Missing key/WID, a refused key or no balance: the sender is down, not the member's number.
+    const senderDown = /^(NOT_CONFIGURED|NOT_ACCEPTED|HTTP_(401|402|403))$/.test(result.error ?? '');
     const reason = result.error === 'TIMEOUT' ? 'WHATSAPP_TIMEOUT' : senderDown ? 'WHATSAPP_SENDER_DOWN' : 'WHATSAPP_SEND_FAILED';
     console.error('[send-whatsapp] login code not sent', result.error);
     // The code never left: undo it so a later retry is not blocked by the resend gap.
@@ -325,15 +280,61 @@ async function verifyLoginOtp(db: SupabaseClient, body: Record<string, unknown>,
   return res.status(200).json({ success: true, tokenHash, phone: mobile });
 }
 
+const WID = /^\d{1,12}$/;
+
+/**
+ * Admin Settings → Authkey. The API key is write-only: it is never sent back, only whether one is saved and its
+ * last 4 characters. The webhook token is made once here and shown inside the URL to paste into Authkey.
+ */
+async function authkeySettings(db: SupabaseClient, body: Record<string, unknown> | null, res: any) {
+  const current = await db.from('whatsapp_provider_settings').select('api_key,otp_wid,service_wid,vehicle_wid,brand_number,webhook_token').eq('id', 1).maybeSingle();
+  if (current.error) throw current.error;
+  const row = current.data ?? { api_key: null, otp_wid: null, service_wid: DEFAULT_SERVICE_WID, vehicle_wid: DEFAULT_VEHICLE_WID, brand_number: DEFAULT_BRAND_NUMBER, webhook_token: null };
+  const update: Record<string, unknown> = {};
+  if (body) {
+    const text = (key: string) => (typeof body[key] === 'string' ? (body[key] as string).trim() : '');
+    const apiKey = text('apiKey');
+    if (apiKey) {
+      if (apiKey.length < 8 || apiKey.length > 200 || /\s/.test(apiKey)) return res.status(400).json({ error: 'INVALID_API_KEY' });
+      update['api_key'] = apiKey;
+    }
+    if (body['clearApiKey'] === true) update['api_key'] = null;
+    for (const [field, column] of [['otpWid', 'otp_wid'], ['serviceWid', 'service_wid'], ['vehicleWid', 'vehicle_wid']] as const) {
+      const value = text(field);
+      if (!value && field === 'otpWid') { update[column] = null; continue; }
+      if (!WID.test(value)) return res.status(400).json({ error: 'INVALID_WID', field });
+      update[column] = value;
+    }
+  }
+  if (!row.webhook_token) update['webhook_token'] = newWebhookToken();
+  if (Object.keys(update).length) {
+    const saved = await db.from('whatsapp_provider_settings').upsert({ id: 1, ...update, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+    if (saved.error) throw saved.error;
+    forgetAuthkeyConfig();
+  }
+  const merged = { ...row, ...update } as typeof row;
+  const envKey = String(process.env['AUTHKEY_API_KEY'] ?? '').trim();
+  const key = envKey || String(merged.api_key ?? '');
+  return res.status(200).json({
+    success: true,
+    hasApiKey: key.length > 0,
+    apiKeyFromEnv: envKey.length > 0,
+    apiKeyHint: key ? `••••${key.slice(-4)}` : '',
+    otpWid: merged.otp_wid ?? '',
+    serviceWid: merged.service_wid || DEFAULT_SERVICE_WID,
+    vehicleWid: merged.vehicle_wid || DEFAULT_VEHICLE_WID,
+    brandNumber: merged.brand_number || DEFAULT_BRAND_NUMBER,
+    webhookUrl: `${SITE_WEBHOOK}?token=${encodeURIComponent(String(process.env['AUTHKEY_WEBHOOK_TOKEN'] ?? '').trim() || String(merged.webhook_token))}`,
+  });
+}
+
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
   try {
-    const apiKey = process.env['WASENDER_API_KEY'];
     const db = supabaseAdmin();
-    if (!apiKey || !db) {
-      console.error('[send-whatsapp] missing WASENDER_API_KEY or Supabase server credentials');
-      if (db && req.body?.type === 'login_otp_send') await reportLoginIssue(db, 'WHATSAPP_NOT_CONFIGURED', toIndianMobile(req.body?.phone), 'WASENDER_API_KEY missing');
+    if (!db) {
+      console.error('[send-whatsapp] missing Supabase server credentials');
       return res.status(503).json({ error: 'WHATSAPP_NOT_CONFIGURED' });
     }
 
@@ -385,7 +386,7 @@ export default async function handler(req: any, res: any) {
       const mobile = toIndianMobile(profile?.phone) ?? toIndianMobile(user.phone);
       if (!mobile) return res.status(200).json({ success: true, skipped: 'NO_MOBILE', results: [] });
       if ((await alreadyWelcomed(db, [mobile])).has(mobile)) return res.status(200).json({ success: true, skipped: 'ALREADY_WELCOMED', results: [] });
-      const results = [await sendWithFailover(await mainThenBulkKeys(db), mobile, WELCOME_MESSAGE)];
+      const results = [await sendNotice(db, mobile, WELCOME_MESSAGE)];
       await recordWelcomed(db, results, 'signup');
       return res.status(200).json({ success: results.every(r => r.ok), results });
     }
@@ -398,7 +399,7 @@ export default async function handler(req: any, res: any) {
       if (rawPhones.length > CHUNK_SIZE) return res.status(400).json({ error: 'TOO_MANY_PHONES', max: CHUNK_SIZE });
       const mobiles = [...new Set(rawPhones.map(toIndianMobile).filter((m): m is string => Boolean(m)))];
       const skip = new Set([...(await optedOut(db, mobiles)), ...(await alreadyWelcomed(db, mobiles))]);
-      const results = await sendAllRotating(await bulkKeys(db), mobiles.filter(m => !skip.has(m)), WELCOME_MESSAGE);
+      const results = await sendNotices(db, mobiles.filter(m => !skip.has(m)), WELCOME_MESSAGE);
       await recordWelcomed(db, results, 'admin');
       return res.status(200).json({ success: results.every(r => r.ok), results, skipped: skip.size });
     }
@@ -412,8 +413,7 @@ export default async function handler(req: any, res: any) {
       const mobile = toIndianMobile(profile?.phone) ?? toIndianMobile(user.phone);
       const name = String(profile?.full_name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
       const who = mobile ? `+91${mobile}${name ? ` (${name})` : ''}` : name || user.id.slice(0, 8);
-      // A SIM cannot message itself, so the bulk SIMs go first and the main SIM last.
-      const result = await sendWithFailover([...(await mainThenBulkKeys(db))].reverse(), ADMIN_ALERT_PHONE, `💰 Payment Help Alert: యూజర్ ${who} పేమెంట్ కోసం సహాయం కోరుతున్నారు`);
+      const result = await sendNotice(db, ADMIN_ALERT_PHONE, `💰 Payment Help Alert: యూజర్ ${who} పేమెంట్ కోసం సహాయం కోరుతున్నారు`);
       await db.from('payment_help_requests').insert({ user_id: user.id, phone: mobile, source: 'button', alerted: result.ok });
       return res.status(200).json({ success: result.ok });
     }
@@ -427,10 +427,9 @@ export default async function handler(req: any, res: any) {
       if (pendingError) throw pendingError;
       const rows = (pending ?? []).filter(r => toIndianMobile(r.mobile));
       const refused = await optedOut(db, rows.map(r => r.mobile));
-      const keys = await mainThenBulkKeys(db);
       const results: SendResult[] = [];
       for (const row of rows) {
-        const result = refused.has(row.mobile) ? { phone: `+91${row.mobile}`, ok: false, error: 'OPTED_OUT' } : await sendWithFailover(keys, row.mobile, VIRAL_INVITE_MESSAGE);
+        const result = refused.has(row.mobile) ? { phone: `+91${row.mobile}`, ok: false, error: 'OPTED_OUT' } : await sendNotice(db, row.mobile, VIRAL_INVITE_MESSAGE);
         results.push(result);
         await db.from('viral_referral_numbers').update({ invited_at: new Date().toISOString(), invite_ok: result.ok }).eq('id', row.id);
       }
@@ -465,8 +464,7 @@ export default async function handler(req: any, res: any) {
         .map(c => toIndianMobile(c.mobile))
         .filter((m): m is string => Boolean(m));
       const refused = await optedOut(db, mobiles);
-      // Bulk: only the 9 bulk SIMs, keeping the Main Promotion SIM free.
-      const results = await sendAllRotating(await bulkKeys(db), mobiles.filter(m => !refused.has(m)), CONTACT_MESSAGE);
+      const results = await sendNotices(db, mobiles.filter(m => !refused.has(m)), CONTACT_MESSAGE);
       const nextOffset = (contacts?.length ?? 0) === CHUNK_SIZE ? offset + CHUNK_SIZE : null;
       return res.status(200).json({ success: results.every(r => r.ok), results, nextOffset });
     }
@@ -483,9 +481,15 @@ export default async function handler(req: any, res: any) {
       if (!mobiles.length) return res.status(400).json({ error: 'NO_VALID_PHONES' });
 
       const refused = await optedOut(db, mobiles);
-      const results = await sendAllRotating(await bulkKeys(db), mobiles.filter(m => !refused.has(m)), message);
+      const results = await sendNotices(db, mobiles.filter(m => !refused.has(m)), message);
       const skipped = [...refused].map(m => ({ phone: `+91${m}`, ok: false, error: 'OPTED_OUT' }));
       return res.status(200).json({ success: results.every(r => r.ok), results: [...results, ...skipped] });
+    }
+
+    if (type === 'authkey_settings_get' || type === 'authkey_settings_save') {
+      const { data: isAdmin, error: roleError } = await db.rpc('has_role', { _user_id: user.id, _role: 'admin' });
+      if (roleError || isAdmin !== true) return res.status(403).json({ error: 'ADMIN_ONLY' });
+      return await authkeySettings(db, type === 'authkey_settings_save' ? body : null, res);
     }
 
     return res.status(400).json({ error: 'INVALID_TYPE' });

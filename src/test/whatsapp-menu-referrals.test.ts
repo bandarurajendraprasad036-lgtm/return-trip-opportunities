@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classify, extractPhones, webhookSim } from '../../api/whatsapp-webhook';
+import { classify, extractPhones } from '../../api/whatsapp-webhook';
 import { APP_GUIDE_STEPS, DAILY_MENU_BLOCK, DEFAULT_HI_REPLY, VEHICLE_REMINDER, hiReplyText, menuReplyText, referralThanks } from '../../api/_whatsapp-config';
 import { NOT_SUBSCRIBED_MESSAGE, SUBSCRIBED_MESSAGE } from '../../api/cron-daily-work';
 
@@ -44,13 +44,6 @@ describe('8-option WhatsApp menu', () => {
     expect(DAILY_MENU_BLOCK).toContain('టైప్ చేసి పంపండి:\n\n📌 గాయత్రి వన్ (Gayatri One) వాడే సులభమైన 3 స్టెప్స్:');
     for (const text of [SUBSCRIBED_MESSAGE, NOT_SUBSCRIBED_MESSAGE]) expect(text).toContain(APP_GUIDE_STEPS);
     expect(APP_GUIDE_STEPS.split('\n')).toHaveLength(4);
-  });
-
-  it('tells the New SIM webhook apart from the main one', () => {
-    expect(webhookSim({ sim: '2' })).toBe('second');
-    expect(webhookSim({ sim: ['2'] })).toBe('second');
-    expect(webhookSim({})).toBe('main');
-    expect(webhookSim(undefined)).toBe('main');
   });
 
   it('opts out on NO / STOP in any case', () => {

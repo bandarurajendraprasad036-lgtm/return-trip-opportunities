@@ -4,7 +4,7 @@ export type OtpPurpose = 'login' | 'register' | 'vote';
 
 /**
  * Firebase is used only for the Google sign-in popup; the app session stays in Supabase.
- * Mobile codes (login and verification) go through WasenderAPI WhatsApp, never Firebase SMS.
+ * Mobile codes (login and verification) go through the official Authkey WhatsApp API, never Firebase SMS.
  */
 export async function firebaseAuth() {
   const { initializeApp, getApps } = await import('firebase/app');
