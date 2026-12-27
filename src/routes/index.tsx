@@ -3,15 +3,15 @@ import { useEffect, useState } from "react";
 import { LanguageButton } from '@/components/LanguageButton';
 import { Button } from "@/components/ui/button";
 import { AboutVideos } from '@/components/AboutVideos';
-import emblem from "@/assets/gayatri-one-emblem.jpg";
 import mata from "@/assets/gayatri-bell-daily.jpg";
 import mataGreen from "@/assets/gayatri-bell-green-daily.jpg";
 import mataIvory from "@/assets/gayatri-bell-ivory-daily.jpg";
 import { dailyDevotionalIndex, devotionalFallback, indianDay } from "@/lib/daily-devotional";
 import { DesignFooter } from "@/components/DesignFooter";
 import { SharingImage } from "@/components/SharingImage";
-import { AboutDialog } from "@/components/AboutDialog";
-import { AssistantPill, WhatsAppPill } from "@/components/HeroSideButtons";
+import { AssistantPill, BiodataPill, WhatsAppPill } from "@/components/HeroSideButtons";
+import { HoroscopeButton } from "@/components/HoroscopeDialog";
+import { PanchangBox } from "@/components/PanchangBox";
 import { BellJoin } from "@/components/BellJoin";
 import { HomeAsk } from "@/components/HomeAsk";
 import { DailyWelcome } from "@/components/DailyWelcome";
@@ -65,17 +65,15 @@ function Index() {
   return (
     <div className="mx-auto min-h-screen max-w-[480px] overflow-x-hidden bg-royal">
       <section className="home-devotional bg-royal px-4 pb-6 pt-4 text-on-royal">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="flex min-w-0 items-center gap-1 text-sm font-extrabold text-gold"><img src={emblem} alt="" width={28} height={28} className="size-7 shrink-0 object-contain" /><span>గాయత్రి వన్<span className="block text-xs">Gayatri One</span></span></h1>
-          <div className="flex shrink-0 items-center gap-2">
-            <LanguageButton />
-            <AboutDialog />
-          </div>
+        <div className="flex items-start justify-between gap-2">
+          <h1 className="font-serif text-3xl font-bold leading-none text-gold [text-shadow:0_2px_12px_rgba(255,193,7,0.35)]" translate="no">
+            <span className="sr-only">గాయత్రి వన్ · </span>Gayatri<span className="block">One<span className="text-xl">.com</span></span>
+          </h1>
+          <div className="max-w-[46%] pt-2"><BiodataPill /></div>
         </div>
-        <p className="mt-2 text-center font-serif text-4xl font-extrabold text-gold">GAYATRI ONE</p>
         <div className="pt-3 empty:hidden"><SafeSection name="setup-guide"><SetupGuide /></SafeSection></div>
-        <div className="relative">
-          <div className="absolute left-0 top-2 z-10 flex max-w-[34%] flex-col items-start gap-2">
+        <div className="relative pt-1">
+          <div className="absolute left-0 top-14 z-10 flex max-w-[34%] flex-col items-start gap-2">
             {me?.isAdmin === true && (
               <Button asChild variant="outline" className="h-auto min-h-11 bg-royal px-3">
                 <Link to="/admin">నిర్వాహకులు</Link>
@@ -83,12 +81,18 @@ function Index() {
             )}
             <SafeSection name="admin-chat"><AssistantPill /></SafeSection>
           </div>
-          <div className="absolute right-0 top-2 z-10 max-w-[34%]"><WhatsAppPill /></div>
+          <div className="absolute right-0 top-14 z-10 flex max-w-[36%] flex-col items-end gap-2">
+            <WhatsAppPill />
+            <SafeSection name="horoscope"><HoroscopeButton /></SafeSection>
+          </div>
+          <div className="relative z-20 flex justify-center"><LanguageButton className="rounded-xl px-4 text-sm font-bold" /></div>
           {profileReady ? <BellJoin voiceSignup={homeSettings.showVoiceAvatar}
             belowTitle={homeSettings.showVoiceAvatar ? <SafeSection name="home-ask"><HomeAsk /></SafeSection> : undefined}>
-            <img key={day} src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత చెక్కిన బంగారు గుడి గంట · Gayatri Mata engraved gold temple bell" className="home-engraved-bell" width={768} height={768} onError={event => { const el = event.currentTarget; const tried = (el.dataset["tried"] ?? "").split("|").filter(Boolean); const next = devotionalFallback(el.src, [mata, mataGreen, mataIvory], devotional, tried); if (next) { el.dataset["tried"] = [...tried, el.src].join("|"); el.src = next; } else el.style.visibility = "hidden"; }} />
-          </BellJoin> : <img src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత బంగారు గంట" className="home-engraved-bell" width={768} height={768} />}
+            <span className="home-bell-swing"><img key={day} src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత చెక్కిన బంగారు గుడి గంట · Gayatri Mata engraved gold temple bell" className="home-engraved-bell" width={768} height={768} onError={event => { const el = event.currentTarget; const tried = (el.dataset["tried"] ?? "").split("|").filter(Boolean); const next = devotionalFallback(el.src, [mata, mataGreen, mataIvory], devotional, tried); if (next) { el.dataset["tried"] = [...tried, el.src].join("|"); el.src = next; } else el.style.visibility = "hidden"; }} /></span>
+          </BellJoin> : <span className="home-bell-swing"><img src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత బంగారు గంట" className="home-engraved-bell" width={768} height={768} /></span>}
         </div>
+
+        <div className="pt-3"><SafeSection name="panchang"><PanchangBox /></SafeSection></div>
 
         <div className="pt-3 empty:hidden"><SafeSection name="referral-dhamaka"><ReferralDhamaka /></SafeSection></div>
 
