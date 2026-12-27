@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { shareGayatriImage } from '@/lib/share-gayatri-image';
 import { Button } from '@/components/ui/button';
+import { PeerTripLink } from '@/components/LiveTracking';
 
 type Contact = { name: string; phone: string | null };
 
@@ -36,6 +37,7 @@ export function BellNoticeContact({ notificationId, ringer, onChat }: { notifica
       ? <p translate="no" className="font-semibold">+91 {contact.phone}</p>
       : <p className="text-sm">వీరు నంబర్ దాచి ఉంచారు. Chat ద్వారా మాట్లాడండి.</p>}
     <ContactActions peer={ringer} phone={contact.phone} name={contact.name || 'గంట కొట్టిన వారు'} onChat={onChat} />
+    <PeerTripLink peerId={ringer} />
   </div>;
 
   return <div className="flex flex-col gap-2 rounded-md border-2 border-dashed border-gold p-3">

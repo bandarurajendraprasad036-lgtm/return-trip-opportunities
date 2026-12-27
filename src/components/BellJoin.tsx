@@ -18,7 +18,8 @@ import { enablePush, pushDeviceId, deviceSound } from '@/lib/firebase-push';
 import { registerPushDevice } from '@/lib/push-client';
 import { supabase } from '@/integrations/supabase/client';
 import { markHomeBellRung, useHomeBellRung } from '@/lib/home-bell';
-import { requestBrowserPermission, shouldShowDeniedNotice, rememberBellStatus, BELL_STATUS_TOAST } from '@/lib/browser-notifications';
+import { browserPermission, requestBrowserPermission, rememberBellStatus, BELL_STATUS_TOAST } from '@/lib/browser-notifications';
+import { BlockedNotificationsGuide } from '@/components/BlockedNotificationsGuide';
 import { bellErrorMessage, isProfileRequired, retryBell } from '@/lib/bell-request';
 import { BellLiveBadge } from '@/components/BellLiveBadge';
 import { playTapBell } from '@/lib/bell';
@@ -68,6 +69,8 @@ export function BellJoin({ children, redirectTo, voiceSignup = false, autoRing =
   const [installed, setInstalled] = useState(false);
   const [stage, setStage] = useState<Stage | null>(null);
   const [touched, setTouched] = useState(false);
+  const [blockedGuide, setBlockedGuide] = useState(false);
+  const afterGuide = useRef<(() => void) | null>(null);
   const activating = useRef(false);
   const homeRung = useHomeBellRung();
   // Competition OFF (admin): no voting popup and no voting text anywhere.
@@ -101,7 +104,8 @@ export function BellJoin({ children, redirectTo, voiceSignup = false, autoRing =
       if (!userId) return;
       await markAccountBellActivated(userId).catch(() => {});
       const permission = await asked;
-      if (permission === 'denied') { if (shouldShowDeniedNotice()) toast.info('మీ బ్రౌజర్ సెట్టింగ్స్ లో నోటిఫికేషన్ ఆన్ చేయండి', { id: BELL_STATUS_TOAST }); return; }
+      // A refusal in this tap's prompt, or an earlier block: the guide popup explains how to allow it.
+      if (permission === 'denied') { rememberBellStatus('denied'); return; }
       if (permission !== 'granted') return;
       rememberBellStatus('granted');
       toast.success('నోటిఫికేషన్ ఆన్ అయింది', { id: BELL_STATUS_TOAST });
@@ -149,6 +153,19 @@ export function BellJoin({ children, redirectTo, voiceSignup = false, autoRing =
   };
 
   const click = async () => {
+    // Once blocked the browser never asks again, so every tap first explains how to unblock it;
+    // the usual bell flow (login, details) continues when the guide is closed, so it never hides behind them.
+    if (browserPermission() === 'denied') { playTapBell(); afterGuide.current = () => void tap(); setBlockedGuide(true); return; }
+    await tap();
+  };
+  const closeGuide = (open: boolean) => {
+    setBlockedGuide(open);
+    if (open) return;
+    const next = afterGuide.current;
+    afterGuide.current = null;
+    next?.();
+  };
+  const tap = async () => {
     markHomeBellRung(me?.id); setTouched(true); playTapBell();
     if (voiceSignup) {
       // Notifications are asked during this tap; the mic only after that answer (Chrome cancels a second prompt shown at once).
@@ -220,6 +237,7 @@ export function BellJoin({ children, redirectTo, voiceSignup = false, autoRing =
       className={children ? 'home-temple-trigger' : 'home-bell mx-auto grid size-20 place-items-center text-gold'}>
       {children ?? <Bell className="size-16" />}
     </Button>
+    <BlockedNotificationsGuide open={blockedGuide} onOpenChange={closeGuide} onAllowed={() => void activate()} />
     <p className="flex justify-center"><BellLiveBadge /></p>
     {voiceSignup
       ? <h2 className="bell-title text-balance px-3 py-1 text-center font-extrabold text-gold">ఏది కావాలన్నా నన్ను అడుగు</h2>

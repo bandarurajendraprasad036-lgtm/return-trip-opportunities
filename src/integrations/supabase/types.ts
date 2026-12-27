@@ -2075,6 +2075,7 @@ export type Database = {
       notifications: {
         Row: {
           daily_panchang: boolean
+          live_trip: string | null
           number_request: string | null
           admin_bell: boolean
           return_route_post: string | null
@@ -2098,6 +2099,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           daily_panchang?: boolean
+          live_trip?: string | null
           admin_bell?: boolean
           return_route_post?: string | null
           app_call_id?: string | null
@@ -2119,6 +2121,7 @@ export type Database = {
         }
         Update: {
           daily_panchang?: boolean
+          live_trip?: string | null
           admin_bell?: boolean
           return_route_post?: string | null
           app_call_id?: string | null
@@ -4162,6 +4165,15 @@ export type Database = {
     }
     Functions: {
       dispatch_daily_panchang: { Args: { _day: string; _message: string }; Returns: number }
+      bell_board_trip_customer: { Args: { _driver: string; _customer: string }; Returns: boolean }
+      live_trip_customers: {
+        Args: { _post: string }
+        Returns: { user_id: string; to_place: string | null; to_lat: number | null; to_lng: number | null; via: string }[]
+      }
+      my_trip_destination: {
+        Args: { _post: string }
+        Returns: { to_place: string | null; to_lat: number | null; to_lng: number | null }[]
+      }
       vehicle_owner_cards: { Args: { _posts: string[] }; Returns: { full_name: string; owner_id: string; phone: string; photo: string; post_id: string }[] }
       notice_sound: { Args: { _notice: string }; Returns: string }
       call_overrides_choices: { Args: { _call: string }; Returns: boolean }
