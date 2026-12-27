@@ -47,6 +47,7 @@ import { Route as JoinCodeRouteImport } from './routes/join.$code'
 import { Route as ProfileUserIdRouteImport } from './routes/profile.$userId'
 import { Route as AuthenticatedChatUserIdRouteImport } from './routes/_authenticated/chat.$userId'
 import { Route as AuthenticatedPostNewRouteImport } from './routes/_authenticated/post.new'
+import { Route as AuthenticatedTrackPostIdRouteImport } from './routes/_authenticated/track.$postId'
 import { Route as ApiPublicPushDispatchRouteImport } from './routes/api/public/push-dispatch'
 
 const IndexRoute = IndexRouteImport.update({
@@ -242,6 +243,12 @@ const AuthenticatedPostNewRoute = AuthenticatedPostNewRouteImport.update({
   path: '/post/new',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTrackPostIdRoute =
+  AuthenticatedTrackPostIdRouteImport.update({
+    id: '/track/$postId',
+    path: '/track/$postId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ApiPublicPushDispatchRoute = ApiPublicPushDispatchRouteImport.update({
   id: '/api/public/push-dispatch',
   path: '/api/public/push-dispatch',
@@ -286,6 +293,7 @@ export interface FileRoutesByFullPath {
   '/profile/$userId': typeof ProfileUserIdRoute
   '/chat/$userId': typeof AuthenticatedChatUserIdRoute
   '/post/new': typeof AuthenticatedPostNewRoute
+  '/track/$postId': typeof AuthenticatedTrackPostIdRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
 }
 export interface FileRoutesByTo {
@@ -326,6 +334,7 @@ export interface FileRoutesByTo {
   '/profile/$userId': typeof ProfileUserIdRoute
   '/chat/$userId': typeof AuthenticatedChatUserIdRoute
   '/post/new': typeof AuthenticatedPostNewRoute
+  '/track/$postId': typeof AuthenticatedTrackPostIdRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
 }
 export interface FileRoutesById {
@@ -368,6 +377,7 @@ export interface FileRoutesById {
   '/profile/$userId': typeof ProfileUserIdRoute
   '/_authenticated/chat/$userId': typeof AuthenticatedChatUserIdRoute
   '/_authenticated/post/new': typeof AuthenticatedPostNewRoute
+  '/_authenticated/track/$postId': typeof AuthenticatedTrackPostIdRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
 }
 export interface FileRouteTypes {
@@ -410,6 +420,7 @@ export interface FileRouteTypes {
     | '/profile/$userId'
     | '/chat/$userId'
     | '/post/new'
+    | '/track/$postId'
     | '/api/public/push-dispatch'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -450,6 +461,7 @@ export interface FileRouteTypes {
     | '/profile/$userId'
     | '/chat/$userId'
     | '/post/new'
+    | '/track/$postId'
     | '/api/public/push-dispatch'
   id:
     | '__root__'
@@ -491,6 +503,7 @@ export interface FileRouteTypes {
     | '/profile/$userId'
     | '/_authenticated/chat/$userId'
     | '/_authenticated/post/new'
+    | '/_authenticated/track/$postId'
     | '/api/public/push-dispatch'
   fileRoutesById: FileRoutesById
 }
@@ -792,6 +805,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPostNewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/track/$postId': {
+      id: '/_authenticated/track/$postId'
+      path: '/track/$postId'
+      fullPath: '/track/$postId'
+      preLoaderRoute: typeof AuthenticatedTrackPostIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/public/push-dispatch': {
       id: '/api/public/push-dispatch'
       path: '/api/public/push-dispatch'
@@ -815,6 +835,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedVehicleDemandsRoute: typeof AuthenticatedVehicleDemandsRoute
   AuthenticatedChatUserIdRoute: typeof AuthenticatedChatUserIdRoute
   AuthenticatedPostNewRoute: typeof AuthenticatedPostNewRoute
+  AuthenticatedTrackPostIdRoute: typeof AuthenticatedTrackPostIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -830,6 +851,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedVehicleDemandsRoute: AuthenticatedVehicleDemandsRoute,
   AuthenticatedChatUserIdRoute: AuthenticatedChatUserIdRoute,
   AuthenticatedPostNewRoute: AuthenticatedPostNewRoute,
+  AuthenticatedTrackPostIdRoute: AuthenticatedTrackPostIdRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

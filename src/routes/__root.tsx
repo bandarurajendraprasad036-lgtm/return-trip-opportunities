@@ -24,6 +24,7 @@ import { restoreLanguage } from '@/lib/language';
 import { ProfileAccessGate } from '@/components/TopProfileBox';
 import { useMe } from '@/lib/session';
 import { IncomingNotice } from '@/components/IncomingNotice';
+import { LiveShareKeeper } from '@/components/LiveTracking';
 import { AccountPushLink } from '@/components/AccountPushLink';
 import { installBellAudioUnlock } from '@/lib/bell';
 import { SubscriptionActionGate } from '@/components/SubscriptionActionGate';
@@ -307,5 +308,5 @@ function SignedInPushLink() {
 
 function AccountIncomingNotice() {
   const { data: me } = useMe();
-  return me ? <IncomingNotice key={me.id} userId={me.id} /> : null;
+  return me ? <><IncomingNotice key={me.id} userId={me.id} /><LiveShareKeeper key={`share-${me.id}`} /></> : null;
 }

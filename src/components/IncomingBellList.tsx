@@ -10,6 +10,7 @@ import { useMe } from '@/lib/session';
 import { BELL_BOARD_REFRESH_MS } from '@/lib/bell-board-refresh';
 import { displayBellArea, type BellBoardSection } from '@/lib/bell-board';
 import { bellDateTime, tripDateLabel } from '@/lib/bell-details';
+import { PeerTripLink } from '@/components/LiveTracking';
 
 export function IncomingBellList({ section, post, hideEmpty = false }: { section: BellBoardSection; post?: string | undefined; hideEmpty?: boolean }) {
   const hydrated = useHydrated();
@@ -80,6 +81,7 @@ export function IncomingBellList({ section, post, hideEmpty = false }: { section
         </div>
         </div>
         <ContactActions peer={row.other_id} phone={canDial ? digits : null} name={name} onChat={() => void open(row.id, row.source, row.other_id, row.can_delete)} />
+        <PeerTripLink peerId={row.other_id} />
       </div>;
     })}
   </section>;

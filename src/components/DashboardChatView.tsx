@@ -28,6 +28,7 @@ import { bellDateTime } from '@/lib/bell-details';
 import { usePrime99 } from '@/lib/prime99';
 import { AdminSaveAskedNumber } from '@/components/AdminSaveAskedNumber';
 import { ADMIN_CHAT_WARNING, WRONG_QUESTION_REPLY, isWrongQuestion } from '@/lib/wrong-question';
+import { PeerTripLink } from '@/components/LiveTracking';
 
 function detectTargetLangFromLocation(loc: string): { code: string; label: string } {
   const l = loc.toLowerCase();
@@ -281,6 +282,7 @@ export function DashboardChat({ userId, postId }: { userId: string; postId?: str
           {userId !== adminId && peerDigits && peerName !== peerDigits && <p className="text-sm">{peerDigits}</p>}
         </div>
         {userId !== me?.id && <CallButtons peer={userId} />}
+        {userId !== me?.id && <PeerTripLink peerId={userId} className="h-auto min-h-10 basis-full whitespace-normal" />}
         {msgs.length > 0 && <DeleteChatItems other={userId} post={postId} />}
         {me?.isAdmin && userId !== me.id && (
           <Button

@@ -2,7 +2,7 @@ import { POST_LIST_COLUMNS } from '@/lib/post-access';
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { Inbox } from "lucide-react";
+import { Inbox, LocateFixed } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PostCard, type Post } from "@/components/PostCard";
 import { useMe } from "@/lib/session";
@@ -95,6 +95,7 @@ export function DashboardNotifications() {
           {(n.vehicle_bell || n.post?.module === 'vehicle' || n.message.includes(' → ')) && <PrivateBellDisplay />}
           {n.message.includes('సువర్ణావకాశం') && <a href="/dashboard#award-join" className="mx-1 inline-flex min-h-11 items-center rounded-md bg-primary px-4 font-bold text-primary-foreground">ఇప్పుడే జాయిన్ అవ్వండి</a>}
           {n.post && n.post.module !== 'vehicle' && <PostCard post={n.post} meId={me?.id} highlight />}
+          {n.live_trip && <Button asChild className="h-auto min-h-11 w-full whitespace-normal"><Link to="/track/$postId" params={{ postId: n.live_trip }}><LocateFixed aria-hidden="true" />లైవ్ ట్రాకింగ్ మ్యాప్ తెరవండి</Link></Button>}
           {n.community_ask && <CommunityAskActions ask={n.community_ask} />}
           {n.community_ready && <CommunityReadyNumbers ask={n.community_ready} />}
           {n.number_request && <NumberRequestAnswer request={n.number_request} />}

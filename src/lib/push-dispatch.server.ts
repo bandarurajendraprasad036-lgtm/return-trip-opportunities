@@ -54,14 +54,15 @@ export async function dispatchPush() {
     const [device, prefs, notice, eligibility, sound] = await Promise.all([
       db.from('push_devices').select('token,sound_enabled').eq('id', row.device_id).maybeSingle(),
       db.from('notification_preferences').select('*').eq('user_id', row.user_id).maybeSingle(),
-      db.from('notifications').select('id,is_read,message,vehicle_bell,post_id,community_ask,community_ready,daily_panchang').eq('id', row.notification_id).maybeSingle(),
+      db.from('notifications').select('id,is_read,message,vehicle_bell,post_id,community_ask,community_ready,daily_panchang,live_trip').eq('id', row.notification_id).maybeSingle(),
       db.rpc('notification_delivery_allowed', { _user: row.user_id, _notice: row.notification_id }),
       db.rpc('notice_sound', { _notice: row.notification_id }),
     ]);
     if (device.error || prefs.error || notice.error || eligibility.error || sound.error) throw device.error ?? prefs.error ?? notice.error ?? eligibility.error ?? sound.error;
     // ₹749 owners always hear vehicle bells; ₹349 and others get a silent screen notice unless they chose sound.
     // "Your 3 numbers arrived" rings at any hour (no daytime window / quiet hours) unless the member switched alerts off.
-    const numbersReady = Boolean(notice.data?.community_ready);
+    // Trip departed / stopped / arrived notices are time-critical for a booked customer, so they ring at any hour too.
+    const numbersReady = Boolean(notice.data?.community_ready || notice.data?.live_trip);
     // The 5 AM tithi notice was asked for at that hour, so it skips the daytime window; sound follows the phone's choice.
     const policy = numbersReady
       ? { allowed: prefs.data?.enabled !== false, silent: false }
