@@ -10,7 +10,9 @@ import { HOROSCOPE_OFFER_KEY, useHoroscopeOffer, type HoroscopeOffer } from '@/l
 import { openHoroscopeScreenshot } from '@/lib/horoscope.functions';
 
 const MAX_QR_BYTES = 1_000_000;
-const STATUS: Record<string, string> = { waiting_hi: 'Hi కోసం ఎదురుచూపు', sending: 'పంపుతోంది', sent: 'పంపాం', failed: 'విఫలం (Hi తో మళ్ళీ)' };
+const STATUS: Record<string, string> = { waiting_hi: 'WhatsApp మెసేజ్ కోసం ఎదురుచూపు', sending: 'పంపుతోంది', sent: 'పంపాం', failed: 'విఫలం (మళ్ళీ మెసేజ్‌తో)' };
+/** The ₹-remedies screenshot arrives in the WhatsApp chat itself, so it can be seen on that SIM's WhatsApp. */
+const REMEDIES: Record<string, string> = { offered: 'ఆఫర్ చేశాం', sending: 'పంపుతోంది', sent: 'స్క్రీన్‌షాట్ వచ్చింది · పంపాం', failed: 'విఫలం' };
 
 /** Admin: horoscope prices (₹50 default / ₹20 outside offer), the QR image, and the latest requests. */
 export function AdminHoroscopeSettings() {
@@ -47,6 +49,8 @@ export function AdminHoroscopeSettings() {
         <Input id="h-local" type="number" inputMode="numeric" min={0} max={10000} value={form.local} onChange={e => setForm({ ...form, local: Math.max(0, Math.min(10000, Number(e.target.value) || 0)) })} className="min-h-11" /></div>
       <div className="flex flex-col gap-1.5"><Label htmlFor="h-outside">బయటి వాళ్ల ఆఫర్ ₹ (?offer=20)</Label>
         <Input id="h-outside" type="number" inputMode="numeric" min={0} max={10000} value={form.outside} onChange={e => setForm({ ...form, outside: Math.max(0, Math.min(10000, Number(e.target.value) || 0)) })} className="min-h-11" /></div>
+      <div className="col-span-2 flex flex-col gap-1.5"><Label htmlFor="h-remedies">పూర్తి పంచాంగ పరిహారాల ధర ₹ (రిపోర్ట్ తర్వాత ఐచ్ఛికం)</Label>
+        <Input id="h-remedies" type="number" inputMode="numeric" min={0} max={10000} value={form.remedies} onChange={e => setForm({ ...form, remedies: Math.max(0, Math.min(10000, Number(e.target.value) || 0)) })} className="min-h-11" /></div>
       <Button type="submit" className="col-span-2 min-h-11" disabled={busy}>{busy ? <Loader2 className="animate-spin" /> : null}ధరలు సేవ్ · Save prices</Button>
     </form>
     <div className="flex items-center gap-3">
@@ -67,7 +71,7 @@ function HoroscopeRequests() {
     queryKey: ['admin-horoscope-requests'],
     refetchInterval: 30_000,
     queryFn: async () => {
-      const r = await supabase.from('horoscope_requests').select('id,created_at,full_name,phone,access,price,status,screenshot_path').order('created_at', { ascending: false }).limit(20);
+      const r = await supabase.from('horoscope_requests').select('id,created_at,full_name,phone,access,price,status,screenshot_path,question,remedies_status,remedies_price,followups').order('created_at', { ascending: false }).limit(20);
       if (r.error) throw r.error;
       return r.data;
     },
@@ -81,7 +85,10 @@ function HoroscopeRequests() {
     {isPending ? <p className="text-sm text-muted-foreground">వస్తోంది…</p>
       : !rows.length ? <p className="text-sm text-muted-foreground">ఇంకా ఎవరూ లేరు.</p>
       : <ul className="flex flex-col divide-y">{rows.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-          <span className="min-w-0"><b>{row.full_name}</b> · {row.phone} · {row.access === 'free_code' ? 'పాస్‌వర్డ్ ₹0' : `₹${row.price}`} · {STATUS[row.status] ?? row.status}
+          <span className="min-w-0"><b>{row.full_name}</b> · {row.phone} · {row.access === 'free_code' ? 'పాస్‌వర్డ్ ₹0' : row.access === 'repeat' ? 'మళ్ళీ (ముందే అన్‌లాక్)' : `₹${row.price}`} · {STATUS[row.status] ?? row.status}
+            {row.remedies_status !== 'none' && <> · పరిహారాలు: {REMEDIES[row.remedies_status] ?? row.remedies_status}{row.remedies_price != null ? ` ₹${row.remedies_price}` : ''}</>}
+            {row.followups > 0 && <> · {row.followups} ప్రశ్నలు</>}
+            {row.question && <span className="block text-pretty text-xs">ప్రశ్న: {row.question}</span>}
             <span className="block text-xs text-muted-foreground">{new Date(row.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</span></span>
           {row.screenshot_path && <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={() => void open(row.id)}>స్క్రీన్‌షాట్</Button>}
         </li>)}</ul>}

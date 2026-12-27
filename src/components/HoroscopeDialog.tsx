@@ -1,21 +1,20 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { toast } from 'sonner';
-import { Bell, Loader2, MessageCircle, Plus, Sparkles } from 'lucide-react';
+import { Loader2, MessageCircle, Plus, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { paymentDestination } from '@/lib/payment-destination';
-import { DEFAULT_OFFER, HOROSCOPE_WHATSAPP, indianMobile, useHoroscopeOffer } from '@/lib/horoscope-offer';
+import { DEFAULT_OFFER, indianMobile, useHoroscopeOffer } from '@/lib/horoscope-offer';
 import { checkHoroscopeCode, submitHoroscope } from '@/lib/horoscope.functions';
+import { EMPTY_PROFILE, horoscopeWhatsappUrl, loadHoroscopeProfile, openWhatsapp, profileReady, saveHoroscopeProfile, type HoroscopeProfile } from '@/lib/horoscope-profile';
 import { RASHI_NAMES } from '@/lib/panchang';
-import { enablePush, deviceSound, pushDeviceId } from '@/lib/firebase-push';
-import { registerPushDevice } from '@/lib/push-client';
 import { useLanguage } from '@/lib/language';
-import { useMe } from '@/lib/session';
 
-type Step = 'pay' | 'details' | 'opening';
+type Step = 'saved' | 'pay' | 'details' | 'edit' | 'opening';
 type Access = { kind: 'free'; code: string } | { kind: 'screenshot'; image: string | null };
 
 const MAX_SIDE = 1600;
@@ -49,20 +48,61 @@ export function HoroscopeButton() {
 function HoroscopeDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { data: offer = DEFAULT_OFFER } = useHoroscopeOffer();
   const [outside, setOutside] = useState(() => new URLSearchParams(window.location.search).get('offer') === '20');
-  const [step, setStep] = useState<Step>('pay');
+  const [profile, setProfile] = useState<HoroscopeProfile>(() => loadHoroscopeProfile());
+  // Unlocked once on this phone: straight to WhatsApp with the saved details, no password again.
+  const [step, setStep] = useState<Step>(() => (profileReady(loadHoroscopeProfile()) ? 'saved' : 'pay'));
   const [access, setAccess] = useState<Access | null>(null);
+  const [whatsappUrl, setWhatsappUrl] = useState('');
   const price = outside ? offer.outside : offer.local;
+
+  const keep = (next: HoroscopeProfile) => { saveHoroscopeProfile(next); setProfile(next); };
 
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent className="flex max-h-[92svh] max-w-[calc(100%-1.5rem)] flex-col gap-4 overflow-y-auto overscroll-contain p-4 sm:max-w-md">
       <DialogTitle className="text-xl text-gold">AI తో జాతకం చెప్పించుకోండి</DialogTitle>
       <DialogDescription className="sr-only">చెల్లింపు లేదా పాస్‌వర్డ్, తర్వాత మీ వివరాలు, తర్వాత వాట్సాప్</DialogDescription>
+      {step === 'saved' && <SavedStep profile={profile} onEdit={() => setStep('edit')}
+        onOpened={url => { setWhatsappUrl(url); setStep('opening'); }} />}
       {step === 'pay' && <PayStep price={price} outsidePrice={offer.outside} outside={outside} qr={offer.qr} onOutside={() => setOutside(true)}
         onDone={next => { setAccess(next); setStep('details'); }} />}
-      {step === 'details' && access && <DetailsStep access={access} price={price} local={offer.local} outside={outside} onSent={() => setStep('opening')} />}
-      {step === 'opening' && <OpeningStep />}
+      {step === 'details' && access && <DetailsStep initial={profile} access={access} price={price} local={offer.local} outside={outside}
+        onSent={(next, url) => { keep(next); setWhatsappUrl(url); setStep('opening'); }} />}
+      {step === 'edit' && <DetailsStep initial={profile} price={price} local={offer.local} outside={outside}
+        onSent={next => { keep(next); setStep('saved'); toast.success('వివరాలు మార్చబడ్డాయి'); }} />}
+      {step === 'opening' && <OpeningStep url={whatsappUrl || horoscopeWhatsappUrl(profile)} />}
     </DialogContent>
   </Dialog>;
+}
+
+function SavedStep({ profile, onEdit, onOpened }: { profile: HoroscopeProfile; onEdit: () => void; onOpened: (url: string) => void }) {
+  const rows: [string, string][] = [
+    ['పేరు', profile.name],
+    ['పుట్టిన తేదీ', profile.dob.split('-').reverse().join('-')],
+    ['పుట్టిన సమయం', profile.time || '-'],
+    ['ఊరు / రాశి', [profile.place, profile.rashi].filter(Boolean).join(' / ') || '-'],
+    ['మొబైల్', profile.phone],
+    ...(profile.question.trim() ? [['మీ ప్రశ్న', profile.question] as [string, string]] : []),
+  ];
+  const send = () => {
+    const url = horoscopeWhatsappUrl(profile);
+    openWhatsapp(url);
+    onOpened(url);
+  };
+  return <div className="flex flex-col gap-4">
+    <p className="rounded-md bg-muted px-3 py-2 text-center text-sm font-bold">మీ వివరాలు ఈ మొబైల్‌లో సేవ్ అయ్యాయి</p>
+    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-lg border border-gold p-3 text-sm leading-relaxed">
+      {rows.map(([label, value]) => <div key={label} className="contents">
+        <dt className="font-bold text-muted-foreground">{label}</dt>
+        <dd className="whitespace-pre-line break-words font-semibold">{value}</dd>
+      </div>)}
+    </dl>
+    <Button type="button" className="h-auto min-h-14 whitespace-normal bg-success text-base font-extrabold text-success-foreground hover:bg-success/90" onClick={send}>
+      🟢 WhatsApp లో జాతకం పొందండి
+    </Button>
+    <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal text-base font-bold" onClick={onEdit}>
+      ✏️ వివరాలు మార్చుకోండి (Edit)
+    </Button>
+  </div>;
 }
 
 function PayStep({ price, outsidePrice, outside, qr, onOutside, onDone }: {
@@ -82,10 +122,10 @@ function PayStep({ price, outsidePrice, outside, qr, onOutside, onDone }: {
     return () => { active = false; };
   }, [qr, price]);
 
-  // Checked on the server the moment a password-length word is typed, so the right one opens at once.
+  // Checked on the server the moment a password-length word is typed (case and spaces ignored), so it opens at once.
   useEffect(() => {
     const typed = code.replace(/\s+/g, '');
-    if (typed.length < 8 || typed.length > 10) return;
+    if (typed.length < 8 || typed.length > 12) return;
     let active = true;
     setChecking(true);
     checkHoroscopeCode({ data: { code: typed } })
@@ -124,64 +164,72 @@ function PayStep({ price, outsidePrice, outside, qr, onOutside, onDone }: {
       </Button>
     </div>
     <div className="flex flex-col gap-2 rounded-lg border border-gold p-3">
-      <Label htmlFor="horoscope-code" className="text-pretty text-sm font-bold leading-relaxed">🤫 మన మంచిర్యాల వాళ్లకు స్పెషల్ ఆఫర్! సీక్రెట్ పాస్‌వర్డ్ ఎంటర్ చేస్తే పూర్తిగా ఉచితం:</Label>
+      <Label htmlFor="horoscope-code" className="text-pretty text-sm font-bold leading-relaxed">🤫 సీక్రెట్ పాస్‌వర్డ్ ఎంటర్ చేస్తే పూర్తిగా ఉచితం:</Label>
       <div className="relative">
-        <Input id="horoscope-code" value={code} onChange={event => setCode(event.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={20} className="min-h-11 pr-10" />
+        <Input id="horoscope-code" value={code} onChange={event => setCode(event.target.value)} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={20} className="min-h-11 pr-10" />
         {checking && <Loader2 className="absolute right-3 top-3 size-5 animate-spin text-muted-foreground" aria-label="చూస్తున్నాం" />}
       </div>
     </div>
   </div>;
 }
 
-function DetailsStep({ access, price, local, outside, onSent }: { access: Access; price: number; local: number; outside: boolean; onSent: () => void }) {
+/**
+ * First time (`access` given): saves the request on the server, then opens WhatsApp with every detail typed in.
+ * Editing (`access` absent): only updates the details kept on this phone; the next WhatsApp message carries them.
+ */
+function DetailsStep({ initial, access, price, local, outside, onSent }: {
+  initial: HoroscopeProfile; access?: Access; price: number; local: number; outside: boolean; onSent: (profile: HoroscopeProfile, url: string) => void;
+}) {
   const language = useLanguage();
-  const { data: me } = useMe();
-  const [form, setForm] = useState({ name: '', birthDate: '', birthTime: '', birthPlace: '', rashi: '', phone: '' });
+  const [form, setForm] = useState<HoroscopeProfile>({ ...EMPTY_PROFILE, ...initial });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm(f => ({ ...f, [key]: event.target.value }));
+  const set = (key: keyof Omit<HoroscopeProfile, 'unlocked'>) =>
+    (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setForm(f => ({ ...f, [key]: event.target.value }));
   const today = new Date().toISOString().slice(0, 10);
 
-  const ring = async () => {
+  const send = async () => {
     if (busy) return;
     if (!form.name.trim()) { setError('మీ పేరు రాయండి'); return; }
-    if (!form.birthDate) { setError('పుట్టిన తేదీ ఇవ్వండి'); return; }
-    if (!indianMobile(form.phone)) { setError('6, 7, 8 లేదా 9 తో మొదలయ్యే 10 అంకెల వాట్సాప్ నంబర్ ఇవ్వండి'); return; }
+    if (!form.dob) { setError('పుట్టిన తేదీ ఇవ్వండి'); return; }
+    const phone = indianMobile(form.phone);
+    if (!phone) { setError('6, 7, 8 లేదా 9 తో మొదలయ్యే 10 అంకెల వాట్సాప్ నంబర్ ఇవ్వండి'); return; }
     setError('');
+    const next: HoroscopeProfile = { ...form, phone, name: form.name.trim(), place: form.place.trim(), question: form.question.trim(), unlocked: true };
+    const url = horoscopeWhatsappUrl(next);
+    if (!access) { onSent(next, url); return; }
     setBusy(true);
-    // Permission must start inside the tap itself; the request is saved meanwhile.
-    const push = enablePush();
+    // Opened inside the tap so the browser allows it; it is pointed at WhatsApp once the request is saved.
+    const pending = window.open('', '_blank');
     try {
       await submitHoroscope({ data: {
-        ...form, language, offer: outside ? 'outside' : 'local',
+        name: next.name, birthDate: next.dob, birthTime: next.time, birthPlace: next.place, rashi: next.rashi, phone,
+        question: next.question, language, offer: outside ? 'outside' : 'local',
         ...(access.kind === 'free' ? { code: access.code } : access.image ? { screenshot: access.image } : {}),
       } });
     } catch (failure) {
+      pending?.close();
       setBusy(false);
       setError(failure instanceof Error ? failure.message : 'వివరాలు నమోదు కాలేదు. మళ్ళీ ప్రయత్నించండి');
       return;
     }
-    const result = await push;
-    if (result.status === 'registered' && result.token && me) {
-      await registerPushDevice({ data: { id: pushDeviceId(), token: result.token, sound: deviceSound() } }).catch(() => undefined);
-    }
-    onSent();
-    if (result.status === 'registered') window.setTimeout(() => window.location.assign(HOROSCOPE_WHATSAPP), 1200);
+    openWhatsapp(url, pending);
+    onSent(next, url);
   };
 
-  return <form className="flex flex-col gap-3" onSubmit={event => { event.preventDefault(); void ring(); }}>
-    <p className="rounded-md bg-muted px-3 py-2 text-center text-sm font-bold">
+  return <form className="flex flex-col gap-3" onSubmit={event => { event.preventDefault(); void send(); }}>
+    {access && <p className="rounded-md bg-muted px-3 py-2 text-center text-sm font-bold">
       {access.kind === 'free'
         ? <><s className="text-muted-foreground">₹{local}</s> ₹0 ఉచితం</>
         : <>₹{price} · స్క్రీన్‌షాట్ ఓకే అయింది</>}
-    </p>
+    </p>}
     <div className="flex flex-col gap-1.5"><Label htmlFor="h-name">మీ పేరు</Label><Input id="h-name" value={form.name} onChange={set('name')} maxLength={80} autoComplete="name" className="min-h-11" required /></div>
     <div className="grid grid-cols-2 gap-2">
-      <div className="flex flex-col gap-1.5"><Label htmlFor="h-date">పుట్టిన తేదీ</Label><Input id="h-date" type="date" value={form.birthDate} onChange={set('birthDate')} min="1900-01-01" max={today} className="min-h-11" required /></div>
-      <div className="flex flex-col gap-1.5"><Label htmlFor="h-time">పుట్టిన సమయం (తెలిస్తే)</Label><Input id="h-time" type="time" value={form.birthTime} onChange={set('birthTime')} className="min-h-11" /></div>
+      <div className="flex flex-col gap-1.5"><Label htmlFor="h-date">పుట్టిన తేదీ</Label><Input id="h-date" type="date" value={form.dob} onChange={set('dob')} min="1900-01-01" max={today} className="min-h-11" required /></div>
+      <div className="flex flex-col gap-1.5"><Label htmlFor="h-time">పుట్టిన సమయం (తెలిస్తే)</Label><Input id="h-time" type="time" value={form.time} onChange={set('time')} className="min-h-11" /></div>
     </div>
     <div className="grid grid-cols-2 gap-2">
-      <div className="flex flex-col gap-1.5"><Label htmlFor="h-place">పుట్టిన ఊరు</Label><Input id="h-place" value={form.birthPlace} onChange={set('birthPlace')} maxLength={80} className="min-h-11" /></div>
+      <div className="flex flex-col gap-1.5"><Label htmlFor="h-place">పుట్టిన ఊరు</Label><Input id="h-place" value={form.place} onChange={set('place')} maxLength={80} className="min-h-11" /></div>
       <div className="flex flex-col gap-1.5"><Label htmlFor="h-rashi">రాశి (తెలిస్తే)</Label>
         <select id="h-rashi" value={form.rashi} onChange={set('rashi')} className="min-h-11 rounded-md border border-input bg-background px-2 text-sm">
           <option value="">తెలియదు</option>
@@ -190,20 +238,26 @@ function DetailsStep({ access, price, local, outside, onSent }: { access: Access
       </div>
     </div>
     <div className="flex flex-col gap-1.5"><Label htmlFor="h-phone">10 అంకెల వాట్సాప్ మొబైల్ నంబర్</Label><Input id="h-phone" type="tel" inputMode="numeric" value={form.phone} onChange={set('phone')} maxLength={14} autoComplete="tel-national" className="min-h-11" required /></div>
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor="h-question" className="text-pretty leading-relaxed">మీ ప్రత్యేక ప్రశ్న / సందేహం (ఉదా: పెళ్లి, ఉద్యోగం, వ్యాపారం గురించి)</Label>
+      <Textarea id="h-question" value={form.question} onChange={set('question')} maxLength={500} rows={3} className="leading-relaxed" />
+    </div>
     {error && <p role="alert" className="text-sm font-bold text-destructive">{error}</p>}
-    <Button type="submit" size="icon" disabled={busy} aria-label="బెల్ నొక్కండి · జాతకం వాట్సాప్‌కు పంపండి" className="mx-auto size-20 rounded-full border-4 border-gold bg-royal text-gold hover:bg-royal">
-      {busy ? <Loader2 className="size-9 animate-spin" /> : <Bell className="size-10" />}
-    </Button>
-    <p className="text-pretty rounded-md border border-gold px-3 py-2 text-sm font-bold leading-relaxed">🔔 గమనిక: పైన ఉన్న బెల్ సింబల్ టచ్ చేయగానే మీ స్క్రీన్ పై &apos;Allow&apos; ఆప్షన్ వస్తుంది. మీరు ఆ &apos;Allow&apos; ఆప్షన్ టచ్ చేస్తేనే — మీ పూర్తి జాతకం వివరాలు ఆటోమేటిక్‌గా మీ WhatsApp కు చేరుతాయి!</p>
+    {access
+      ? <Button type="submit" disabled={busy} className="h-auto min-h-14 whitespace-normal bg-success text-base font-extrabold text-success-foreground hover:bg-success/90">
+          {busy ? <Loader2 className="animate-spin" /> : null}🟢 WhatsApp లో జాతకం పొందండి
+        </Button>
+      : <Button type="submit" className="min-h-12 text-base font-bold">వివరాలు సేవ్ చేయండి</Button>}
+    {access && <p className="text-pretty rounded-md border border-gold px-3 py-2 text-sm font-bold leading-relaxed">💬 WhatsApp తెరుచుకోగానే మీ వివరాలన్నీ మెసేజ్ బాక్స్‌లో వస్తాయి — అక్కడ Send (➤) నొక్కితే చాలు, మీ జాతకం వస్తుంది!</p>}
   </form>;
 }
 
-function OpeningStep() {
+function OpeningStep({ url }: { url: string }) {
   return <div className="flex flex-col items-center gap-4 py-4 text-center">
     <MessageCircle className="size-12 text-primary" aria-hidden="true" />
-    <p role="status" className="text-pretty text-lg font-bold leading-relaxed">💬 మీ వాట్సాప్ చాట్ ఓపెన్ అవుతోంది... అక్కడ &apos;Hi&apos; అని మెసేజ్ (కామెంట్) పంపండి!</p>
+    <p role="status" className="text-pretty text-lg font-bold leading-relaxed">💬 మీ వాట్సాప్ చాట్ ఓపెన్ అవుతోంది... అక్కడ మీ వివరాలతో వచ్చిన మెసేజ్‌ను Send (➤) చేయండి!</p>
     <Button asChild className="min-h-12 w-full text-base">
-      <a href={HOROSCOPE_WHATSAPP} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden="true" />WhatsApp తెరవండి</a>
+      <a href={url} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden="true" />WhatsApp తెరవండి</a>
     </Button>
   </div>;
 }

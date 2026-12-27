@@ -1,0 +1,65 @@
+import { safeLocal } from '@/lib/safe-storage';
+import { HOROSCOPE_WHATSAPP_NUMBER } from '@/lib/horoscope-offer';
+
+export const HOROSCOPE_PROFILE_KEY = 'gayatri_horoscope_profile';
+
+/**
+ * Kept on the member's phone so a second visit goes straight to WhatsApp. `unlocked` only skips the password
+ * screen here: the server trusts the WhatsApp number that already unlocked once, never this flag.
+ */
+export type HoroscopeProfile = {
+  unlocked: boolean;
+  name: string;
+  dob: string;
+  time: string;
+  place: string;
+  rashi: string;
+  phone: string;
+  question: string;
+};
+
+export const EMPTY_PROFILE: HoroscopeProfile = { unlocked: false, name: '', dob: '', time: '', place: '', rashi: '', phone: '', question: '' };
+
+const text = (value: unknown, max: number) => (typeof value === 'string' ? value.slice(0, max) : '');
+
+export function loadHoroscopeProfile(): HoroscopeProfile {
+  try {
+    const raw = JSON.parse(safeLocal.getItem(HOROSCOPE_PROFILE_KEY) ?? '{}') as Record<string, unknown>;
+    return {
+      unlocked: raw['unlocked'] === true,
+      name: text(raw['name'], 80), dob: text(raw['dob'], 10), time: text(raw['time'], 5), place: text(raw['place'], 80),
+      rashi: text(raw['rashi'], 40), phone: text(raw['phone'], 14), question: text(raw['question'], 500),
+    };
+  } catch { return EMPTY_PROFILE; }
+}
+
+export function saveHoroscopeProfile(profile: HoroscopeProfile) {
+  try { safeLocal.setItem(HOROSCOPE_PROFILE_KEY, JSON.stringify(profile)); return true; } catch { return false; }
+}
+
+export const profileReady = (profile: HoroscopeProfile) => profile.unlocked && !!profile.name.trim() && !!profile.dob && !!profile.phone;
+
+/** DD-MM-YYYY reads naturally in the chat; the webhook understands both this and YYYY-MM-DD. */
+const shownDate = (dob: string) => (/^\d{4}-\d{2}-\d{2}$/.test(dob) ? dob.split('-').reverse().join('-') : dob);
+
+export function horoscopeWhatsappText(profile: HoroscopeProfile) {
+  const place = [profile.place.trim(), profile.rashi.trim()].filter(Boolean).join(' / ') || '-';
+  const question = profile.question.trim();
+  return `Hi, నా AI జాతకం రిపోర్ట్ కావాలి:\n` +
+    `• పేరు: ${profile.name.trim()}\n` +
+    `• పుట్టిన తేదీ: ${shownDate(profile.dob)}\n` +
+    `• పుట్టిన సమయం: ${profile.time || '-'}\n` +
+    `• ఊరు / రాశి: ${place}\n` +
+    `• మొబైల్: ${profile.phone}\n` +
+    (question ? `• నా ప్రశ్న: ${question}` : ``);
+}
+
+export const horoscopeWhatsappUrl = (profile: HoroscopeProfile) =>
+  `https://wa.me/${HOROSCOPE_WHATSAPP_NUMBER}?text=${encodeURIComponent(horoscopeWhatsappText(profile))}`;
+
+/** Opens WhatsApp in a new tab; a blocked pop-up falls back to this tab so the member is never left stuck. */
+export function openWhatsapp(url: string, pending?: Window | null) {
+  if (pending && !pending.closed) { pending.location.href = url; return; }
+  const opened = window.open(url, '_blank');
+  if (!opened) window.location.assign(url);
+}
