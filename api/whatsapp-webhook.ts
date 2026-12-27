@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { accountForMobile, supabaseAdmin, toIndianMobile } from './send-whatsapp.js';
 import { GUIDE_CHOICE, MENU_TITLES, REFERRAL_ASK, hiReplyText, isMenuChoice, mainThenBulkKeys, menuReplyText, paymentLinkText, readSecondSim, readTemplates, referralThanks, reportSessionStatus, replyKeys, sendWithFailover, vehicleGuideText, type MenuChoice, type SecondSim } from './_whatsapp-config.js';
 import { registerHelpText, registeredMessage } from './_onboarding.js';
-import { deliverWaitingHoroscope } from './_horoscope.js';
+import { deliverWaitingHoroscope, handleHoroscopeChat } from './_horoscope.js';
 import { ASK_NEED, NEED_LIMIT, helpFoundText, helpListedText, helpThanks, needQueuedText } from './_community-help.js';
 
 const YES_WORDS = new Set(['yes', 'yess', 'yes sir', 'ఎస్', 'అవును', 'అవునండి']);
@@ -60,6 +60,12 @@ export function classify(text: string, firstMessage: boolean): Reply {
   if (GREETINGS.has(word) || GREETINGS.has(word.split(' ')[0] ?? '') || firstMessage) return 'hi';
   return 'none';
 }
+
+/**
+ * Shortly after a horoscope report, ordinary sentences are questions for the astrologer. Menu numbers, Hi/OK/yes,
+ * payment words and STOP keep their usual meaning, so the menu is always one "Hi" away.
+ */
+export const isHoroscopeQuestion = (kind: Reply) => !['hi', 'ok', 'yes', 'pay', 'opt_out'].includes(kind) && !kind.startsWith('menu_');
 
 type Stage = 'ask_town' | 'ask_work' | 'registered';
 type Send = (text: string) => Promise<void>;
@@ -235,7 +241,7 @@ async function saveReferrals(db: SupabaseClient, mobile: string, text: string, r
   if (counts.new + counts.duplicate + counts.limited > 0) await reply(referralThanks(counts));
 }
 
-type IncomingMessage = { id: string; mobile: string; text: string };
+type IncomingMessage = { id: string; mobile: string; text: string; image: boolean };
 
 function incomingMessages(body: any): IncomingMessage[] {
   if (!body || (body.event !== 'messages.received' && body.event !== 'messages.upsert')) return [];
@@ -247,8 +253,10 @@ function incomingMessages(body: any): IncomingMessage[] {
     const jid = typeof key.remoteJid === 'string' && key.remoteJid.endsWith('@s.whatsapp.net') ? key.remoteJid.split('@')[0] : null;
     const mobile = toIndianMobile(key.cleanedSenderPn ?? String(key.senderPn ?? '').split('@')[0] ?? jid) ?? toIndianMobile(jid);
     if (!mobile) return [];
-    const text = String(message.messageBody ?? message.message?.conversation ?? message.message?.extendedTextMessage?.text ?? '').slice(0, MAX_BODY);
-    return [{ id: key.id.slice(0, 128), mobile, text }];
+    const imageMessage = message.message?.imageMessage;
+    const text = String(message.messageBody ?? message.message?.conversation ?? message.message?.extendedTextMessage?.text ?? imageMessage?.caption ?? '').slice(0, MAX_BODY);
+    // A photo (a payment screenshot for the horoscope remedies) arrives as an imageMessage, sometimes with a caption.
+    return [{ id: key.id.slice(0, 128), mobile, text, image: !!imageMessage || message.type === 'image' }];
   });
 }
 
@@ -327,7 +335,9 @@ export default async function handler(req: any, res: any) {
         if (saved.error) throw saved.error;
         await db.from('help_suggestions').update({ status: 'declined', answered_at: new Date().toISOString() }).eq('phone', message.mobile).eq('status', 'pending');
       } else if (await deliverWaitingHoroscope(db, message.mobile, reply)) {
-        // The "Hi" sent from the AI horoscope form: their report goes back instead of the menu.
+        // The details message sent from the AI horoscope form: their report goes back instead of the menu.
+      } else if (await handleHoroscopeChat(db, { mobile: message.mobile, text: message.text, image: message.image, followUp: isHoroscopeQuestion(kind) }, reply)) {
+        // Remedies screenshot, a fresh report from an unlocked number, or a follow-up question to the astrologer.
       } else if (kind === 'yes' && await acceptHelp(db, message.mobile, reply)) {
         // Listed in village search.
       } else if (kind === 'referrals' && await saveHelpNumbers(db, message.mobile, message.text, reply)) {

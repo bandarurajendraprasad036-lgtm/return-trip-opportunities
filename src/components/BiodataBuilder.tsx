@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Camera, Download, Loader2, Printer, Save, Share2, Trash2 } from 'lucide-react';
+import { Camera, Download, Loader2, Printer, RotateCcw, Save, Share2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { BiodataSheet } from '@/components/BiodataSheet';
-import { BIODATA_FORMS, hasDetails, loadBiodata, saveBiodata, sheetToPdf, shrinkPhoto, type BiodataKind, type BiodataStore } from '@/lib/biodata';
+import {
+  BIODATA_FORMS, CUSTOM_KEY, HIDDEN_KEY, MAX_CUSTOM_FIELDS, customFields, hasDetails, hiddenKeys, loadBiodata, saveBiodata, serializeCustom, sheetToPdf, shrinkPhoto, withHidden,
+  type BiodataKind, type BiodataStore, type CustomField,
+} from '@/lib/biodata';
 
 const FILE_NAMES: Record<BiodataKind, string> = { marriage: 'marriage-biodata-gayatrione.pdf', job: 'resume-gayatrione.pdf' };
 const SHARE_TEXT = 'నా బయోడేటా · gayatrione.com';
@@ -50,6 +53,9 @@ function BiodataEditor({ kind, values, onChange, onClear }: {
   const [busy, setBusy] = useState<'pdf' | 'share' | null>(null);
   const form = BIODATA_FORMS[kind];
   const ready = hasDetails(values);
+  const hidden = hiddenKeys(values);
+  const custom = customFields(values);
+  const setCustom = (next: CustomField[]) => onChange(CUSTOM_KEY, serializeCustom(next));
 
   const makePdf = async () => {
     if (!sheet.current) throw new Error('NO_SHEET');
@@ -101,22 +107,56 @@ function BiodataEditor({ kind, values, onChange, onClear }: {
         <Button type="button" variant="outline" className="min-h-11" onClick={() => photoInput.current?.click()}><Camera aria-hidden="true" />{values['photo'] ? 'ఫోటో మార్చండి' : 'ఫోటో జత చేయండి (ఐచ్ఛికం)'}</Button>
         {values['photo'] && <Button type="button" variant="ghost" className="min-h-11" onClick={() => onChange('photo', '')}>ఫోటో తీసేయండి</Button>}
       </div>
-      {form.sections.map(section => <fieldset key={section.title} className="flex flex-col gap-3">
-        <legend className="mb-2 text-base font-bold text-gold">{section.title}</legend>
-        {section.fields.map(field => {
-          const id = `${kind}-${field.key}`;
-          const common = { id, value: values[field.key] ?? '', maxLength: field.max ?? 120, onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(field.key, event.target.value) };
-          return <div key={field.key} className="flex flex-col gap-1.5">
-            <Label htmlFor={id}>{field.label}</Label>
-            {field.type === 'textarea'
-              ? <Textarea {...common} rows={3} className="leading-relaxed" />
-              : <Input {...common} type={field.type ?? 'text'} className="min-h-11"
-                  {...(field.type === 'tel' ? { inputMode: 'tel' as const, autoComplete: 'tel' } : {})}
-                  {...(field.type === 'email' ? { autoComplete: 'email' } : {})}
-                  {...(field.key === 'fullName' ? { autoComplete: 'name' } : {})} />}
-          </div>;
-        })}
-      </fieldset>)}
+      {form.sections.map(section => {
+        const shown = section.fields.filter(field => !hidden.has(field.key));
+        if (!shown.length) return null;
+        return <fieldset key={section.title} className="flex flex-col gap-3">
+          <legend className="mb-2 text-base font-bold text-gold">{section.title}</legend>
+          {shown.map(field => {
+            const id = `${kind}-${field.key}`;
+            const common = { id, value: values[field.key] ?? '', maxLength: field.max ?? 120, onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(field.key, event.target.value) };
+            return <div key={field.key} className="flex flex-col gap-1.5">
+              <Label htmlFor={id}>{field.label}</Label>
+              <div className="flex items-start gap-2">
+                {field.type === 'textarea'
+                  ? <Textarea {...common} rows={3} className="leading-relaxed" />
+                  : <Input {...common} type={field.type ?? 'text'} className="min-h-11"
+                      {...(field.type === 'tel' ? { inputMode: 'tel' as const, autoComplete: 'tel' } : {})}
+                      {...(field.type === 'email' ? { autoComplete: 'email' } : {})}
+                      {...(field.key === 'fullName' ? { autoComplete: 'name' } : {})} />}
+                <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 text-destructive" aria-label={`${field.label} బాక్స్ తీసేయండి`}
+                  onClick={() => onChange(HIDDEN_KEY, withHidden(values, field.key, true))}>
+                  <Trash2 aria-hidden="true" />
+                </Button>
+              </div>
+            </div>;
+          })}
+        </fieldset>;
+      })}
+      {hidden.size > 0 && <Button type="button" variant="outline" className="h-auto min-h-11 self-start whitespace-normal" onClick={() => onChange(HIDDEN_KEY, '')}>
+        <RotateCcw aria-hidden="true" />తీసేసిన {hidden.size} బాక్సులు తిరిగి చూపించండి
+      </Button>}
+      <fieldset className="flex flex-col gap-3">
+        {custom.length > 0 && <legend className="mb-2 text-base font-bold text-gold">మీ సొంత వివరాలు</legend>}
+        {custom.map((field, index) => <div key={field.id} className="flex flex-col gap-2 rounded-lg border border-gold p-3">
+          <div className="flex items-center gap-2">
+            <Label htmlFor={`${kind}-custom-title-${field.id}`} className="sr-only">కొత్త బాక్స్ {index + 1} హెడ్డింగ్</Label>
+            <Input id={`${kind}-custom-title-${field.id}`} value={field.title} maxLength={80} placeholder="హెడ్డింగ్ (ఉదా: ఆస్తి వివరాలు, సోదరులు, అదనపు అర్హతలు)"
+              className="min-h-11 font-bold" onChange={event => setCustom(custom.map(item => item.id === field.id ? { ...item, title: event.target.value } : item))} />
+            <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 text-destructive" aria-label={`కొత్త బాక్స్ ${index + 1} తీసేయండి`}
+              onClick={() => setCustom(custom.filter(item => item.id !== field.id))}>
+              <Trash2 aria-hidden="true" />
+            </Button>
+          </div>
+          <Label htmlFor={`${kind}-custom-body-${field.id}`} className="sr-only">కొత్త బాక్స్ {index + 1} వివరాలు</Label>
+          <Textarea id={`${kind}-custom-body-${field.id}`} value={field.body} maxLength={800} rows={3} placeholder="వివరాలు ఇక్కడ రాయండి" className="leading-relaxed"
+            onChange={event => setCustom(custom.map(item => item.id === field.id ? { ...item, body: event.target.value } : item))} />
+        </div>)}
+        <Button type="button" variant="secondary" className="h-auto min-h-12 whitespace-normal text-base font-bold" disabled={custom.length >= MAX_CUSTOM_FIELDS}
+          onClick={() => setCustom([...custom, { id: crypto.randomUUID(), title: '', body: '' }])}>
+          ➕ కొత్త వివరాలు / బాక్స్ యాడ్ చేయండి (Add Custom Field)
+        </Button>
+      </fieldset>
       <div className="grid grid-cols-2 gap-2">
         <Button type="submit" className="min-h-12"><Save aria-hidden="true" />సేవ్ చేయండి</Button>
         <Button type="button" variant="outline" className="min-h-12" disabled={!ready && !values['photo']}

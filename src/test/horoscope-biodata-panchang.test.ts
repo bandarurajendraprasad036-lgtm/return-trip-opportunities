@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { grahaSigns, istClock, panchangFor, panchangNotice } from '@/lib/panchang';
-import { chartFacts, horoscopeInstructions, whatsappChunks } from '../../api/_horoscope';
+import { chartFacts, ganaOf, horoscopeInstructions, nadiOf, parseReportRequest, remediesInstructions, remediesOffer, splitInfluence, whatsappChunks } from '../../api/_horoscope';
+import { classify, isHoroscopeQuestion } from '../../api/whatsapp-webhook';
 import { panchangWindowOpen } from '@/lib/panchang-notices.server';
 import { isFreeCode } from '@/lib/horoscope-code.server';
 import { indianMobile, parseOffer } from '@/lib/horoscope-offer';
-import { BIODATA_STORAGE_KEY, displayValue, hasDetails, loadBiodata, saveBiodata } from '@/lib/biodata';
+import { horoscopeWhatsappText, horoscopeWhatsappUrl } from '@/lib/horoscope-profile';
+import {
+  BIODATA_STORAGE_KEY, CUSTOM_KEY, HIDDEN_KEY, customFields, displayValue, filledCustom, hasDetails, loadBiodata, saveBiodata, serializeCustom, visibleValue, withHidden,
+} from '@/lib/biodata';
 
 describe('panchang', () => {
   it('matches the published panchang for Diwali 2024 (Amavasya till ~6:16 PM, Swati till ~3:31 AM)', () => {
@@ -41,12 +45,9 @@ describe('panchang', () => {
 });
 
 describe('AI horoscope', () => {
-  it('accepts GAYATRI1 / gayatri1 / GAYATRIONE only', () => {
-    expect(isFreeCode('GAYATRI1')).toBe(true);
-    expect(isFreeCode(' gayatri1 ')).toBe(true);
-    expect(isFreeCode('GayatriOne')).toBe(true);
-    expect(isFreeCode('GAYATRI2')).toBe(false);
-    expect(isFreeCode('')).toBe(false);
+  it('accepts jaivaasavi in any letter case and with spaces, nothing else', () => {
+    for (const typed of ['jaivaasavi', 'JAIVAASAVI', 'JaiVaasavi', 'jai vaasavi', ' Jai  Vaasavi ']) expect(isFreeCode(typed)).toBe(true);
+    for (const typed of ['GAYATRI1', 'jaivasavi', 'jaivaasavi1', '']) expect(isFreeCode(typed)).toBe(false);
   });
 
   it('normalises Indian mobiles and rejects others', () => {
@@ -56,21 +57,69 @@ describe('AI horoscope', () => {
     expect(indianMobile('12345')).toBeNull();
   });
 
-  it('falls back to ₹50 / ₹20 when the admin setting is missing or broken', () => {
-    expect(parseOffer(null)).toEqual({ local: 50, outside: 20, qr: '' });
-    expect(parseOffer('not json')).toEqual({ local: 50, outside: 20, qr: '' });
-    expect(parseOffer('{"local":"60","outside":25}')).toEqual({ local: 60, outside: 25, qr: '' });
+  it('falls back to ₹50 / ₹20 / ₹30 remedies when the admin setting is missing or broken', () => {
+    expect(parseOffer(null)).toEqual({ local: 50, outside: 20, remedies: 30, qr: '' });
+    expect(parseOffer('not json')).toEqual({ local: 50, outside: 20, remedies: 30, qr: '' });
+    expect(parseOffer('{"local":"60","outside":25,"remedies":"40"}')).toEqual({ local: 60, outside: 25, remedies: 40, qr: '' });
   });
 
-  it('writes in the chosen language with the three requested parts and gentle, free remedies', () => {
+  it('writes gana/nadi, today and week, one gentle influence without remedies, and answers the question', () => {
     const te = horoscopeInstructions('te');
     expect(te).toContain('simple, everyday Telugu');
-    expect(te).toMatch(/Today's and this week's Rashi phalalu/);
-    expect(te).toMatch(/Graha doshas, only if/);
-    expect(te).toMatch(/Abhishekam to Lord Shiva, Navagraha pradakshina/);
-    expect(te).toMatch(/Never suggest expensive rituals, gemstones, paid poojas/);
+    expect(te).toMatch(/gana and nadi/);
+    expect(te).toMatch(/Today's and this week's rashi phalalu/);
+    expect(te).toMatch(/one mild graha influence/);
+    expect(te).toMatch(/Do NOT give any remedies here/);
+    expect(te).toMatch(/asked their own question/);
+    expect(te).toMatch(/INFLUENCE:/);
     expect(horoscopeInstructions('hi')).toContain('simple, everyday Hindi');
     expect(horoscopeInstructions('xx')).toContain('simple, everyday Telugu');
+    const remedies = remediesInstructions('te');
+    expect(remedies).toMatch(/Abhishekam/);
+    expect(remedies).toMatch(/Navagraha/);
+    expect(remedies).toMatch(/Anjaneya/);
+    expect(remedies).toMatch(/Never suggest gemstones/);
+  });
+
+  it('adds the owner\'s no-pressure offer with the admin price, and keeps the influence line out of the message', () => {
+    const offer = remediesOffer(45);
+    expect(offer).toContain('ఎలాంటి ఒత్తిడి లేదు');
+    expect(offer).toContain('మరో ₹45 చెల్లించి');
+    expect(offer).toContain('స్క్రీన్‌షాట్‌ను ఇక్కడే ఈ చాట్‌లో పంపండి');
+    expect(splitInfluence('• నమస్కారం\nINFLUENCE: Shani transit in 12th from Moon')).toEqual({ body: '• నమస్కారం', influence: 'Shani transit in 12th from Moon' });
+    expect(splitInfluence('just text').influence).toBeNull();
+  });
+
+  it('knows each nakshatra\'s gana and nadi', () => {
+    expect([ganaOf(0), nadiOf(0)]).toEqual(['Deva', 'Adi']); // Ashwini
+    expect([ganaOf(2), nadiOf(2)]).toEqual(['Rakshasa', 'Antya']); // Krittika
+    expect([ganaOf(3), nadiOf(3)]).toEqual(['Manushya', 'Antya']); // Rohini
+    expect([ganaOf(26), nadiOf(26)]).toEqual(['Deva', 'Antya']); // Revati
+    const counts = (pick: (i: number) => string) => Array.from({ length: 27 }, (_, i) => pick(i)).reduce<Record<string, number>>((all, g) => ({ ...all, [g]: (all[g] ?? 0) + 1 }), {});
+    expect(counts(ganaOf)).toEqual({ Deva: 9, Manushya: 9, Rakshasa: 9 });
+    expect(counts(nadiOf)).toEqual({ Adi: 9, Madhya: 9, Antya: 9 });
+  });
+
+  it('reads the details message the site types into WhatsApp', () => {
+    const text = horoscopeWhatsappText({ unlocked: true, name: 'రాము', dob: '1990-05-15', time: '06:30', place: 'మంచిర్యాల', rashi: 'మేషం', phone: '7032436036', question: 'పెళ్లి ఎప్పుడు?' });
+    expect(text).toBe('Hi, నా AI జాతకం రిపోర్ట్ కావాలి:\n• పేరు: రాము\n• పుట్టిన తేదీ: 15-05-1990\n• పుట్టిన సమయం: 06:30\n• ఊరు / రాశి: మంచిర్యాల / మేషం\n• మొబైల్: 7032436036\n• నా ప్రశ్న: పెళ్లి ఎప్పుడు?');
+    expect(parseReportRequest(text)).toEqual({ name: 'రాము', birthDate: '1990-05-15', birthTime: '06:30', place: 'మంచిర్యాల', rashi: 'మేషం', question: 'పెళ్లి ఎప్పుడు?' });
+    const bare = horoscopeWhatsappText({ unlocked: true, name: 'సీత', dob: '2001-01-09', time: '', place: '', rashi: '', phone: '9876543210', question: '' });
+    expect(bare).not.toContain('నా ప్రశ్న');
+    expect(parseReportRequest(bare)).toEqual({ name: 'సీత', birthDate: '2001-01-09', birthTime: null, place: null, rashi: null, question: null });
+    expect(parseReportRequest('Hi')).toBeNull();
+    expect(parseReportRequest('Hi, నా AI జాతకం రిపోర్ట్ కావాలి:\n• పేరు: x\n• పుట్టిన తేదీ: 99-99-2999')).toBeNull();
+  });
+
+  it('opens the right wa.me number with the encoded details', () => {
+    const url = horoscopeWhatsappUrl({ unlocked: true, name: 'రాము', dob: '1990-05-15', time: '', place: '', rashi: '', phone: '7032436036', question: '' });
+    expect(url.startsWith('https://wa.me/917032436036?text=')).toBe(true);
+    expect(decodeURIComponent(url.split('text=')[1]!)).toContain('• పేరు: రాము');
+  });
+
+  it('treats ordinary sentences as astrologer questions but keeps menu words for the menu', () => {
+    expect(isHoroscopeQuestion(classify('నా పెళ్లి ఎప్పుడు జరుగుతుంది', false))).toBe(true);
+    for (const word of ['Hi', 'OK', '1', 'STOP']) expect(isHoroscopeQuestion(classify(word, false))).toBe(false);
   });
 
   it('gives the AI computed chart facts, preferring the rashi the member gave', () => {
@@ -79,6 +128,10 @@ describe('AI horoscope', () => {
     expect(facts).toContain('Rashi the member says they have: మేషం');
     expect(facts).toMatch(/Computed Janma Nakshatra: \w+/);
     expect(facts).toContain('Today (2024-11-01): Krishna Paksha Amavasya, nakshatra Swati');
+    expect(facts).toMatch(/Gana \(from nakshatra\): (Deva|Manushya|Rakshasa)\. Marriage Gana matching:/);
+    expect(facts).toMatch(/Nadi \(from nakshatra\): (Adi|Madhya|Antya)\./);
+    const asked = chartFacts({ id: 'x', full_name: 'రాము', birth_date: '1990-05-15', birth_time: null, birth_place: null, rashi: null, language: 'te', question: 'ఉద్యోగం ఎప్పుడు?' }, '2024-11-01');
+    expect(asked).toContain("The member's own question: ఉద్యోగం ఎప్పుడు?");
   });
 
   it('splits long reports under the WhatsApp limit at line breaks', () => {
@@ -112,5 +165,24 @@ describe('biodata storage', () => {
     expect(displayValue('time', '18:05')).toBe('6:05 PM');
     expect(hasDetails({ photo: 'data:image/jpeg;base64,x' })).toBe(false);
     expect(hasDetails({ fullName: 'సీత' })).toBe(true);
+  });
+
+  it('keeps removed boxes off the sheet and brings them back on request', () => {
+    const values = { fullName: 'సీత', gotram: 'కాశ్యప', [HIDDEN_KEY]: withHidden({}, 'gotram', true) };
+    expect(visibleValue(values, 'gotram')).toBe('');
+    expect(visibleValue(values, 'fullName')).toBe('సీత');
+    expect(visibleValue({ ...values, [HIDDEN_KEY]: withHidden(values, 'gotram', false) }, 'gotram')).toBe('కాశ్యప');
+    expect(hasDetails({ gotram: 'కాశ్యప', [HIDDEN_KEY]: 'gotram' })).toBe(false);
+  });
+
+  it('saves the member\'s own boxes and ignores damaged ones', () => {
+    const values = { [CUSTOM_KEY]: serializeCustom([{ id: 'a', title: 'ఆస్తి వివరాలు', body: '2 ఎకరాలు' }, { id: 'b', title: '', body: '' }]) };
+    saveBiodata({ marriage: values, job: {} });
+    const back = loadBiodata().marriage;
+    expect(customFields(back)).toHaveLength(2);
+    expect(filledCustom(back)).toEqual([{ id: 'a', title: 'ఆస్తి వివరాలు', body: '2 ఎకరాలు' }]);
+    expect(hasDetails(back)).toBe(true);
+    expect(customFields({ [CUSTOM_KEY]: 'broken' })).toEqual([]);
+    expect(customFields({ [CUSTOM_KEY]: '[{"id":1},{"id":"x","title":"t","body":"b"}]' })).toEqual([{ id: 'x', title: 't', body: 'b' }]);
   });
 });

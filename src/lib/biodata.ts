@@ -83,7 +83,43 @@ export function saveBiodata(store: BiodataStore) {
   catch { return false; }
 }
 
-export const hasDetails = (values: BiodataValues) => Object.entries(values).some(([key, value]) => key !== 'photo' && value.trim() !== '');
+/** Boxes the member removed (kept in the same saved record so they stay removed, and can be brought back). */
+export const HIDDEN_KEY = '__hidden';
+/** Boxes the member added: their own heading and details, e.g. "ఆస్తి వివరాలు". */
+export const CUSTOM_KEY = '__custom';
+export const MAX_CUSTOM_FIELDS = 20;
+export type CustomField = { id: string; title: string; body: string };
+
+export function hiddenKeys(values: BiodataValues) {
+  return new Set((values[HIDDEN_KEY] ?? '').split(',').filter(Boolean));
+}
+
+export function withHidden(values: BiodataValues, key: string, hidden: boolean) {
+  const keys = hiddenKeys(values);
+  if (hidden) keys.add(key); else keys.delete(key);
+  return [...keys].join(',');
+}
+
+export function customFields(values: BiodataValues): CustomField[] {
+  try {
+    const raw = JSON.parse(values[CUSTOM_KEY] ?? '[]') as unknown;
+    if (!Array.isArray(raw)) return [];
+    return raw.flatMap(item => {
+      const entry = item as Partial<CustomField> | null;
+      return entry && typeof entry.id === 'string' && typeof entry.title === 'string' && typeof entry.body === 'string'
+        ? [{ id: entry.id.slice(0, 40), title: entry.title.slice(0, 80), body: entry.body.slice(0, 800) }] : [];
+    }).slice(0, MAX_CUSTOM_FIELDS);
+  } catch { return []; }
+}
+
+export const serializeCustom = (fields: CustomField[]) => JSON.stringify(fields.slice(0, MAX_CUSTOM_FIELDS));
+
+/** What goes on the sheet: filled boxes that were not removed, and custom boxes with a heading or details. */
+export const visibleValue = (values: BiodataValues, key: string) => (hiddenKeys(values).has(key) ? '' : values[key]?.trim() ?? '');
+export const filledCustom = (values: BiodataValues) => customFields(values).filter(field => field.title.trim() || field.body.trim());
+
+export const hasDetails = (values: BiodataValues) =>
+  Object.keys(values).some(key => key !== 'photo' && !key.startsWith('__') && visibleValue(values, key) !== '') || filledCustom(values).length > 0;
 
 /** DD-MM-YYYY for dates, 12-hour clock for times; everything else as typed. */
 export function displayValue(type: FieldType | undefined, value: string) {
