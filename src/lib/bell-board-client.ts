@@ -22,6 +22,8 @@ export async function loadBellBoard(section: BellBoardSection, area: string) {
   // Vehicles also match by distance: a driver's bell shows for towns within 20% of its own trip around its
   // destination or start (Hyderabad → Mancherial also for Bellampalli, Mandamarri, Luxettipet, Ramakrishnapur).
   const vehicles = ['goods', 'returns', 'cars'].includes(section);
+  // The radius is 20% of each driver's road distance; new bells get theirs saved in the background.
+  if (vehicles) void import('@/lib/vehicle-routes.functions').then(({ fillPendingVehicleRoutes }) => fillPendingVehicleRoutes()).catch(() => {});
   const point = vehicles && trimmed ? await import('@/lib/place-points').then(({ placePoint }) => placePoint(trimmed)).catch(() => null) : null;
   const near = point ? { _lat: point.latitude, _lng: point.longitude } : {};
 

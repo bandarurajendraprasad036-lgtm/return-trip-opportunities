@@ -1068,6 +1068,12 @@ export type Database = {
           },
         ]
       }
+      bell_demand_points: {
+        Row: { created_at: string; demand_id: string; from_lat: number; from_lng: number; road_km: number | null; to_lat: number; to_lng: number }
+        Insert: { created_at?: string; demand_id: string; from_lat: number; from_lng: number; road_km?: number | null; to_lat: number; to_lng: number }
+        Update: { created_at?: string; demand_id?: string; from_lat?: number; from_lng?: number; road_km?: number | null; to_lat?: number; to_lng?: number }
+        Relationships: []
+      }
       bell_groups: {
         Row: {
           created_at: string

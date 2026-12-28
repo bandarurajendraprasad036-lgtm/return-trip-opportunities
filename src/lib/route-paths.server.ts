@@ -132,5 +132,31 @@ export async function saveVehiclePaths(db: Db, limit = PER_RUN) {
       console.error('vehicle path lookup failed', error instanceof Error ? error.message : error);
     }
   }
-  return { saved };
+  const bells = await saveBellRoadKm(db, limit);
+  return { saved, bells };
+}
+
+/**
+ * The real road length of drivers' bell trips (Hyderabad → Mancherial ≈ 250 km), which sets their 20% matching radius
+ * (≈ 50 km). Until it is saved the database falls back to the straight-line distance.
+ */
+export async function saveBellRoadKm(db: Db, limit = PER_RUN) {
+  const pending = await db.from('bell_demand_points').select('demand_id,from_lat,from_lng,to_lat,to_lng')
+    .is('road_km', null).order('created_at', { ascending: false }).limit(limit);
+  if (pending.error) return 0;
+  let saved = 0;
+  for (const bell of pending.data as { demand_id: string; from_lat: number; from_lng: number; to_lat: number; to_lng: number }[]) {
+    try {
+      const [main] = await osrm([[bell.from_lat, bell.from_lng], [bell.to_lat, bell.to_lng]], false);
+      const km = main ? Math.round(main.distance / 100) / 10 : 0;
+      if (km > 0 && km < 5000) {
+        const updated = await db.from('bell_demand_points').update({ road_km: km }).eq('demand_id', bell.demand_id);
+        if (!updated.error) saved++;
+      }
+      await pause(1100);
+    } catch (error) {
+      console.error('bell road length lookup failed', error instanceof Error ? error.message : error);
+    }
+  }
+  return saved;
 }
