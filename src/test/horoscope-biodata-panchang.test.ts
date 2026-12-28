@@ -4,7 +4,8 @@ import { chartFacts, ganaOf, horoscopeInstructions, nadiOf, parseReportRequest, 
 import { classify, isHoroscopeQuestion } from '../../api/whatsapp-webhook';
 import { panchangWindowOpen } from '@/lib/panchang-notices.server';
 import { isFreeCode } from '@/lib/horoscope-code.server';
-import { indianMobile, parseOffer } from '@/lib/horoscope-offer';
+import { PRICE_PRESETS, QUESTIONS_PER_PACK, indianMobile, parseOffer, reportPrice } from '@/lib/horoscope-offer';
+import { questionInstructions, questionsOffer, reportLink, whatsappReport } from '../../api/_horoscope';
 import { horoscopeWhatsappText, horoscopeWhatsappUrl } from '@/lib/horoscope-profile';
 import {
   BIODATA_STORAGE_KEY, CUSTOM_KEY, HIDDEN_KEY, customFields, displayValue, filledCustom, hasDetails, loadBiodata, saveBiodata, serializeCustom, visibleValue, withHidden,
@@ -57,21 +58,32 @@ describe('AI horoscope', () => {
     expect(indianMobile('12345')).toBeNull();
   });
 
-  it('falls back to ₹50 / ₹20 / ₹30 remedies when the admin setting is missing or broken', () => {
-    expect(parseOffer(null)).toEqual({ local: 50, outside: 20, remedies: 30, qr: '' });
-    expect(parseOffer('not json')).toEqual({ local: 50, outside: 20, remedies: 30, qr: '' });
-    expect(parseOffer('{"local":"60","outside":25,"remedies":"40"}')).toEqual({ local: 60, outside: 25, remedies: 40, qr: '' });
+  it('is free by default (Payment Mode OFF), with ₹20 doshas & remedies and ₹20 per 5 questions', () => {
+    for (const broken of [null, 'not json']) {
+      const offer = parseOffer(broken);
+      expect(offer).toMatchObject({ paymentMode: false, report: 30, remedies: 20, questions: 20 });
+      expect(reportPrice(offer)).toBe(0);
+    }
+    const on = parseOffer('{"paymentMode":true,"report":"749","remedies":"50","questions":30}');
+    expect(on).toMatchObject({ paymentMode: true, report: 749, remedies: 50, questions: 30 });
+    expect(reportPrice(on)).toBe(749);
+    // A string "false" must never switch payments on.
+    expect(parseOffer('{"paymentMode":"false"}').paymentMode).toBe(false);
+    expect(QUESTIONS_PER_PACK).toBe(5);
+    expect(PRICE_PRESETS).toEqual([0, 20, 30, 50, 749]);
   });
 
-  it('writes gana/nadi, today and week, one gentle influence without remedies, and answers the question', () => {
+  it('keeps the free 2027 report free of remedies and question answers', () => {
     const te = horoscopeInstructions('te');
     expect(te).toContain('simple, everyday Telugu');
+    expect(te).toContain('2027');
     expect(te).toMatch(/gana and nadi/);
     expect(te).toMatch(/Today's and this week's rashi phalalu/);
-    expect(te).toMatch(/one mild graha influence/);
-    expect(te).toMatch(/Do NOT give any remedies here/);
-    expect(te).toMatch(/asked their own question/);
+    expect(te).toMatch(/single mild graha influence/);
+    expect(te).toMatch(/Never give ANY remedy, pooja, temple, mantra, fasting, daana or gemstone advice anywhere/);
+    expect(te).toMatch(/Never answer personal questions/);
     expect(te).toMatch(/INFLUENCE:/);
+    expect(questionInstructions('te')).toMatch(/paid question/);
     expect(horoscopeInstructions('hi')).toContain('simple, everyday Hindi');
     expect(horoscopeInstructions('xx')).toContain('simple, everyday Telugu');
     const remedies = remediesInstructions('te');
@@ -84,8 +96,16 @@ describe('AI horoscope', () => {
   it('adds the owner\'s no-pressure offer with the admin price, and keeps the influence line out of the message', () => {
     const offer = remediesOffer(45);
     expect(offer).toContain('ఎలాంటి ఒత్తిడి లేదు');
-    expect(offer).toContain('మరో ₹45 చెల్లించి');
+    expect(offer).toContain('₹45 చెల్లించి పొందవచ్చు');
     expect(offer).toContain('స్క్రీన్‌షాట్‌ను ఇక్కడే ఈ చాట్‌లో పంపండి');
+    expect(questionsOffer(25)).toContain('₹25 కు 5 ప్రశ్నలు');
+    const chat = whatsappReport('• నమస్కారం', { remedies: 20, questions: 20 });
+    expect(chat).toContain('2027 AI జాతకం');
+    expect(chat).toContain('₹20 చెల్లించి పొందవచ్చు');
+    expect(chat).toContain('₹20 కు 5 ప్రశ్నలు');
+    // Once remedies are paid for, the chat copy stops offering them.
+    expect(whatsappReport('• నమస్కారం', { remedies: 20, questions: 20 }, true)).not.toContain('₹20 చెల్లించి పొందవచ్చు');
+    expect(reportLink('11111111-2222-3333-4444-555555555555', 'a'.repeat(32))).toBe(`https://gayatrione.com/jatakam/11111111-2222-3333-4444-555555555555?k=${'a'.repeat(32)}`);
     expect(splitInfluence('• నమస్కారం\nINFLUENCE: Shani transit in 12th from Moon')).toEqual({ body: '• నమస్కారం', influence: 'Shani transit in 12th from Moon' });
     expect(splitInfluence('just text').influence).toBeNull();
   });
@@ -130,8 +150,10 @@ describe('AI horoscope', () => {
     expect(facts).toContain('Today (2024-11-01): Krishna Paksha Amavasya, nakshatra Swati');
     expect(facts).toMatch(/Gana \(from nakshatra\): (Deva|Manushya|Rakshasa)\. Marriage Gana matching:/);
     expect(facts).toMatch(/Nadi \(from nakshatra\): (Adi|Madhya|Antya)\./);
+    expect(facts).toMatch(/Slow grahas in mid-2027 \(sidereal signs\): .*Saturn in/);
+    // The free report never sees the member's question: answers are paid, per chart.
     const asked = chartFacts({ id: 'x', full_name: 'రాము', birth_date: '1990-05-15', birth_time: null, birth_place: null, rashi: null, language: 'te', question: 'ఉద్యోగం ఎప్పుడు?' }, '2024-11-01');
-    expect(asked).toContain("The member's own question: ఉద్యోగం ఎప్పుడు?");
+    expect(asked).not.toContain('ఉద్యోగం ఎప్పుడు?');
   });
 
   it('splits long reports under the WhatsApp limit at line breaks', () => {
