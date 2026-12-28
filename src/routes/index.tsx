@@ -11,7 +11,7 @@ import { DesignFooter } from "@/components/DesignFooter";
 import { SharingImage } from "@/components/SharingImage";
 import { AssistantPill, BiodataPill, WhatsAppPill } from "@/components/HeroSideButtons";
 import { HoroscopeButton } from "@/components/HoroscopeDialog";
-import { PanchangBox } from "@/components/PanchangBox";
+import { HomeQuickTiles } from "@/components/HomeQuickTiles";
 import { RashiSearch } from "@/components/RashiSearch";
 import { BellJoin } from "@/components/BellJoin";
 import { HomeAsk } from "@/components/HomeAsk";
@@ -26,7 +26,6 @@ import { AwardsBox } from '@/components/AwardsBox';
 import { SafeSection } from '@/components/SafeSection';
 import { HomeAnnouncements } from '@/components/HomeAnnouncements';
 import { SetupGuide } from '@/components/SetupGuide';
-import { ReferralDhamaka } from '@/components/ReferralDhamaka';
 import { ReferralTop3Ticker } from '@/components/ReferralTop3Ticker';
 import { Dec31OfferBanner, JobsOfferBanner } from '@/components/OfferBanners';
 
@@ -95,9 +94,7 @@ function Index() {
 
         <div className="pt-3"><SafeSection name="rashi-search"><RashiSearch /></SafeSection></div>
 
-        <div className="pt-3"><SafeSection name="panchang"><PanchangBox /></SafeSection></div>
-
-        <div className="pt-3 empty:hidden"><SafeSection name="referral-dhamaka"><ReferralDhamaka /></SafeSection></div>
+        <div className="pt-3"><SafeSection name="panchang-referral"><HomeQuickTiles /></SafeSection></div>
 
         <div className="pt-3 empty:hidden"><SafeSection name="referral-ticker"><ReferralTop3Ticker /></SafeSection></div>
 
