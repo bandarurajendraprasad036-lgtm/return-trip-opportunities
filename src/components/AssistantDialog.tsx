@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Bot, MessageCircle, SendHorizontal } from 'lucide-react';
+import { Bot, SendHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
-import { ADMIN_WHATSAPP } from '@/components/AboutDialog';
 import { askAssistant } from '@/lib/assistant.functions';
+import { ESCALATED_LINE, LOGIN_TO_ESCALATE, escalationFor } from '@/lib/admin-escalation';
+import { escalateToAdmin } from '@/lib/admin-escalation.functions';
 import { askFamily } from '@/lib/family-assistant.functions';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
@@ -43,7 +44,10 @@ async function askForNumber(text: string, signedIn: boolean): Promise<string | n
   return askedLine(result?.asked) ?? NUMBER_REQUEST_SENT;
 }
 
-/** "నిర్వాహకుడితో మాట్లాడండి": a quick AI chat about using Gayatri One, with the Admin's WhatsApp always one tap away. */
+/**
+ * "నిర్వాహకుడితో మాట్లాడండి" / Chat with Admin: the AI auto-bot answers everything about Gayatri One. No admin number
+ * and no audio/video call here; only money or urgent messages are passed to the Admin dashboard.
+ */
 export function AssistantDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const id = useId();
   const { data: me } = useMe();
@@ -60,13 +64,18 @@ export function AssistantDialog({ open, onOpenChange }: { open: boolean; onOpenC
     if (!text || busy) return;
     const next = [...messages, { role: 'user' as const, content: text }];
     setMessages(next); setDraft(''); setError(''); setBusy(true);
+    // Money and urgent matters also go to the Admin dashboard; it runs beside the answer so the member is never kept waiting.
+    const escalation = escalationFor(text);
+    const escalated = escalation && me ? escalateToAdmin({ data: { message: text } }).then(r => r.escalated, () => false) : Promise.resolve(false);
     try {
       const numberReply = NUMBER_ASK.test(text) ? await askForNumber(text, Boolean(me)) : null;
       const reply = numberReply ?? (await askAssistant({ data: { messages: next.filter(message => message !== GREETING).slice(-12) } })).reply;
-      setMessages([...next, { role: 'assistant', content: reply }]);
+      const note = !escalation ? '' : !me ? LOGIN_TO_ESCALATE : (await escalated) ? ESCALATED_LINE : '';
+      setMessages([...next, { role: 'assistant', content: note ? `${reply}\n\n${note}` : reply }]);
     } catch (failure) {
       const busyNow = failure instanceof Error && failure.message.includes('ASSISTANT_BUSY');
-      setError(busyNow ? 'చాలా ప్రశ్నలు వచ్చాయి. కొద్దిసేపు ఆగి మళ్ళీ అడగండి, లేదా అడ్మిన్‌కు వాట్సప్ చేయండి.' : 'ఇప్పుడు జవాబు రాలేదు. మళ్ళీ ప్రయత్నించండి, లేదా అడ్మిన్‌కు వాట్సప్ చేయండి.');
+      const sent = escalation && me && await escalated;
+      setError(sent ? ESCALATED_LINE : busyNow ? 'చాలా ప్రశ్నలు వచ్చాయి. కొద్దిసేపు ఆగి మళ్ళీ అడగండి.' : 'ఇప్పుడు జవాబు రాలేదు. మళ్ళీ ప్రయత్నించండి.');
     } finally { setBusy(false); }
   };
 
@@ -105,10 +114,7 @@ export function AssistantDialog({ open, onOpenChange }: { open: boolean; onOpenC
           }} />
         <Button type="submit" size="icon" className="size-12 shrink-0" disabled={busy || !draft.trim()} aria-label="పంపండి · Send"><SendHorizontal aria-hidden="true" /></Button>
       </form>
-
-      <Button asChild variant="outline" className="min-h-11">
-        <a href={ADMIN_WHATSAPP} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden="true" />అడ్మిన్‌కు వాట్సప్ చేయండి</a>
-      </Button>
+      <p className="text-pretty text-xs leading-relaxed text-muted-foreground">డబ్బులు లేదా అత్యవసర విషయం అయితే ఇక్కడే రాయండి — అది అడ్మిన్ డ్యాష్‌బోర్డ్‌కు వెళ్తుంది.</p>
     </DialogContent>
   </Dialog>;
 }

@@ -281,7 +281,8 @@ export function DashboardChat({ userId, postId }: { userId: string; postId?: str
           </p>
           {userId !== adminId && peerDigits && peerName !== peerDigits && <p className="text-sm">{peerDigits}</p>}
         </div>
-        {userId !== me?.id && <CallButtons peer={userId} />}
+        {/* Members never get the admin's number or an audio/video call to the admin; the admin can still call members. */}
+        {userId !== me?.id && userId !== adminId && <CallButtons peer={userId} />}
         {userId !== me?.id && <PeerTripLink peerId={userId} className="h-auto min-h-10 basis-full whitespace-normal" />}
         {msgs.length > 0 && <DeleteChatItems other={userId} post={postId} />}
         {me?.isAdmin && userId !== me.id && (
