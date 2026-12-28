@@ -4,7 +4,8 @@ import { AboutVideos } from '@/components/AboutVideos';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
-export const ADMIN_WHATSAPP = 'https://wa.me/917032436036';
+/** The one number shown anywhere in the app and site: the official WhatsApp (Authkey, 24/7 automatic replies). */
+export const ADMIN_WHATSAPP = 'https://wa.me/917995799088';
 
 /** Header "మా గురించి": company info and the Gayatri One YouTube videos in one modal. */
 export function AboutDialog() {

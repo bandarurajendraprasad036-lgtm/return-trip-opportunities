@@ -418,7 +418,7 @@ export default async function handler(req: any, res: any) {
       return res.status(200).json({ success: result.ok });
     }
 
-    // 10 + 3 referral unlock: the member's new numbers get the invite once each, from 7032436036 first.
+    // 10 + 3 referral unlock: the member's new numbers get the invite once each, from the official 7995799088.
     if (type === 'viral_invites') {
       const { data: unlocked, error: unlockError } = await db.rpc('viral_unlocked', { _user: user.id });
       if (unlockError || unlocked !== true) return res.status(403).json({ error: 'NOT_UNLOCKED' });

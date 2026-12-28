@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 
-const ADMIN_CHAT = `https://wa.me/917032436036?text=${encodeURIComponent('💰 పేమెంట్ చేయడం అర్థం కాలేదు, సహాయం కావాలి')}`;
+const ADMIN_CHAT = `https://wa.me/917995799088?text=${encodeURIComponent('💰 పేమెంట్ చేయడం అర్థం కాలేదు, సహాయం కావాలి')}`;
 
 /**
  * Under the QR scanner / Razorpay screen: signed-in members alert the admin on WhatsApp in one tap;

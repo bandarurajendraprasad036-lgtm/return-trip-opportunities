@@ -15,14 +15,16 @@ type Field = { key: keyof Post; label: string; type?: string };
 const JOB: Field[] = [{ key: 'skill', label: 'పని / కేటగిరీ' }, { key: 'location', label: 'ఊరు / ఏరియా' }, { key: 'salary', label: 'జీతం / ధర' }, { key: 'contact_phone', label: 'ఫోన్ నంబర్', type: 'tel' }, { key: 'description', label: 'వివరాలు' }];
 const VEHICLE: Field[] = [{ key: 'vehicle_name', label: 'వాహనం పేరు' }, { key: 'vehicle_type', label: 'వాహనం రకం' }, { key: 'from_place', label: 'ఎక్కడినుండి' }, { key: 'to_place', label: 'ఎక్కడికి' }, { key: 'trip_date', label: 'తేదీ', type: 'date' }, { key: 'salary', label: 'ధర' }, { key: 'driver_name', label: 'డ్రైవర్ పేరు' }, { key: 'contact_phone', label: 'ఫోన్ నంబర్', type: 'tel' }, { key: 'description', label: 'వివరాలు' }];
 
-// Owner edits own ad; admin edits any ad. Row rules allow update only to the owner or admin.
+/**
+ * The owner edits their own ad and the admin edits any ad. Owners save through update_own_post, which changes only
+ * these listed fields for a post they own; status, payment and publication stay server-controlled.
+ */
 export function EditOwnPost({ post }: { post: Post }) {
   const { data: me } = useMe(); const qc = useQueryClient();
   const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
   const fields = post.module === 'job' ? JOB : VEHICLE;
-  // Editing existing listings is admin-only; members can only add new ones.
-  if (!me?.isAdmin) return null;
+  if (!me || (!me.isAdmin && post.user_id !== me.id)) return null;
   const start = async () => {
     const [r, extra] = await Promise.all([supabase.from('posts').select(POST_LIST_COLUMNS).eq('id', post.id).maybeSingle(), supabase.rpc('post_edit_fields', { _post: post.id })]);
     if (r.error || !r.data || extra.error) { toast.error('ప్రకటన రాలేదు'); return; }
@@ -34,11 +36,15 @@ export function EditOwnPost({ post }: { post: Post }) {
     const changes: Record<string, string | null> = {};
     for (const f of fields) { const v = (values[f.key] ?? '').trim(); changes[f.key] = v || (f.key === 'trip_date' ? null : ''); }
     if (post.module === 'job' && changes['skill']) changes['title'] = changes['skill'];
-    let q = supabase.from('posts').update(changes as never).eq('id', post.id);
-    if (!me.isAdmin) q = q.eq('user_id', me.id);
-    const r = await q.select('id');
+    const r = me.isAdmin
+      ? await supabase.from('posts').update(changes as never).eq('id', post.id).select('id').then(res => ({ error: res.error ?? (res.data?.length ? null : new Error('NOT_SAVED')) }))
+      : await supabase.rpc('update_own_post', { _post: post.id, _changes: changes });
     setBusy(false);
-    if (r.error || !r.data?.length) { toast.error(r.error?.message.includes('BAD') ? 'ఈ పదాలు అనుమతి లేదు' : 'మార్పు భద్రపడలేదు; మళ్లీ ప్రయత్నించండి'); return; }
+    if (r.error) {
+      const msg = r.error.message;
+      toast.error(msg.includes('BAD_PHONE') ? 'సరైన 10 అంకెల ఫోన్ నంబర్ ఇవ్వండి' : msg.includes('BAD') ? 'ఈ పదాలు అనుమతి లేదు' : 'మార్పు భద్రపడలేదు; మళ్లీ ప్రయత్నించండి');
+      return;
+    }
     toast.success('ప్రకటన మార్చారు'); setOpen(false); await qc.invalidateQueries();
   };
   return <>

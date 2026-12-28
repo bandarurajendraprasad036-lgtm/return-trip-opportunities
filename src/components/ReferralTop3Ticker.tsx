@@ -3,13 +3,15 @@ import { toast } from 'sonner';
 import { useGrowthOffers, type BoardRow } from '@/lib/growth-offers';
 import { safeLocal } from '@/lib/safe-storage';
 import { useReferralBoard } from '@/components/ReferralDhamaka';
+import { openReferralBoard } from '@/lib/referral-board-event';
 
 const SHOWN_KEY = 'g1-top3-shown-day';
 const medal = (rank: number) => (rank === 1 ? '🥇' : rank === 2 ? '🥈' : '🥉');
 const label = (row: BoardRow) => `${medal(row.rank)} ${row.name}${row.place ? ` (${row.place})` : ''} — ${row.count} రిఫరల్స్`;
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
-const openBoard = () => document.getElementById('referral-dhamaka')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+// The full board lives behind the small home box now, so the ticker opens it instead of scrolling to it.
+const openBoard = openReferralBoard;
 
 /**
  * Home live ticker with today's top 3, plus a once-a-day pop-up for everyone who opens the site

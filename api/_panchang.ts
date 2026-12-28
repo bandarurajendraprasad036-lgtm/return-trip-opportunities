@@ -1,4 +1,5 @@
-import * as Astronomy from 'astronomy-engine';
+// The `.js` extension is required: Vercel runs these functions as plain ES modules.
+import { Astronomy } from './_astronomy.js';
 
 /** Mancherial, Telangana: the reference town for sunrise (tithi and nakshatra are read at local sunrise). */
 export const MANCHERIAL = { latitude: 18.8679, longitude: 79.4639 } as const;

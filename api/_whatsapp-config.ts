@@ -10,6 +10,8 @@ const DEFAULT_VIDEO = 'https://youtube.com/shorts/2CyZUshmrrU?si=9qq3llD4CcI_Jr9
 const SEND_GAP_MS = 300;
 
 /** The admin's own number (direct chats and calls): payment help alerts go here from 917995799088. */
+// Private: where the admin's own payment-help alerts are delivered (the official 7995799088 cannot message itself).
+// It is never shown to members; every visible number in the app is 7995799088.
 export const ADMIN_ALERT_PHONE = '7032436036';
 
 /** Must stay in step with MENU_CHOICES in src/lib/whatsapp-settings.ts. */

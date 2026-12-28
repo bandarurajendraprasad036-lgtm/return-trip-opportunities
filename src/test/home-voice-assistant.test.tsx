@@ -153,7 +153,7 @@ describe('home page wiring', () => {
   const home = readFileSync('src/routes/index.tsx', 'utf8');
   const bell = readFileSync('src/components/BellJoin.tsx', 'utf8');
   it('home has the 24 Dec competition boxes again (shown only when the competition switch is ON)', () => {
-    for (const block of ['<AwardsBox', '<ReferralDhamaka', '<ReferralTop3Ticker', '<TopProfileBox', '<SharingImage']) expect(home).toContain(block);
+    for (const block of ['<AwardsBox', '<HomeQuickTiles', '<ReferralTop3Ticker', '<TopProfileBox', '<SharingImage']) expect(home).toContain(block);
     expect(home).not.toContain('<HomeScoreboard />');
     expect(readFileSync('src/routes/competition.tsx', 'utf8')).toContain('<AwardsBox />');
   });

@@ -16,9 +16,17 @@ export type HoroscopeProfile = {
   rashi: string;
   phone: string;
   question: string;
+  /** The last report written for these details: its private link, so it opens again without a new request. */
+  reportId?: string | undefined;
+  reportKey?: string | undefined;
 };
 
 export const EMPTY_PROFILE: HoroscopeProfile = { unlocked: false, name: '', dob: '', time: '', place: '', rashi: '', phone: '', question: '' };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const KEY = /^[0-9a-f]{32}$/;
+export const savedReport = (profile: HoroscopeProfile) =>
+  profile.reportId && profile.reportKey && UUID.test(profile.reportId) && KEY.test(profile.reportKey) ? { id: profile.reportId, key: profile.reportKey } : null;
 
 const text = (value: unknown, max: number) => (typeof value === 'string' ? value.slice(0, max) : '');
 
@@ -29,6 +37,7 @@ export function loadHoroscopeProfile(): HoroscopeProfile {
       unlocked: raw['unlocked'] === true,
       name: text(raw['name'], 80), dob: text(raw['dob'], 10), time: text(raw['time'], 5), place: text(raw['place'], 80),
       rashi: text(raw['rashi'], 40), phone: text(raw['phone'], 14), question: text(raw['question'], 500),
+      reportId: text(raw['reportId'], 36) || undefined, reportKey: text(raw['reportKey'], 32) || undefined,
     };
   } catch { return EMPTY_PROFILE; }
 }

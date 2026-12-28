@@ -6,7 +6,7 @@ const me = vi.hoisted(() => ({ current: { id: 'me', isAdmin: true } as { id: str
 const tier = vi.hoisted(() => ({ current: 'free' }));
 vi.mock('@/lib/session', () => ({ useMe: () => ({ data: me.current }) }));
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
-vi.mock('@/components/CallManager', () => ({ startCall: vi.fn() }));
+vi.mock('@/lib/video-meeting.functions', () => ({ inviteVideoMeeting: vi.fn(async () => ({ url: 'https://meet.jit.si/GayatriOne-0123456789abcdef' })) }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc: vi.fn(async () => ({ data: tier.current, error: null })) } }));
 
 import { ContactActions } from '@/components/ContactActions';
@@ -33,10 +33,10 @@ describe('Chat · Video Call · WhatsApp · Call row', () => {
     expect(await screen.findByRole('button', { name: 'Video Call' })).toBeTruthy();
   });
 
-  it('anonymous vehicle row: Video Call finds the ringer on tap and starts the call', async () => {
-    const { startCall } = await import('@/components/CallManager');
-    const { supabase } = await import('@/integrations/supabase/client');
-    vi.mocked(supabase.rpc).mockResolvedValueOnce({ data: true, error: null } as never);
+  it('anonymous vehicle row: Video Call finds the ringer on tap and opens a real meeting room for both', async () => {
+    const { inviteVideoMeeting } = await import('@/lib/video-meeting.functions');
+    const room = { closed: false, location: { href: '' } };
+    const open = vi.spyOn(window, 'open').mockReturnValue(room as unknown as Window);
     const resolvePeer = vi.fn(async () => 'hidden-ringer');
     render(<QueryClientProvider client={new QueryClient()}>
       <ContactActions phone={null} name="గంట కొట్టిన వారు" onChat={() => {}} resolvePeer={resolvePeer} />
@@ -44,8 +44,12 @@ describe('Chat · Video Call · WhatsApp · Call row', () => {
     const video = screen.getByRole('button', { name: 'Video Call' }) as HTMLButtonElement;
     expect(video.disabled).toBe(false);
     video.click();
-    await vi.waitFor(() => expect(startCall).toHaveBeenCalledWith('hidden-ringer', true));
+    // The tab opens inside the tap (so browsers allow it), then goes to the room the ringer was invited to.
+    expect(open).toHaveBeenCalledWith('', '_blank');
+    await vi.waitFor(() => expect(inviteVideoMeeting).toHaveBeenCalledWith({ data: { peer: 'hidden-ringer' } }));
+    await vi.waitFor(() => expect(room.location.href).toBe('https://meet.jit.si/GayatriOne-0123456789abcdef'));
     expect(resolvePeer).toHaveBeenCalledOnce();
+    open.mockRestore();
   });
 
   it('free member gets Chat, WhatsApp and Call only', async () => {

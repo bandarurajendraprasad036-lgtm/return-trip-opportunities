@@ -3,8 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { MessageCircle, MessageSquare, Phone, Video } from 'lucide-react';
 import { toast } from 'sonner';
-import { startCall } from '@/components/CallManager';
 import { Button } from '@/components/ui/button';
+import { inviteVideoMeeting } from '@/lib/video-meeting.functions';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
 
@@ -51,13 +51,24 @@ export function ContactActions({ peer, phone, name, onChat, busy, resolvePeer }:
     if (!me) { toast.error('చాట్ కోసం లాగిన్ అవ్వండి'); return; }
     if (other) void nav({ to: '/chat/$userId', params: { userId: other }, search: { post: undefined } });
   };
+  /**
+   * A real video meeting: the room opens here at once and the other member gets the same link as a notification
+   * (phone push included), so the call works even when their app is closed or the network blocks direct calls.
+   */
   const video = async () => {
+    // Opened inside the tap so the browser allows it; pointed at the room once the invite is sent.
+    const pending = window.open('', '_blank');
     // A lookup that returns nothing has already told the member why (payment, error).
     const target = other ?? (resolvePeer ? await resolvePeer().catch(() => null) : null);
-    if (!target || target === me?.id) return;
-    const allowed = await supabase.rpc('can_call_member', { _other: target });
-    if (allowed.data === true) startCall(target, true);
-    else toast.info('ఈ మెంబర్‌తో ముందు చాట్ తెరిచి, తర్వాత వీడియో కాల్ చేయండి.');
+    if (!target || target === me?.id) { pending?.close(); return; }
+    try {
+      const { url } = await inviteVideoMeeting({ data: { peer: target } });
+      if (pending && !pending.closed) pending.location.href = url; else window.location.assign(url);
+      toast.success(`${name} గారికి వీడియో కాల్ లింక్ పంపాం. వారు చేరగానే మాట్లాడవచ్చు`);
+    } catch (error) {
+      pending?.close();
+      toast.error(error instanceof Error ? error.message : 'వీడియో కాల్ తెరవలేకపోయాం');
+    }
   };
 
   return <div role="group" aria-label={`${name}: సంప్రదించే ఆప్షన్లు`} className="flex w-full gap-1">

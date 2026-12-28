@@ -14,7 +14,7 @@ import { useMe } from '@/lib/session';
 import { translateText, useLanguage } from '@/lib/language';
 
 /** Telugu readers get Telugu names; every other language gets the widely known English (Sanskrit) names. */
-function usePanchang(day: string, telugu: boolean) {
+export function usePanchang(day: string, telugu: boolean) {
   return useQuery({
     queryKey: ['panchang', day, telugu],
     enabled: /^\d{4}-\d{2}-\d{2}$/.test(day),

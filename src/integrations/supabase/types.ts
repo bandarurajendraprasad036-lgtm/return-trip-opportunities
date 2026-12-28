@@ -2021,10 +2021,10 @@ export type Database = {
         Relationships: []
       }
       horoscope_requests: {
-        Row: { access: string; attempts: number; birth_date: string; birth_place: string | null; birth_time: string | null; created_at: string; full_name: string; id: string; language: string; phone: string; price: number; rashi: string | null; report: string | null; screenshot_path: string | null; sent_at: string | null; status: string; question: string | null; influence: string | null; remedies_status: string; remedies_price: number | null; remedies_paid_at: string | null; remedies: string | null; followups: number }
+        Row: { access: string; attempts: number; birth_date: string; birth_place: string | null; birth_time: string | null; created_at: string; full_name: string; id: string; language: string; phone: string; price: number; rashi: string | null; report: string | null; screenshot_path: string | null; sent_at: string | null; status: string; question: string | null; influence: string | null; remedies_status: string; remedies_price: number | null; remedies_paid_at: string | null; remedies: string | null; followups: number; access_key: string; wa_full_sent: boolean; remedies_screenshot_path: string | null; question_credits: number; question_packs: number; question_screenshot_path: string | null; qa: Json; }
         ComputedFields: never
-        Insert: { access: string; attempts?: number; birth_date: string; birth_place?: string | null; birth_time?: string | null; created_at?: string; full_name: string; id?: string; language?: string; phone: string; price: number; rashi?: string | null; report?: string | null; screenshot_path?: string | null; sent_at?: string | null; status?: string; question?: string | null; influence?: string | null; remedies_status?: string; remedies_price?: number | null; remedies_paid_at?: string | null; remedies?: string | null; followups?: number }
-        Update: { access?: string; attempts?: number; birth_date?: string; birth_place?: string | null; birth_time?: string | null; created_at?: string; full_name?: string; id?: string; language?: string; phone?: string; price?: number; rashi?: string | null; report?: string | null; screenshot_path?: string | null; sent_at?: string | null; status?: string; question?: string | null; influence?: string | null; remedies_status?: string; remedies_price?: number | null; remedies_paid_at?: string | null; remedies?: string | null; followups?: number }
+        Insert: { access: string; attempts?: number; birth_date: string; birth_place?: string | null; birth_time?: string | null; created_at?: string; full_name: string; id?: string; language?: string; phone: string; price: number; rashi?: string | null; report?: string | null; screenshot_path?: string | null; sent_at?: string | null; status?: string; question?: string | null; influence?: string | null; remedies_status?: string; remedies_price?: number | null; remedies_paid_at?: string | null; remedies?: string | null; followups?: number; access_key?: string; wa_full_sent?: boolean; remedies_screenshot_path?: string | null; question_credits?: number; question_packs?: number; question_screenshot_path?: string | null; qa?: Json; }
+        Update: { access?: string; attempts?: number; birth_date?: string; birth_place?: string | null; birth_time?: string | null; created_at?: string; full_name?: string; id?: string; language?: string; phone?: string; price?: number; rashi?: string | null; report?: string | null; screenshot_path?: string | null; sent_at?: string | null; status?: string; question?: string | null; influence?: string | null; remedies_status?: string; remedies_price?: number | null; remedies_paid_at?: string | null; remedies?: string | null; followups?: number; access_key?: string; wa_full_sent?: boolean; remedies_screenshot_path?: string | null; question_credits?: number; question_packs?: number; question_screenshot_path?: string | null; qa?: Json; }
         Relationships: []
       }
       notification_preferences: {
@@ -4650,6 +4650,27 @@ export type Database = {
           source: string
         }[]
       }
+      list_area_bell_board_near: {
+        Args: { _area: string; _lat?: number; _lng?: number; _section: string }
+        Returns: {
+          area: string
+          id: string
+          need: string
+          source: string
+        }[]
+      }
+      update_own_post: {
+        Args: { _changes: Json; _post: string }
+        Returns: undefined
+      }
+      close_own_post: {
+        Args: { _post: string }
+        Returns: undefined
+      }
+      delete_own_post: {
+        Args: { _post: string }
+        Returns: string
+      }
       list_chat_messages: {
         Args: { _other?: string; _post?: string }
         Returns: {
@@ -4745,6 +4766,21 @@ export type Database = {
       }
       list_vehicle_bell_contacts: {
         Args: { _area?: string; _section: string }
+        Returns: {
+          area: string
+          full_name: string
+          id: string
+          need: string
+          own: boolean
+          phone: string
+          photo: string
+          trip_date: string | null
+          rang_at: string
+          shown: boolean
+        }[]
+      }
+      list_vehicle_bell_contacts_near: {
+        Args: { _area?: string; _lat?: number; _lng?: number; _section: string }
         Returns: {
           area: string
           full_name: string

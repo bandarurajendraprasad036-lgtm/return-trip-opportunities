@@ -42,8 +42,10 @@ export default defineConfig({
         const localizedCode = code.replace(/from\s+['"]sonner['"]/g, "from '@/lib/localized-toast'");
         return { code: `/** @jsxImportSource /src/lib/localized */\n${localizedCode}`, map: null };
       },
-      resolveId(id) {
+      resolveId(id, importer) {
         if (id === '/src/lib/localized/jsx-runtime' || id === '/src/lib/localized/jsx-dev-runtime') return `${process.cwd()}/src/lib/localized-jsx.tsx`;
+        // The Vercel functions load astronomy-engine with Node's `require` (api/_astronomy.ts); the website bundles its ES module.
+        if (/^\.\/_astronomy(\.js|\.ts)?$/.test(id) && importer?.split('?')[0]?.endsWith('/api/_panchang.ts')) return `${process.cwd()}/src/lib/astronomy-esm.ts`;
         return null;
       },
     }],

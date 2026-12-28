@@ -43,6 +43,7 @@ import { Route as ApiVoiceAccountRouteImport } from './routes/api/voice-account'
 import { Route as AuthCallbackRouteImport } from './routes/auth_.callback'
 import { Route as CategoriesIdRouteImport } from './routes/categories.$id'
 import { Route as CronPushDispatchRouteImport } from './routes/cron/push-dispatch'
+import { Route as JatakamIdRouteImport } from './routes/jatakam.$id'
 import { Route as JoinCodeRouteImport } from './routes/join.$code'
 import { Route as ProfileUserIdRouteImport } from './routes/profile.$userId'
 import { Route as AuthenticatedChatUserIdRouteImport } from './routes/_authenticated/chat.$userId'
@@ -223,6 +224,11 @@ const CronPushDispatchRoute = CronPushDispatchRouteImport.update({
   path: '/cron/push-dispatch',
   getParentRoute: () => rootRouteImport,
 } as any)
+const JatakamIdRoute = JatakamIdRouteImport.update({
+  id: '/jatakam/$id',
+  path: '/jatakam/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const JoinCodeRoute = JoinCodeRouteImport.update({
   id: '/join/$code',
   path: '/join/$code',
@@ -289,6 +295,7 @@ export interface FileRoutesByFullPath {
   '/auth/callback': typeof AuthCallbackRoute
   '/categories/$id': typeof CategoriesIdRoute
   '/cron/push-dispatch': typeof CronPushDispatchRoute
+  '/jatakam/$id': typeof JatakamIdRoute
   '/join/$code': typeof JoinCodeRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/chat/$userId': typeof AuthenticatedChatUserIdRoute
@@ -330,6 +337,7 @@ export interface FileRoutesByTo {
   '/auth/callback': typeof AuthCallbackRoute
   '/categories/$id': typeof CategoriesIdRoute
   '/cron/push-dispatch': typeof CronPushDispatchRoute
+  '/jatakam/$id': typeof JatakamIdRoute
   '/join/$code': typeof JoinCodeRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/chat/$userId': typeof AuthenticatedChatUserIdRoute
@@ -373,6 +381,7 @@ export interface FileRoutesById {
   '/auth_/callback': typeof AuthCallbackRoute
   '/categories/$id': typeof CategoriesIdRoute
   '/cron/push-dispatch': typeof CronPushDispatchRoute
+  '/jatakam/$id': typeof JatakamIdRoute
   '/join/$code': typeof JoinCodeRoute
   '/profile/$userId': typeof ProfileUserIdRoute
   '/_authenticated/chat/$userId': typeof AuthenticatedChatUserIdRoute
@@ -416,6 +425,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/categories/$id'
     | '/cron/push-dispatch'
+    | '/jatakam/$id'
     | '/join/$code'
     | '/profile/$userId'
     | '/chat/$userId'
@@ -457,6 +467,7 @@ export interface FileRouteTypes {
     | '/auth/callback'
     | '/categories/$id'
     | '/cron/push-dispatch'
+    | '/jatakam/$id'
     | '/join/$code'
     | '/profile/$userId'
     | '/chat/$userId'
@@ -499,6 +510,7 @@ export interface FileRouteTypes {
     | '/auth_/callback'
     | '/categories/$id'
     | '/cron/push-dispatch'
+    | '/jatakam/$id'
     | '/join/$code'
     | '/profile/$userId'
     | '/_authenticated/chat/$userId'
@@ -532,6 +544,7 @@ export interface RootRouteChildren {
   AuthCallbackRoute: typeof AuthCallbackRoute
   CategoriesIdRoute: typeof CategoriesIdRoute
   CronPushDispatchRoute: typeof CronPushDispatchRoute
+  JatakamIdRoute: typeof JatakamIdRoute
   JoinCodeRoute: typeof JoinCodeRoute
   ProfileUserIdRoute: typeof ProfileUserIdRoute
   ApiPublicPushDispatchRoute: typeof ApiPublicPushDispatchRoute
@@ -777,6 +790,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CronPushDispatchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/jatakam/$id': {
+      id: '/jatakam/$id'
+      path: '/jatakam/$id'
+      fullPath: '/jatakam/$id'
+      preLoaderRoute: typeof JatakamIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/join/$code': {
       id: '/join/$code'
       path: '/join/$code'
@@ -882,6 +902,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthCallbackRoute: AuthCallbackRoute,
   CategoriesIdRoute: CategoriesIdRoute,
   CronPushDispatchRoute: CronPushDispatchRoute,
+  JatakamIdRoute: JatakamIdRoute,
   JoinCodeRoute: JoinCodeRoute,
   ProfileUserIdRoute: ProfileUserIdRoute,
   ApiPublicPushDispatchRoute: ApiPublicPushDispatchRoute,

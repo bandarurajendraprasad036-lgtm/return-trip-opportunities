@@ -2,7 +2,8 @@ import { POST_LIST_COLUMNS } from '@/lib/post-access';
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { Inbox, LocateFixed } from "lucide-react";
+import { Inbox, LocateFixed, Video } from "lucide-react";
+import { meetingLinkIn } from '@/lib/video-meeting';
 import { supabase } from "@/integrations/supabase/client";
 import { PostCard, type Post } from "@/components/PostCard";
 import { useMe } from "@/lib/session";
@@ -93,6 +94,9 @@ export function DashboardNotifications() {
           </p>
           <p className="px-1 text-xs text-muted-foreground">{new Date(n.created_at).toLocaleString("en-IN")}</p>
           {(n.vehicle_bell || n.post?.module === 'vehicle' || n.message.includes(' → ')) && <PrivateBellDisplay />}
+          {meetingLinkIn(n.message) && <Button asChild className="h-auto min-h-12 w-full whitespace-normal bg-success font-extrabold text-success-foreground hover:bg-success/90">
+            <a href={meetingLinkIn(n.message)!} target="_blank" rel="noopener noreferrer"><Video aria-hidden="true" />వీడియో కాల్‌లో చేరండి</a>
+          </Button>}
           {n.message.includes('సువర్ణావకాశం') && <a href="/dashboard#award-join" className="mx-1 inline-flex min-h-11 items-center rounded-md bg-primary px-4 font-bold text-primary-foreground">ఇప్పుడే జాయిన్ అవ్వండి</a>}
           {n.post && n.post.module !== 'vehicle' && <PostCard post={n.post} meId={me?.id} highlight />}
           {n.live_trip && <Button asChild className="h-auto min-h-11 w-full whitespace-normal"><Link to="/track/$postId" params={{ postId: n.live_trip }}><LocateFixed aria-hidden="true" />లైవ్ ట్రాకింగ్ మ్యాప్ తెరవండి</Link></Button>}

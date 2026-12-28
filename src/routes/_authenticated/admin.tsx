@@ -23,6 +23,7 @@ import { AdminBellNotifications } from "@/components/AdminBellNotifications";
 import { AdminInbox } from "@/components/AdminInbox";
 import { AdminAboutVideos } from "@/components/AdminAboutVideos";
 import { AdminHelpVideo } from "@/components/AdminHelpVideo";
+import { AdminPendingLeads } from "@/components/AdminPendingLeads";
 import { AdminWhatsAppTemplates } from "@/components/AdminWhatsAppTemplates";
 import { AdminWhatsAppWelcomeMenu } from "@/components/AdminWhatsAppWelcomeMenu";
 import { AdminServiceNumbersSwitch } from "@/components/AdminServiceNumbersSwitch";
@@ -241,6 +242,7 @@ function Admin() {
       <AdminFold title="బల్క్ కాంటాక్ట్స్ ON/OFF · Bulk contacts" keywords="numbers నంబర్లు switch"><AdminBulkContactsSwitch /></AdminFold>
       <AdminFold title="కాంపిటీషన్ ON/OFF · Competition" keywords="awards voting ఓటింగ్ అవార్డులు reels popup"><AdminCompetitionSwitch /></AdminFold>
 
+      <AdminFold title="పేమెంట్ చేయని వారు · Pending / Unsubscribed Leads" keywords="leads లీడ్స్ pending పెండింగ్ unpaid unsubscribed payment పేమెంట్ follow up"><AdminPendingLeads /></AdminFold>
       <AdminFold title="కొత్త సభ్యుల వివరాలు · New members" keywords="new members కొత్త సభ్యులు login లాగిన్ gmail whatsapp వాట్సాప్ signup joined"><AdminNewMembers /></AdminFold>
       <AdminFold title="ఇన్‌బాక్స్ · Inbox" keywords="messages మెసేజ్ chat చాట్"><AdminInbox /></AdminFold>
       <AdminFold title="గంట నోటిఫికేషన్లు · Bell notifications" keywords="bell గంట notice"><AdminBellNotifications /></AdminFold>
