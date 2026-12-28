@@ -10,6 +10,7 @@ import { askFamily } from '@/lib/family-assistant.functions';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
 import { askedLine, NUMBER_REQUEST_SENT, type CommunityAsk } from '@/lib/village-contacts';
+import { SHARE_POSTER_MESSAGE } from '@/lib/wrong-question';
 
 type Message = { role: 'user' | 'assistant'; content: string };
 
@@ -41,6 +42,8 @@ async function askForNumber(text: string, signedIn: boolean): Promise<string | n
   const result = data as Revealed | null;
   const found = (result?.contacts ?? []).filter(contact => contact.phone);
   if (found.length) return [`${town} లో ${service} నంబర్లు:`, ...found.map(contact => `${contact.name ?? service}: ${contact.phone}`)].join('\n');
+  // Numbers exist but the server keeps them hidden until the member shares: say so instead of hiding that they exist.
+  if ((result?.contacts ?? []).length) return `🔒 ${town} లో ${service} నంబర్లు మా దగ్గర ఉన్నాయి. ${SHARE_POSTER_MESSAGE}\n👉 హోమ్ → బెల్ బోర్డ్ → సర్వీస్ ప్రొవైడర్లు లో "${service}" ఎంచుకుని, అక్కడ షేర్ బటన్ నొక్కండి.`;
   return askedLine(result?.asked) ?? NUMBER_REQUEST_SENT;
 }
 

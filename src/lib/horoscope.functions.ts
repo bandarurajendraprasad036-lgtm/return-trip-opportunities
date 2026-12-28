@@ -78,6 +78,15 @@ async function loadOwned(db: SupabaseClient, id: string, key: string) {
   return row.data as Row;
 }
 
+/**
+ * The horoscope prices for everyone. Visitors cannot read this app_settings key directly (only admins can), so
+ * without this the dialog showed default prices and missed Payment Mode ON. The QR image is not sent.
+ */
+export const getHoroscopeOffer = createServerFn({ method: 'GET' }).handler(async () => {
+  const offer = await prices(await adminDb());
+  return { ...offer, qr: '' };
+});
+
 /** Whether a typed secret password makes the report free; checked on the server so the bundle has no list. */
 export const checkHoroscopeCode = createServerFn({ method: 'POST' })
   .inputValidator((input: unknown) => z.object({ code: z.string().max(30) }).parse(input))

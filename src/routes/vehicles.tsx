@@ -24,6 +24,7 @@ import { useLanguage } from '@/lib/language';
 import { TONNAGE_BANDS, inTonnageBand, isTonnageBand, type TonnageBand } from '@/lib/tonnage';
 import { useLocalRadius, withinLocalRadius } from '@/lib/use-local-radius';
 import { RouteMapView, RouteSummary, useRoute } from '@/components/RouteMap';
+import { VehicleOwnersVideo } from '@/components/VehicleOwnersVideo';
 
 export const Route = createFileRoute('/vehicles')({
   validateSearch: (s: Record<string, unknown>): { category: VehiclePageKind; from: string; to: string; ton?: TonnageBand } => ({ category: s['category'] === 'cars' || s['category'] === 'returns' ? s['category'] : 'goods', from: typeof s['from'] === 'string' ? s['from'].slice(0,80) : '', to: typeof s['to'] === 'string' ? s['to'].slice(0,80) : '', ...(isTonnageBand(s['ton']) ? { ton: s['ton'] } : {}) }),
@@ -72,7 +73,7 @@ function Vehicles() {
   const rows = local ? withinLocalRadius(matched, from, nearTowns) : matched;
   const display = vehicleDisplay(paid, isPending, isError, rows.length);
   const road = useRoute(from, search.to, Boolean(from.trim() && search.to.trim()));
-  return <div className="space-y-3 p-4"><h2 className="text-xl font-bold">{search.category === 'cars' ? 'స్థానిక కార్ల బుకింగ్ · Local cars booking' : search.category === 'returns' ? 'తిరిగి & ముందస్తు సరకు వాహనాలు · Return & advance goods' : 'స్థానిక సరకు వాహన బుకింగ్ · Local goods booking'}</h2>
+  return <div className="space-y-3 p-4"><h2 className="text-xl font-bold">{search.category === 'cars' ? 'స్థానిక కార్ల బుకింగ్ · Local cars booking' : search.category === 'returns' ? 'తిరిగి & ముందస్తు సరకు వాహనాలు · Return & advance goods' : 'స్థానిక సరకు వాహన బుకింగ్ · Local goods booking'}</h2><VehicleOwnersVideo />
     {(search.from || search.to) && <p>{search.from} → {search.to}</p>}
     {road.isFetching && !road.data && <p role="status" className="text-sm">మ్యాప్ వస్తోంది · Loading map…</p>}
     {road.data && <div className="flex flex-col gap-2"><RouteSummary route={road.data} /><RouteMapView route={road.data} /></div>}

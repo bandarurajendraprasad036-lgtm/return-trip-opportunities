@@ -29,6 +29,8 @@ import { usePrime99 } from '@/lib/prime99';
 import { AdminSaveAskedNumber } from '@/components/AdminSaveAskedNumber';
 import { ADMIN_CHAT_WARNING, WRONG_QUESTION_REPLY, isWrongQuestion } from '@/lib/wrong-question';
 import { PeerTripLink } from '@/components/LiveTracking';
+import { pickPhoneContact } from '@/components/GiveNumberForm';
+import { ADMIN_ASK_PLACEHOLDER, adminAskNote, readAdminAsk } from '@/lib/admin-ask';
 
 function detectTargetLangFromLocation(loc: string): { code: string; label: string } {
   const l = loc.toLowerCase();
@@ -92,6 +94,17 @@ export function DashboardChat({ userId, postId }: { userId: string; postId?: str
       return result.data;
     },
   });
+
+  // A member's chat with the admin is for sending the number they were asked for: a fixed note, and the + button
+  // opens only the phone's contacts (never the gallery).
+  const numberChat = !!adminId && userId === adminId && !me?.isAdmin;
+  const [askLabel] = useState(readAdminAsk);
+  const pickContact = async () => {
+    const picked = await pickPhoneContact();
+    if (picked === 'unsupported') { toast.info('ఈ ఫోన్‌లో కాంటాక్ట్స్ తెరవడం కుదరదు. పేరు, నంబర్ ఇక్కడే టైప్ చేయండి'); return; }
+    if (!picked) return;
+    setText(current => [current.trim(), [picked.name, picked.phone].filter(Boolean).join(' - ')].filter(Boolean).join('\n').slice(0, 1000));
+  };
 
   const { data: chatAllowed } = useQuery({
     queryKey: ['chat-allowed', me?.id, userId, postId],
@@ -468,7 +481,7 @@ export function DashboardChat({ userId, postId }: { userId: string; postId?: str
             disabled={busy || !chatAllowed || (userId !== adminId && contactAllowed !== true)}
           />
         )}
-        <input
+        {!numberChat && <input
           ref={fileInput}
           type="file"
           accept="image/jpeg,image/png,image/webp"
@@ -483,7 +496,8 @@ export function DashboardChat({ userId, postId }: { userId: string; postId?: str
             setImage(file || null);
             setSendError('');
           }}
-        />
+        />}
+        {numberChat && <p className="text-pretty rounded-md bg-muted px-3 py-2 text-sm font-bold leading-relaxed">{adminAskNote(askLabel)}</p>}
         {image && (
           <div className="flex items-center gap-2 text-sm">
             <span className="min-w-0 flex-1 truncate">{image.name}</span>
@@ -506,10 +520,10 @@ export function DashboardChat({ userId, postId }: { userId: string; postId?: str
             type="button"
             variant="outline"
             size="icon"
-            aria-label="ఫోటో లేదా స్క్రీన్ షాట్ జత చేయండి"
-            title="ఫోటో లేదా స్క్రీన్ షాట్ జత చేయండి"
+            aria-label={numberChat ? 'ఫోన్ కాంటాక్ట్స్ నుండి నంబర్ ఎంచుకోండి' : 'ఫోటో లేదా స్క్రీన్ షాట్ జత చేయండి'}
+            title={numberChat ? 'ఫోన్ కాంటాక్ట్స్ నుండి నంబర్ ఎంచుకోండి' : 'ఫోటో లేదా స్క్రీన్ షాట్ జత చేయండి'}
             disabled={busy || !chatAllowed}
-            onClick={() => fileInput.current?.click()}
+            onClick={() => { if (numberChat) void pickContact(); else fileInput.current?.click(); }}
           >
             <Plus />
           </Button>
@@ -517,8 +531,8 @@ export function DashboardChat({ userId, postId }: { userId: string; postId?: str
             value={text}
             onChange={(e) => setText(e.target.value)}
             maxLength={1000}
-            placeholder={hasMultiLang749 && targetLang.code !== 'te' && userId !== adminId ? `తెలుగులో రాయండి (${targetLang.label} లో వెళ్తుంది)` : "సందేశం రాయండి"}
-            className="h-12 min-w-0 text-base"
+            placeholder={numberChat ? ADMIN_ASK_PLACEHOLDER : hasMultiLang749 && targetLang.code !== 'te' && userId !== adminId ? `తెలుగులో రాయండి (${targetLang.label} లో వెళ్తుంది)` : "సందేశం రాయండి"}
+            className="h-12 min-w-0 text-base placeholder:font-light"
             disabled={busy || !chatAllowed}
           />
           <Button

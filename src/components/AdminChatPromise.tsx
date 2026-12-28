@@ -5,9 +5,10 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { useMe } from '@/lib/session';
 import { ADMIN_CHAT_PROMISE } from '@/lib/wrong-question';
+import { rememberAdminAsk } from '@/lib/admin-ask';
 
 /** Always shown under the requested-numbers box, whether or not numbers were found. */
-export function AdminChatPromise() {
+export function AdminChatPromise({ label = '' }: { label?: string }) {
   const { data: me } = useMe();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -15,6 +16,7 @@ export function AdminChatPromise() {
   const open = async () => {
     if (busy) return;
     if (!me) { await navigate({ to: '/auth' }); return; }
+    rememberAdminAsk(label);
     setBusy(true);
     try {
       const admin = await supabase.rpc('support_admin_id');

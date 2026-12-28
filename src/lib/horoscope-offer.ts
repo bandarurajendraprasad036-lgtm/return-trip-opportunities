@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
-import { supabase } from '@/integrations/supabase/client';
 
 export const HOROSCOPE_OFFER_KEY = 'horoscope_offer';
 /** The official Authkey number: 24/7 automatic AI horoscope and menu replies. */
@@ -41,13 +40,13 @@ export function parseOffer(value: string | null | undefined): HoroscopeOffer {
   try { return offerSchema.parse(JSON.parse(value ?? '{}')); } catch { return DEFAULT_OFFER; }
 }
 
+/** Read through the server: visitors cannot read this app_settings key themselves. */
 export function useHoroscopeOffer() {
   return useQuery({
     queryKey: ['horoscope-offer'],
     queryFn: async () => {
-      const r = await supabase.from('app_settings').select('value').eq('key', HOROSCOPE_OFFER_KEY).maybeSingle();
-      if (r.error) throw r.error;
-      return parseOffer(r.data?.value);
+      const { getHoroscopeOffer } = await import('@/lib/horoscope.functions');
+      return offerSchema.parse(await getHoroscopeOffer());
     },
     staleTime: 60_000,
   });
