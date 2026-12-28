@@ -7,8 +7,9 @@ import { Label } from '@/components/ui/label';
 import { listPendingLeads, type PendingLead } from '@/lib/admin-leads.functions';
 import { useMe } from '@/lib/session';
 
-type Filter = 'all' | 'pending';
+type Filter = 'all' | 'pending' | 'whatsapp';
 const FOLLOW_UP = 'నమస్కారం 🙏 గాయత్రి వన్ నుండి. మీ ప్లాన్ ఇంకా యాక్టివ్ కాలేదు. పేమెంట్‌లో ఏమైనా ఇబ్బంది ఉంటే చెప్పండి, మేము సహాయం చేస్తాం.';
+const JOIN_FOLLOW_UP = 'నమస్కారం 🙏 గాయత్రి వన్ నుండి. WhatsApp లో రిజిస్టర్ అయినందుకు ధన్యవాదాలు. యాప్‌లో పూర్తి సేవల కోసం gayatrione.com లో మీ నంబర్‌తో లాగిన్ అవ్వండి.';
 
 const digits = (phone: string) => phone.replace(/\D/g, '').slice(-10);
 
@@ -22,10 +23,11 @@ export function AdminPendingLeads() {
 
   const shown = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return (leads.data ?? []).filter(lead => (filter === 'all' || lead.payment === 'pending')
+    return (leads.data ?? []).filter(lead => (filter === 'all' || (filter === 'pending' ? lead.payment === 'pending' : lead.whatsappOnly))
       && (!term || `${lead.name} ${lead.phone} ${lead.place}`.toLowerCase().includes(term)));
   }, [leads.data, filter, search]);
   const pendingCount = (leads.data ?? []).filter(lead => lead.payment === 'pending').length;
+  const whatsappCount = (leads.data ?? []).filter(lead => lead.whatsappOnly).length;
 
   if (!me?.isAdmin) return null;
   return <section aria-labelledby={`${id}-title`} className="flex flex-col gap-3">
@@ -35,10 +37,11 @@ export function AdminPendingLeads() {
         <RefreshCw className={leads.isFetching ? 'animate-spin' : ''} aria-hidden="true" />
       </Button>
     </div>
-    <p className="text-pretty text-sm leading-relaxed text-muted-foreground">లాగిన్ అయి కూడా ప్లాన్ కొనకుండా ఆగిపోయిన వారు (కొత్తవారు ముందు). వాట్సాప్‌లో ఒక్క టచ్‌తో ఫాలో-అప్ చేయండి.</p>
+    <p className="text-pretty text-sm leading-relaxed text-muted-foreground">లాగిన్ అయి కూడా ప్లాన్ కొనకుండా ఆగిపోయిన వారు, మరియు WhatsApp లో రిజిస్టర్ అయి యాప్‌లో చేరని వారు (కొత్తవారు ముందు). వాట్సాప్‌లో ఒక్క టచ్‌తో ఫాలో-అప్ చేయండి.</p>
     <div className="flex flex-wrap gap-2" role="group" aria-label="ఫిల్టర్">
       <Button type="button" size="sm" className="min-h-11" variant={filter === 'all' ? 'default' : 'outline'} aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>అందరూ</Button>
       <Button type="button" size="sm" className="min-h-11" variant={filter === 'pending' ? 'default' : 'outline'} aria-pressed={filter === 'pending'} onClick={() => setFilter('pending')}>పేమెంట్ పెండింగ్ ({pendingCount})</Button>
+      <Button type="button" size="sm" className="min-h-11" variant={filter === 'whatsapp' ? 'default' : 'outline'} aria-pressed={filter === 'whatsapp'} onClick={() => setFilter('whatsapp')}>WhatsApp లో మాత్రమే ({whatsappCount})</Button>
     </div>
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={`${id}-search`}>పేరు / నంబర్ / ఊరు వెతకండి</Label>
@@ -60,10 +63,11 @@ function LeadRow({ lead }: { lead: PendingLead }) {
       {lead.payment && <span className={`ml-1 rounded-full px-2 py-0.5 text-xs font-bold ${lead.payment === 'pending' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
         {lead.payment === 'pending' ? 'పేమెంట్ పెండింగ్' : 'పేమెంట్ తిరస్కరించారు'}{lead.paymentAmount ? ` ₹${lead.paymentAmount}` : ''}
       </span>}
-      <span className="block text-xs text-muted-foreground">చేరారు: {new Date(lead.joinedAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>
+      {lead.whatsappOnly && <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-xs font-bold">యాప్ అకౌంట్ లేదు</span>}
+      {lead.joinedAt && <span className="block text-xs text-muted-foreground">చేరారు: {new Date(lead.joinedAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</span>}
     </span>
     {dial && <span className="flex gap-1">
-      <Button asChild size="sm" variant="outline" className="min-h-11"><a href={`https://wa.me/91${phone}?text=${encodeURIComponent(FOLLOW_UP)}`} target="_blank" rel="noopener noreferrer"><MessageSquare aria-hidden="true" />WhatsApp</a></Button>
+      <Button asChild size="sm" variant="outline" className="min-h-11"><a href={`https://wa.me/91${phone}?text=${encodeURIComponent(lead.whatsappOnly ? JOIN_FOLLOW_UP : FOLLOW_UP)}`} target="_blank" rel="noopener noreferrer"><MessageSquare aria-hidden="true" />WhatsApp</a></Button>
       <Button asChild size="sm" variant="outline" className="min-h-11"><a href={`tel:+91${phone}`}><Phone aria-hidden="true" />Call</a></Button>
     </span>}
   </li>;

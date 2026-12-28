@@ -9,6 +9,8 @@ export type PendingLead = {
   id: string; name: string; phone: string; place: string; joinedAt: string;
   /** A payment was submitted and is still waiting for the admin, or was rejected. */
   payment: 'pending' | 'rejected' | null; paymentAmount: number | null;
+  /** Registered on WhatsApp but has no app account yet. */
+  whatsappOnly: boolean;
 };
 
 /**
@@ -45,13 +47,26 @@ export const listPendingLeads = createServerFn({ method: 'POST' })
     const latest = new Map<string, { status: string; amount: number }>();
     for (const row of (payments.data ?? []) as { user_id: string; status: string; amount: number }[]) if (!latest.has(row.user_id)) latest.set(row.user_id, row);
 
-    return unpaid.map(person => {
+    const memberLeads: PendingLead[] = unpaid.map(person => {
       const payment = latest.get(person.id as string);
       return {
         id: person.id as string, name: (person.full_name as string)?.trim() || '—', phone: (person.phone as string) ?? '',
         place: (person.location as string) ?? '', joinedAt: person.created_at as string,
         payment: payment?.status === 'pending' ? 'pending' : payment?.status === 'rejected' ? 'rejected' : null,
-        paymentAmount: payment?.amount ?? null,
+        paymentAmount: payment?.amount ?? null, whatsappOnly: false,
       };
     });
+
+    // People who registered on WhatsApp (7995799088) but never made an app account are leads too.
+    const known = new Set((members.data ?? []).map(row => String(row.phone ?? '').replace(/\D/g, '').slice(-10)));
+    const onboarding = await db.from('whatsapp_onboarding').select('phone,town,work,menu_choice,started_at,registered_at')
+      .is('user_id', null).order('started_at', { ascending: false }).limit(RECENT_MEMBERS);
+    const whatsappOnly: PendingLead[] = ((onboarding.data ?? []) as { phone: string; town: string | null; work: string | null; started_at: string | null; registered_at: string | null }[])
+      .filter(row => !known.has(String(row.phone).replace(/\D/g, '').slice(-10)))
+      .map(row => ({
+        id: `wa-${row.phone}`, name: row.work?.trim() ? `WhatsApp · ${row.work.trim()}` : 'WhatsApp లో మాత్రమే', phone: row.phone, place: row.town ?? '',
+        joinedAt: row.registered_at ?? row.started_at ?? '', payment: null, paymentAmount: null, whatsappOnly: true,
+      }));
+
+    return [...memberLeads, ...whatsappOnly].sort((a, b) => Date.parse(b.joinedAt || '0') - Date.parse(a.joinedAt || '0'));
   });
