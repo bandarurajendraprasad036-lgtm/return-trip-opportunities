@@ -4650,6 +4650,27 @@ export type Database = {
           source: string
         }[]
       }
+      list_area_bell_board_near: {
+        Args: { _area: string; _lat?: number; _lng?: number; _section: string }
+        Returns: {
+          area: string
+          id: string
+          need: string
+          source: string
+        }[]
+      }
+      update_own_post: {
+        Args: { _changes: Json; _post: string }
+        Returns: undefined
+      }
+      close_own_post: {
+        Args: { _post: string }
+        Returns: undefined
+      }
+      delete_own_post: {
+        Args: { _post: string }
+        Returns: string
+      }
       list_chat_messages: {
         Args: { _other?: string; _post?: string }
         Returns: {
@@ -4745,6 +4766,21 @@ export type Database = {
       }
       list_vehicle_bell_contacts: {
         Args: { _area?: string; _section: string }
+        Returns: {
+          area: string
+          full_name: string
+          id: string
+          need: string
+          own: boolean
+          phone: string
+          photo: string
+          trip_date: string | null
+          rang_at: string
+          shown: boolean
+        }[]
+      }
+      list_vehicle_bell_contacts_near: {
+        Args: { _area?: string; _lat?: number; _lng?: number; _section: string }
         Returns: {
           area: string
           full_name: string

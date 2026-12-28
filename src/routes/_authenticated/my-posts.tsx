@@ -45,8 +45,8 @@ function MyPosts() {
   const shown = list ? data.filter(p => postInList(p, list)) : data;
   const refresh = () => qc.invalidateQueries();
   const close = async (id: string) => {
-    const post = data.find(post => post.id === id);
-    const result = await supabase.from("posts").update({ status: "closed" }).eq("id", id).eq('user_id',me?.id ?? '');
+    // Members have no direct update right on posts; close_own_post checks ownership on the server.
+    const result = await supabase.rpc('close_own_post', { _post: id });
     if (result.error) { toast.error('ముగింపు నమోదు కాలేదు'); return; }
     toast.success('ప్రకటన మూసివేశారు');
     refresh();
@@ -64,7 +64,11 @@ function MyPosts() {
         </Button>
       </div>
       <h2 className="text-2xl font-bold">{list ? <>{DASHBOARD_LIST_LABELS[list]} <span translate="no">({shown.length})</span></> : <>నా పోస్ట్‌లు <span className="text-base font-normal text-muted-foreground">My posts</span></>}</h2>
-      {list && <Button asChild variant="outline"><Link to="/my-posts" search={{}}>నా అన్ని పోస్ట్‌లు</Link></Button>}
+      <p className="text-pretty text-sm leading-relaxed text-muted-foreground">వాహన, సర్వీస్ పోస్టులు 3 రోజుల (72 గంటల) తర్వాత, జాబ్ పోస్టులు 60 రోజుల తర్వాత ఆటోమేటిక్‌గా ఆగిపోతాయి. ప్రతి పోస్ట్ కింద ఎడిట్ / డిలీట్ చేయవచ్చు.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild className="min-h-11"><Link to="/post/new">కొత్త పోస్ట్ (Add)</Link></Button>
+        {list && <Button asChild variant="outline" className="min-h-11"><Link to="/my-posts" search={{}}>నా అన్ని పోస్ట్‌లు</Link></Button>}
+      </div>
       {list && data.length > 0 && shown.length === 0 && <p className="rounded-xl border border-dashed bg-card p-6 text-center text-muted-foreground">ఈ జాబితాలో మీ ప్రకటనలు లేవు</p>}
       {data.length === 0 && (
         <div className="rounded-xl border border-dashed bg-card p-8 text-center text-muted-foreground">
