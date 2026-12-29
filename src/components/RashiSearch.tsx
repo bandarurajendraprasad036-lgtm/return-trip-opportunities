@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Loader2, MessageCircle, Search } from 'lucide-react';
+import { CheckCircle2, Loader2, MessageCircle, Search, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -56,20 +56,24 @@ export function RashiSearch() {
 function RashiSendDialog({ rashi, onClose }: { rashi: number; onClose: () => void }) {
   const language = useLanguage();
   const [phone, setPhone] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(0);
   const [error, setError] = useState('');
   const [sentTo, setSentTo] = useState('');
   const label = rashiLabel(rashi);
+  const busy = sending > 0;
+  const shareLink = `https://wa.me/?text=${encodeURIComponent(`🔔 ${label} 2027 రాశి ఫలాలు (ఆదాయం, వ్యయం, పని, కుటుంబం, మంచి నెలలు) ఉచితంగా చూడండి 👉 https://gayatrione.com`)}`;
 
+  // Unlimited: the button never locks, so the same rashi can go to the same or another number again at once.
   const send = async () => {
     const mobile = indianMobile(phone);
     if (!mobile) { setError('6, 7, 8 లేదా 9 తో మొదలయ్యే 10 అంకెల WhatsApp నంబర్ ఇవ్వండి'); return; }
     setError('');
-    setBusy(true);
+    setSending(count => count + 1);
     try { await sendRashiForecast({ data: { rashi, phone: mobile, language } }); setSentTo(mobile); }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'పంపలేకపోయాం, మళ్ళీ ప్రయత్నించండి'); }
-    finally { setBusy(false); }
+    finally { setSending(count => count - 1); }
   };
+  const sendAnother = () => { setSentTo(''); setPhone(''); setError(''); };
 
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
     <DialogContent className="flex max-w-[calc(100%-1.5rem)] flex-col gap-4 p-4 sm:max-w-md">
@@ -77,7 +81,11 @@ function RashiSendDialog({ rashi, onClose }: { rashi: number; onClose: () => voi
       {sentTo ? <div role="status" className="flex flex-col items-center gap-3 py-4 text-center">
           <CheckCircle2 className="size-12 text-success" aria-hidden="true" />
           <DialogDescription className="text-pretty text-base font-bold leading-relaxed">మీ {label} 2027 పూర్తి డీటెయిల్స్ {sentTo} WhatsApp కు పంపాం!</DialogDescription>
-          <Button type="button" className="min-h-12 w-full" onClick={onClose}>సరే</Button>
+          <Button type="button" className="min-h-12 w-full font-extrabold" onClick={sendAnother}>మరో నంబర్‌కు పంపండి</Button>
+          <Button asChild variant="outline" className="min-h-12 w-full font-extrabold">
+            <a href={shareLink} target="_blank" rel="noopener noreferrer"><Share2 aria-hidden="true" />WhatsApp లో షేర్ చేయండి</a>
+          </Button>
+          <Button type="button" variant="ghost" className="min-h-11 w-full" onClick={onClose}>సరే</Button>
         </div>
         : <div className="flex flex-col gap-4">
           <DialogDescription className="text-pretty text-[15px] leading-relaxed text-foreground">
@@ -95,7 +103,7 @@ function RashiSendDialog({ rashi, onClose }: { rashi: number; onClose: () => voi
             <Input id="rashi-phone" type="tel" inputMode="numeric" value={phone} onChange={event => setPhone(event.target.value)} maxLength={14} autoComplete="tel-national" className="min-h-11" required />
           </div>
           {error && <p role="alert" className="text-sm font-bold text-destructive">{error}</p>}
-          <Button type="submit" variant="outline" disabled={busy} className="min-h-12 font-extrabold">
+          <Button type="submit" variant="outline" aria-busy={busy} className="min-h-12 font-extrabold">
             {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}{busy ? 'పంపుతున్నాం…' : 'వారి WhatsApp కు పంపండి'}
           </Button>
         </form>

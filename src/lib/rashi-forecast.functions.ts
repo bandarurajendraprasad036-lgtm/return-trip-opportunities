@@ -3,15 +3,13 @@ import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { indianMobile } from '@/lib/horoscope-offer';
 
-const PER_PHONE_PER_DAY = 3;
-const SITE_PER_HOUR = 300;
 /** A message the app starts must be an approved template, whose text variable is one line of about 900 characters. */
 const TEMPLATE_TEXT_MAX = 880;
 
 /**
  * Home search bar, "someone else's number": the chosen rashi's 2027 phalalu to that WhatsApp number. (For their own
- * number the member taps the WhatsApp button instead, and the full forecast comes back in that chat.) Open to guests,
- * so it is rate-limited per number and site-wide, and never sent to a number that opted out.
+ * number the member taps the WhatsApp button instead, and the full forecast comes back in that chat.) Unlimited sends;
+ * never sent to a number that opted out.
  */
 export const sendRashiForecast = createServerFn({ method: 'POST' })
   .inputValidator((input: unknown) => z.object({ rashi: z.number().int().min(0).max(11), phone: z.string().max(20), language: z.string().regex(/^[a-z]{2}$/).default('te') }).parse(input))
@@ -19,13 +17,12 @@ export const sendRashiForecast = createServerFn({ method: 'POST' })
     const phone = indianMobile(data.phone);
     if (!phone) throw new Error('6, 7, 8 లేదా 9 తో మొదలయ్యే 10 అంకెల WhatsApp నంబర్ ఇవ్వండి · Enter a valid 10-digit WhatsApp number');
     const db = (await import('@/integrations/supabase/client.server')).supabaseAdmin as unknown as SupabaseClient;
-    const { RASHI_YEAR, rashiForecast, rashiLabel, rashiSendsToday } = await import('../../api/_rashi');
+    const { RASHI_YEAR, rashiForecast, rashiLabel } = await import('../../api/_rashi');
 
+    // No daily or hourly cap (owner's choice): anyone, including the admin, may send any rashi to any number again
+    // and again. A number that replied STOP is still never messaged.
     const optedOut = await db.from('whatsapp_opt_outs').select('phone').eq('phone', phone).maybeSingle();
     if (optedOut.data) throw new Error('ఈ నంబర్ WhatsApp మెసేజ్‌లు వద్దని చెప్పింది · This number has opted out');
-    if (await rashiSendsToday(db, phone).catch(() => Infinity) >= PER_PHONE_PER_DAY) throw new Error('ఈ నంబర్‌కు ఈరోజు రాశి ఫలాలు పూర్తయ్యాయి. రేపు మళ్ళీ · Daily limit reached');
-    const hour = await db.from('rashi_forecast_sends').select('id', { count: 'exact', head: true }).gt('created_at', new Date(Date.now() - 3_600_000).toISOString());
-    if (hour.error || (hour.count ?? 0) >= SITE_PER_HOUR) throw new Error('ఇప్పుడు చాలా మంది అడుగుతున్నారు. కొద్దిసేపటి తర్వాత · Busy, try again soon');
 
     const language = data.language === 'te' ? 'te' : 'en';
     let forecast: string;
