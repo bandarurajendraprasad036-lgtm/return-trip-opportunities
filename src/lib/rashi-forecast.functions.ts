@@ -42,7 +42,7 @@ export const sendRashiForecast = createServerFn({ method: 'POST' })
     await db.from('rashi_forecast_sends').insert({ phone, rashi: data.rashi, ok: sent.ok });
     if (!sent.ok) {
       console.error('[rashi] WhatsApp not sent', sent.error);
-      throw new Error('WhatsApp కు పంపలేకపోయాం. కొద్దిసేపటి తర్వాత మళ్ళీ ప్రయత్నించండి · Could not send to WhatsApp');
+      throw new Error('ఇప్పుడు ఆటోమేటిక్‌గా పంపలేకపోయాం. కింది ఆకుపచ్చ బటన్‌తో మీ WhatsApp నుండి నేరుగా ఉచితంగా పంపండి · Could not send automatically');
     }
     return { rashi: label, phone };
   });

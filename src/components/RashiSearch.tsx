@@ -61,7 +61,11 @@ function RashiSendDialog({ rashi, onClose }: { rashi: number; onClose: () => voi
   const [sentTo, setSentTo] = useState('');
   const label = rashiLabel(rashi);
   const busy = sending > 0;
-  const shareLink = `https://wa.me/?text=${encodeURIComponent(`🔔 ${label} 2027 రాశి ఫలాలు (ఆదాయం, వ్యయం, పని, కుటుంబం, మంచి నెలలు) ఉచితంగా చూడండి 👉 https://gayatrione.com`)}`;
+  const shareText = encodeURIComponent(`🔔 ${label} 2027 రాశి ఫలాలు (ఆదాయం, వ్యయం, పని, కుటుంబం, మంచి నెలలు) ఉచితంగా చూడండి 👉 https://gayatrione.com`);
+  // Shared from the visitor's own WhatsApp: free, unlimited, and works even when the Authkey balance is empty.
+  const shareLink = `https://wa.me/?text=${shareText}`;
+  const typedMobile = indianMobile(phone);
+  const directLink = typedMobile ? `https://wa.me/91${typedMobile}?text=${shareText}` : shareLink;
 
   // Unlimited: the button never locks, so the same rashi can go to the same or another number again at once.
   const send = async () => {
@@ -102,11 +106,19 @@ function RashiSendDialog({ rashi, onClose }: { rashi: number; onClose: () => voi
             <Label htmlFor="rashi-phone">వారి 10 అంకెల WhatsApp నంబర్</Label>
             <Input id="rashi-phone" type="tel" inputMode="numeric" value={phone} onChange={event => setPhone(event.target.value)} maxLength={14} autoComplete="tel-national" className="min-h-11" required />
           </div>
-          {error && <p role="alert" className="text-sm font-bold text-destructive">{error}</p>}
+          {error && <div role="alert" className="flex flex-col gap-2">
+            <p className="text-sm font-bold text-destructive">{error}</p>
+            <Button asChild className="min-h-12 bg-success font-extrabold text-success-foreground hover:bg-success/90">
+              <a href={directLink} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden="true" />మీ WhatsApp నుండి నేరుగా పంపండి</a>
+            </Button>
+          </div>}
           <Button type="submit" variant="outline" aria-busy={busy} className="min-h-12 font-extrabold">
             {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}{busy ? 'పంపుతున్నాం…' : 'వారి WhatsApp కు పంపండి'}
           </Button>
         </form>
+        <Button asChild variant="ghost" className="min-h-12 font-extrabold">
+          <a href={shareLink} target="_blank" rel="noopener noreferrer"><Share2 aria-hidden="true" />WhatsApp లో ఎంత మందికైనా షేర్ చేయండి</a>
+        </Button>
         </div>}
     </DialogContent>
   </Dialog>;
