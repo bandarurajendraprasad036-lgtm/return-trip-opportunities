@@ -9,7 +9,7 @@ import mataIvory from "@/assets/gayatri-bell-ivory-daily.jpg";
 import { dailyDevotionalIndex, devotionalFallback, indianDay } from "@/lib/daily-devotional";
 import { DesignFooter } from "@/components/DesignFooter";
 import { SharingImage } from "@/components/SharingImage";
-import { AssistantPill, BiodataPill, WhatsAppPill } from "@/components/HeroSideButtons";
+import { BiodataPill } from "@/components/HeroSideButtons";
 import { HoroscopeButton } from "@/components/HoroscopeDialog";
 import { HomeQuickTiles } from "@/components/HomeQuickTiles";
 import { RashiSearch } from "@/components/RashiSearch";
@@ -79,10 +79,9 @@ function Index() {
                 <Link to="/admin">నిర్వాహకులు</Link>
               </Button>
             )}
-            <SafeSection name="admin-chat"><AssistantPill /></SafeSection>
           </div>
+          {/* One chat button only: "మాతో చాట్ చేయండి" under the bell (BellJoin). */}
           <div className="absolute right-0 top-14 z-10 flex max-w-[36%] flex-col items-end gap-2">
-            <WhatsAppPill />
             <SafeSection name="horoscope"><HoroscopeButton /></SafeSection>
           </div>
           <div className="relative z-20 flex justify-center"><LanguageButton className="rounded-xl px-4 text-sm font-bold" /></div>

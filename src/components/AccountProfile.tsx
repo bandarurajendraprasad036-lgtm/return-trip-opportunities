@@ -38,7 +38,6 @@ import { ProfilePhotoBox } from '@/components/ProfilePhotoBox';
 import { PublicPlaceBox } from '@/components/PublicPlaceBox';
 import { AadhaarBox } from '@/components/AadhaarBox';
 import { PrivacyToggles } from '@/components/PrivacyToggles';
-import { AdminChatButton } from '@/components/AdminChatButton';
 import { AdminProfileEditor } from '@/components/AdminProfileEditor';
 import { ProfileVehicleExtras } from '@/components/ProfileVehicleExtras';
 import { SavedVehicleRoutes } from '@/components/SavedVehicleRoutes';
@@ -594,9 +593,6 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
         {(vehicleProfile || kind === 'business') && <SavedVehicleRoutes owner={vehicleProfile && role !== 'driver'} />}
         <AadhaarBox />
         <PrivacyToggles />
-        <div data-subscription-exempt>
-          <AdminChatButton />
-        </div>
       </section>
       {!completionOnly && <MyDirectoryListings />}
       {!completionOnly && <ProviderContacts />}

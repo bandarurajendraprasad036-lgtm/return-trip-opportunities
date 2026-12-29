@@ -10,7 +10,6 @@ import { MessagePhoneNotices } from "@/components/AppHelpers";
 import { DesignFooter } from "@/components/DesignFooter";
 import { ResponsibilityNotice } from "@/components/ResponsibilityNotice";
 import { LanguageButton } from '@/components/LanguageButton';
-import { AdminChatButton } from '@/components/AdminChatButton';
 import { translateText, useLanguage } from '@/lib/language';
 
 export function AppShell({ children, hideTopActions = false }: { children: ReactNode; hideTopActions?: boolean }) {
@@ -76,7 +75,7 @@ export function AppShell({ children, hideTopActions = false }: { children: React
         </Link>
         <div className="flex shrink-0 items-center gap-1"><LanguageButton />{!hideTopActions && <Button asChild variant="outline" size="icon" aria-label={aboutLabel} title={aboutLabel}><Link to="/about"><Info className="size-5" /></Link></Button>}{me && <Button asChild data-subscription-exempt variant="outline" size="icon" className="relative" aria-label="నా పేజీలో తెలియజేతలు">{me.isAdmin ? <Link to="/" hash="admin-notices"><Bell className="size-5" /><ClientOnly>{unread > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-primary px-1 text-xs text-primary-foreground">{unread}</span>}</ClientOnly></Link> : <Link to="/dashboard" search={{ view: 'notifications' }}><Bell className="size-5" /><ClientOnly>{unread > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-primary px-1 text-xs text-primary-foreground">{unread}</span>}</ClientOnly></Link>}</Button>}</div>
       </header>
-      <main className="flex-1 pb-24">{location.pathname === '/dashboard' && !location.searchStr.includes('view=chat') && <div className="px-4 pt-4"><AdminChatButton /></div>}{children}<ResponsibilityNotice /><DesignFooter /></main>
+      <main className="flex-1 pb-24">{children}<ResponsibilityNotice /><DesignFooter /></main>
       {me && <MessagePhoneNotices userId={me.id} />}
       <nav className="fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-md border-t bg-card">
         <Link to="/" className={tab} activeProps={active}>

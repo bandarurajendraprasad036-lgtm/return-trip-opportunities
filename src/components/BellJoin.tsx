@@ -240,7 +240,7 @@ export function BellJoin({ children, redirectTo, voiceSignup = false, autoRing =
     </Button>
     <BlockedNotificationsGuide open={blockedGuide} onOpenChange={closeGuide} onAllowed={() => void activate()} />
     {/* The "LIVE ON · 9:00 AM – 8:30 PM" badge is hidden; the bell's sound hours still apply (lib/bell). */}
-    {!me && !meLoading && loginConfig.enable_whatsapp_member_login && <WhatsAppMemberLogin />}
+    {!meLoading && <WhatsAppMemberLogin mode={!me && loginConfig.enable_whatsapp_member_login ? 'login' : 'chat'} />}
     {voiceSignup
       ? <h2 className="bell-title text-balance px-3 py-1 text-center font-extrabold text-gold">ఏది కావాలన్నా నన్ను అడుగు</h2>
       : <p className="text-center text-2xl font-extrabold text-gold">ఏది కావాలన్నా గంట కొట్టు</p>}

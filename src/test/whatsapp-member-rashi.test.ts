@@ -33,7 +33,23 @@ describe('one-tap WhatsApp member login', () => {
   it('hides the LIVE ON badge under the bell and shows the WhatsApp button to signed-out visitors', () => {
     const bell = readFileSync('src/components/BellJoin.tsx', 'utf8');
     expect(bell).not.toContain('<BellLiveBadge />');
-    expect(bell).toContain('{!me && !meLoading && loginConfig.enable_whatsapp_member_login && <WhatsAppMemberLogin />}');
+    expect(bell).toContain("{!meLoading && <WhatsAppMemberLogin mode={!me && loginConfig.enable_whatsapp_member_login ? 'login' : 'chat'} />}");
+  });
+
+  it('the home page has one chat button: no separate Chat with Admin or WhatsApp pills', () => {
+    const home = readFileSync('src/routes/index.tsx', 'utf8');
+    expect(home).not.toContain('<AssistantPill');
+    expect(home).not.toContain('<WhatsAppPill');
+    const button = readFileSync('src/components/WhatsAppMemberLogin.tsx', 'utf8');
+    expect(button).toContain('మాతో చాట్ చేయండి');
+    expect(button).toContain("(WhatsApp లో &apos;Hi&apos; పంపండి)");
+  });
+
+  it('the 2027 rashi search glows until it is first touched, remembered on the device', () => {
+    const search = readFileSync('src/components/RashiSearch.tsx', 'utf8');
+    expect(search).toContain("glowing ? 'rashi-glow' : ''");
+    expect(search).toContain('onPointerDown={stopGlow} onFocusCapture={stopGlow}');
+    expect(search).toContain("localStorage.setItem(GLOW_SEEN_KEY, '1')");
   });
 });
 
@@ -43,6 +59,9 @@ describe('2027 rashi phalalu on WhatsApp', () => {
     expect(parseRashiRequest(rashiRequestText(8))).toBe(8);
     expect(parseRashiRequest('2027 dhanu rasi phalalu')).toBe(8);
     expect(parseRashiRequest('2027 మకర రాశి ఫలితాలు')).toBe(9);
+    expect(parseRashiRequest('2027 తులా రాశి ఫలాలు కావాలి')).toBe(6);
+    expect(parseRashiRequest('తుల రాశి ఫలాలు కావాలి')).toBe(6);
+    expect(parseRashiRequest('Simha rasi phalalu')).toBe(4);
   });
 
   it('ignores ordinary messages', () => {

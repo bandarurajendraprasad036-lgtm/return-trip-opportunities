@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CheckCircle2, Loader2, MessageCircle, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,11 +9,23 @@ import { RASHI_LABELS, findRashi, rashiLabel, rashiRequestText } from '@/lib/ras
 import { sendRashiForecast } from '@/lib/rashi-forecast.functions';
 import { useLanguage } from '@/lib/language';
 
+const GLOW_SEEN_KEY = 'gayatri-rashi-search-touched';
+
 /** Home: "which rashi does well in 2027?" → the chosen rashi's 2027 phalalu on the WhatsApp number given. */
 export function RashiSearch() {
   const [query, setQuery] = useState('');
   const [rashi, setRashi] = useState<number | null>(null);
   const [notFound, setNotFound] = useState(false);
+  // Glows until the first touch on this device. Read after mount so the server render and the first paint agree.
+  const [glowing, setGlowing] = useState(false);
+  useEffect(() => {
+    try { setGlowing(localStorage.getItem(GLOW_SEEN_KEY) !== '1'); } catch { setGlowing(true); }
+  }, []);
+  const stopGlow = () => {
+    if (!glowing) return;
+    setGlowing(false);
+    try { localStorage.setItem(GLOW_SEEN_KEY, '1'); } catch { /* private mode: it just glows again next visit */ }
+  };
 
   const search = () => {
     const found = findRashi(query);
@@ -22,13 +34,14 @@ export function RashiSearch() {
   };
 
   return <div className="flex flex-col gap-2">
-    <form role="search" className="flex items-center gap-2 rounded-full border-2 border-gold bg-card p-1 pl-4"
+    <form role="search" className={`rashi-box flex items-center gap-2 rounded-full border-2 p-1 pl-4 ${glowing ? 'rashi-glow' : ''}`}
+      onPointerDown={stopGlow} onFocusCapture={stopGlow}
       onSubmit={event => { event.preventDefault(); search(); }}>
       <Label htmlFor="rashi-search" className="sr-only">2027 రాశి ఫలాలు వెతకండి</Label>
       <Input id="rashi-search" value={query} onChange={event => { setQuery(event.target.value); setNotFound(false); }} maxLength={40} autoComplete="off"
         placeholder="ఈ సంవత్సరం (2027) ఏ రాశి వారికి బాగుంటుందో తెలుసుకోండి..."
-        className="h-11 min-w-0 flex-1 border-0 bg-transparent px-0 text-sm text-foreground shadow-none placeholder:font-light placeholder:text-muted-foreground focus-visible:ring-0" />
-      <Button type="submit" size="icon" className="size-11 shrink-0 rounded-full" aria-label="రాశి ఫలాలు వెతకండి"><Search aria-hidden="true" /></Button>
+        className="h-11 min-w-0 flex-1 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0" />
+      <Button type="submit" size="icon" className="size-11 shrink-0 rounded-full bg-royal text-gold hover:bg-royal/85" aria-label="రాశి ఫలాలు వెతకండి"><Search aria-hidden="true" /></Button>
     </form>
     {notFound && <div role="alert" className="flex flex-col gap-2 rounded-lg bg-card p-2 text-sm text-foreground">
       <p className="text-pretty">రాశి పేరు రాయండి, లేదా కింద ఒకటి ఎంచుకోండి:</p>

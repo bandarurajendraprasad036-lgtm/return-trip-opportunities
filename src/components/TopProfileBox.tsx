@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/button';
 import { useRouterState } from '@tanstack/react-router';
 import { PROFILE_ACCESS_MESSAGE } from '@/lib/profile-access';
 import { Prime99Payment } from '@/components/Prime99Payment';
-import { AdminChatButton } from '@/components/AdminChatButton';
 import { HomeHelpVideoBox } from '@/components/HomeHelpVideoBox';
 import { OPEN_PROFILE_DETAILS, focusFirstEmptyField } from '@/lib/focus-empty-field';
 
@@ -49,7 +48,6 @@ export function TopProfileBox({ compact = false }: { compact?: boolean }) {
     {open !== 'payment' && <Button type="button" variant="ghost" className="h-auto min-h-11 w-full justify-center gap-2 whitespace-normal px-2 py-2 text-sm" aria-controls="home-payment-details" onClick={() => setSelected('payment')}><Plus className="size-4 shrink-0" />మీ పేమెంట్ స్కానర్ అటాచ్ చేయండి</Button>}
     {open === 'payment' && <div id="home-payment-details"><Prime99Payment compact />{!loading && !me && <GoogleSignIn />}</div>}
     {open === 'profile' && <div id="home-profile-details">
-      {me && <div className="mb-3"><AdminChatButton /></div>}
       <p className="mb-3 text-lg">{PROFILE_ACCESS_MESSAGE}</p>
       {loading ? <p role="status">మీ వివరాలు చూస్తున్నాం…</p> : me ? <>
         {!ready && <p className="mb-3 text-lg">{PROFILE_ACCESS_MESSAGE}</p>}

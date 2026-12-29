@@ -37,8 +37,11 @@ export const rashiLabel = (index: number) => `${RASHI_LABELS[index] ?? ''} ర�
 /** The message the site's WhatsApp button types: "2027 ధనస్సు రాశి ఫలాలు కావాలి". */
 export const rashiRequestText = (index: number) => `${RASHI_YEAR} ${rashiLabel(index)} ఫలాలు కావాలి`;
 
-/** A WhatsApp message asking for one rashi's 2027 phalalu ("2027 ధనస్సు రాశి ఫలాలు కావాలి", "2027 dhanu rasi phalalu"). */
+/**
+ * A WhatsApp message asking for one rashi's phalalu: "2027 తులా రాశి ఫలాలు కావాలి", "తుల రాశి ఫలాలు", "2027 dhanu
+ * rasi phalalu". It must name a rashi and ask for ఫలాలు; the year is optional (the answer is always the 2027 one).
+ */
 export function parseRashiRequest(text: string): number | null {
-  if (!text.includes(String(RASHI_YEAR)) || !/ఫలాల|ఫలితాల|phalalu|palalu|rasi\s*phal|horoscope/i.test(text)) return null;
-  return findRashi(text.replace(String(RASHI_YEAR), ' '));
+  if (text.length > 120 || !/ఫలాల|ఫలితాల|ఫలం|phalalu|palalu|phalitalu|rasi\s*phal|rashi\s*phal|horoscope/i.test(text)) return null;
+  return findRashi(text.replace(/\d+/g, ' '));
 }
