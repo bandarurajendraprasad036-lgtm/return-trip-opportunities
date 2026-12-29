@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Loader2, MessageCircle } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { HOROSCOPE_WHATSAPP_NUMBER } from '@/lib/horoscope-offer';
@@ -31,11 +31,27 @@ function readPending(): Pending | null {
 const whatsappLink = (code: string) => `https://wa.me/${HOROSCOPE_WHATSAPP_NUMBER}?text=${encodeURIComponent(`Hi GayatriOne ${code}`)}`;
 
 /**
- * Under the home temple bell, for visitors who are not signed in. One tap opens WhatsApp with
- * "Hi GayatriOne Member_XXXXXX" typed; after Send, this page signs in to that WhatsApp number's account by itself.
- * The code is made here with a secret that never leaves this browser, so only this page can use the confirmation.
+ * "మాతో చాట్ చేయండి" under the home temple bell, the site's one chat button, for everyone.
+ * Signed out ("login"): opens WhatsApp with "Hi GayatriOne Member_XXXXXX" typed; after Send, this page signs in to that
+ * WhatsApp number's account by itself. The code is made here with a secret that never leaves this browser, so only this
+ * page can use the confirmation. Signed in, or with the 1-tap login switched off ("chat"): just the WhatsApp chat.
  */
-export function WhatsAppMemberLogin() {
+export function WhatsAppMemberLogin({ mode = 'login' }: { mode?: 'login' | 'chat' }) {
+  if (mode === 'chat') return <div className="flex flex-col items-center gap-2 px-3"><ChatLink href={CHAT_LINK} /></div>;
+  return <MemberLogin />;
+}
+
+const CHAT_LINK = `https://wa.me/${HOROSCOPE_WHATSAPP_NUMBER}?text=${encodeURIComponent('Hi')}`;
+
+function ChatLink({ href, onClick }: { href: string; onClick?: () => void }) {
+  return <a href={href} target="_blank" rel="noopener noreferrer" onClick={onClick}
+    className="inline-flex min-h-14 max-w-full flex-wrap items-center justify-center gap-x-2 rounded-full bg-whatsapp px-5 py-2 text-center text-lg font-extrabold leading-snug text-whatsapp-foreground shadow-md outline-none transition-transform focus-visible:ring-4 focus-visible:ring-whatsapp/40 active:scale-95">
+    <span aria-hidden="true">📲</span><span>మాతో చాట్ చేయండి</span>
+    <span className="text-sm font-bold">(WhatsApp లో &apos;Hi&apos; పంపండి)</span>
+  </a>;
+}
+
+function MemberLogin() {
   const qc = useQueryClient();
   const [next, setNext] = useState<Pending>(() => ({ code: randomCode(), secret: randomSecret(), startedAt: 0 }));
   const [waiting, setWaiting] = useState<Pending | null>(null);
@@ -89,10 +105,7 @@ export function WhatsAppMemberLogin() {
   };
 
   return <div className="flex flex-col items-center gap-2 px-3">
-    <a href={whatsappLink(next.code)} target="_blank" rel="noopener noreferrer" onClick={onTap}
-      className="inline-flex min-h-14 items-center justify-center gap-2 rounded-full bg-whatsapp px-6 text-lg font-extrabold text-whatsapp-foreground shadow-md outline-none transition-transform focus-visible:ring-4 focus-visible:ring-whatsapp/40 active:scale-95">
-      <MessageCircle className="size-6" aria-hidden="true" />WhatsApp లో &apos;Hi&apos; పంపండి
-    </a>
+    <ChatLink href={whatsappLink(next.code)} onClick={onTap} />
     {waiting
       ? <p role="status" className="flex items-center gap-2 text-pretty text-center text-sm font-bold leading-relaxed text-on-royal">
           <Loader2 className="size-4 shrink-0 animate-spin" aria-hidden="true" />WhatsApp లో Send నొక్కండి — మీ అకౌంట్ ఇక్కడ ఆటోమేటిక్‌గా లాగిన్ అవుతుంది…

@@ -175,7 +175,8 @@ describe('home page wiring', () => {
     expect(card).not.toContain('Allow mic');
     expect(card).toContain('🎙️ మాట్లాడటానికి కింది బాక్స్ నొక్కి కీబోర్డు మైక్ వాడండి — లేదా టైప్ చేసి అడగండి');
     // 24 Dec header: admin chat on the left, WhatsApp chat on the right.
-    expect(home).toContain('<WhatsAppPill />');
+    // The one chat button is "మాతో చాట్ చేయండి" under the bell (BellJoin), not a shoulder pill.
+    expect(home).not.toContain('<WhatsAppPill />');
     // Photo and voice choices only for admins.
     expect(card).toContain('{isAdmin && <button type="button" onClick={() => setPhotoOpen(true)}');
     expect(card).toContain('{isAdmin && <div role="radiogroup"');

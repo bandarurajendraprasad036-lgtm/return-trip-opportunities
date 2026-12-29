@@ -15,7 +15,7 @@ describe('clean home', () => {
     expect(listings).toContain('settings.showServices && (');
     const home = readFileSync('src/routes/index.tsx', 'utf8');
     // The referral dhamaka now opens from its small box beside today's tithi (HomeQuickTiles).
-    for (const block of ['<SetupGuide />', '<HomeQuickTiles />', '<AwardsBox />', '<TopProfileBox compact />', '<DailyWelcome />', '<WhatsAppPill />']) expect(home).toContain(block);
+    for (const block of ['<SetupGuide />', '<HomeQuickTiles />', '<AwardsBox />', '<TopProfileBox compact />', '<DailyWelcome />']) expect(home).toContain(block);
     expect(readFileSync('src/routes/_authenticated/admin.tsx', 'utf8')).not.toContain('<AdminHomeSections />');
   });
 
