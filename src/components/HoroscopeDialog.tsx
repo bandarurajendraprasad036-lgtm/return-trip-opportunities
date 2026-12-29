@@ -9,6 +9,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { PaymentBox } from '@/components/horoscope/PaymentBox';
 import { HoroscopeReportView } from '@/components/horoscope/HoroscopeReportView';
 import { MembershipCard } from '@/components/horoscope/MembershipCard';
+import { BellGate, needsBellGate } from '@/components/horoscope/BellGate';
+import { useMe } from '@/lib/session';
 import { DEFAULT_OFFER, indianMobile, reportPrice, useHoroscopeOffer } from '@/lib/horoscope-offer';
 import { checkHoroscopeCode, getHoroscopeReport, submitHoroscope, type HoroscopeView } from '@/lib/horoscope.functions';
 import { jathakamShareText, ownWhatsappLink } from '@/lib/rashi-search';
@@ -47,6 +49,10 @@ function HoroscopeDialog({ onOpenChange }: { onOpenChange: (open: boolean) => vo
   const [access, setAccess] = useState<Access | null>(null);
   const [view, setView] = useState<HoroscopeView | null>(null);
   const price = reportPrice(offer);
+  const { data: me, isPending: meLoading } = useMe();
+  const [bellDone, setBellDone] = useState(false);
+  // Everyone who comes for jathakam rings the bell first (Allow + login), so notifications keep reaching them.
+  const gate = !bellDone && (meLoading || needsBellGate(!!me));
 
   const keep = (next: HoroscopeProfile) => { saveHoroscopeProfile(next); setProfile(next); };
   const showReport = (next: HoroscopeView) => { setView(next); setStep('report'); };
@@ -68,6 +74,10 @@ function HoroscopeDialog({ onOpenChange }: { onOpenChange: (open: boolean) => vo
       <p className="text-pretty rounded-md border border-gold/40 px-3 py-2 text-xs leading-relaxed text-foreground">
         గణనలు: దృక్ సిద్ధాంతం (Drik Siddhanta) · లాహిరి (చిత్రపక్ష) అయనాంశం · బృహత్ పరాశర హోరా శాస్త్రం (BPHS) ప్రకారం మాత్రమే.
       </p>
+      {gate && (meLoading
+        ? <p role="status" className="flex items-center justify-center gap-2 py-6"><Loader2 className="size-6 animate-spin text-gold" aria-hidden="true" />వస్తోంది…</p>
+        : <BellGate onDone={() => setBellDone(true)} />)}
+      {!gate && <>
       {step !== 'generating' && step !== 'saved' && <MembershipCard defaultPhone={profile.phone} />}
       {step === 'saved' && <SavedStep profile={profile} hasReport={!!savedReport(profile)} onOpenReport={() => void openSaved()}
         onEdit={() => { setForm(profile); setAccess(null); setStep('details'); }}
@@ -87,6 +97,7 @@ function HoroscopeDialog({ onOpenChange }: { onOpenChange: (open: boolean) => vo
             <MessageCircle aria-hidden="true" />పూర్తి జాతకం WhatsApp లో పంపండి / షేర్ చేయండి
           </a>
         </Button>
+      </>}
       </>}
     </DialogContent>
   </Dialog>;
