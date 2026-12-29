@@ -11,7 +11,8 @@ import { HoroscopeReportView } from '@/components/horoscope/HoroscopeReportView'
 import { MembershipCard } from '@/components/horoscope/MembershipCard';
 import { DEFAULT_OFFER, indianMobile, reportPrice, useHoroscopeOffer } from '@/lib/horoscope-offer';
 import { checkHoroscopeCode, getHoroscopeReport, submitHoroscope, type HoroscopeView } from '@/lib/horoscope.functions';
-import { EMPTY_PROFILE, OPEN_HOROSCOPE_EVENT, horoscopeWhatsappUrl, loadHoroscopeProfile, openWhatsapp, profileReady, saveHoroscopeProfile, savedReport, type HoroscopeProfile } from '@/lib/horoscope-profile';
+import { jathakamShareText, ownWhatsappLink } from '@/lib/rashi-search';
+import { EMPTY_PROFILE, OPEN_HOROSCOPE_EVENT, loadHoroscopeProfile, openWhatsapp, profileReady, saveHoroscopeProfile, savedReport, type HoroscopeProfile } from '@/lib/horoscope-profile';
 import { RASHI_NAMES } from '@/lib/panchang';
 import { useLanguage } from '@/lib/language';
 
@@ -67,7 +68,7 @@ function HoroscopeDialog({ onOpenChange }: { onOpenChange: (open: boolean) => vo
       <p className="text-pretty rounded-md border border-gold/40 px-3 py-2 text-xs leading-relaxed text-foreground">
         గణనలు: దృక్ సిద్ధాంతం (Drik Siddhanta) · లాహిరి (చిత్రపక్ష) అయనాంశం · బృహత్ పరాశర హోరా శాస్త్రం (BPHS) ప్రకారం మాత్రమే.
       </p>
-      {step !== 'generating' && <MembershipCard defaultPhone={profile.phone} />}
+      {step !== 'generating' && step !== 'saved' && <MembershipCard defaultPhone={profile.phone} />}
       {step === 'saved' && <SavedStep profile={profile} hasReport={!!savedReport(profile)} onOpenReport={() => void openSaved()}
         onEdit={() => { setForm(profile); setAccess(null); setStep('details'); }}
         onSomeoneElse={() => { setForm({ ...EMPTY_PROFILE, phone: profile.phone }); setAccess(null); setStep('details'); }} />}
@@ -81,40 +82,44 @@ function HoroscopeDialog({ onOpenChange }: { onOpenChange: (open: boolean) => vo
       </div>}
       {step === 'report' && view && <>
         <HoroscopeReportView view={view} onChange={setView} />
-        <Button type="button" className="h-auto min-h-12 whitespace-normal bg-success font-extrabold text-success-foreground hover:bg-success/90"
-          onClick={() => openWhatsapp(horoscopeWhatsappUrl(profile))}>
-          <MessageCircle aria-hidden="true" />పూర్తి రిపోర్ట్ WhatsApp లో కూడా పొందండి
+        <Button asChild className="h-auto min-h-12 whitespace-normal bg-success font-extrabold text-success-foreground hover:bg-success/90">
+          <a href={ownWhatsappLink(jathakamShareText(view.name, view.report ?? ''))} target="_blank" rel="noopener noreferrer">
+            <MessageCircle aria-hidden="true" />పూర్తి జాతకం WhatsApp లో పంపండి / షేర్ చేయండి
+          </a>
         </Button>
       </>}
     </DialogContent>
   </Dialog>;
 }
 
+/** A returning member: the ₹ yearly membership QR guide (+ screenshot unlocks at once), then their report's buttons. */
 function SavedStep({ profile, hasReport, onOpenReport, onEdit, onSomeoneElse }: {
   profile: HoroscopeProfile; hasReport: boolean; onOpenReport: () => void; onEdit: () => void; onSomeoneElse: () => void;
 }) {
-  const rows: [string, string][] = [
-    ['పేరు', profile.name],
-    ['పుట్టిన తేదీ', profile.dob.split('-').reverse().join('-')],
-    ['పుట్టిన సమయం', profile.time || '-'],
-    ['ఊరు / రాశి', [profile.place, profile.rashi].filter(Boolean).join(' / ') || '-'],
-    ['మొబైల్', profile.phone],
-  ];
+  const [sharing, setSharing] = useState(false);
+  // Opened before the report loads, inside the tap, so phones do not block it as a pop-up.
+  const shareOnWhatsapp = async () => {
+    const saved = savedReport(profile);
+    if (!saved) return;
+    const pending = window.open('about:blank', '_blank');
+    setSharing(true);
+    try {
+      const report = await getHoroscopeReport({ data: saved });
+      openWhatsapp(ownWhatsappLink(jathakamShareText(report.name, report.report ?? '')), pending);
+    } catch (error) {
+      pending?.close();
+      toast.error(error instanceof Error ? error.message : 'జాతకం తెరవలేకపోయాం');
+    } finally { setSharing(false); }
+  };
   return <div className="flex flex-col gap-3">
-    <p className="rounded-md bg-muted px-3 py-2 text-center text-sm font-bold">మీ వివరాలు ఈ మొబైల్‌లో సేవ్ అయ్యాయి</p>
-    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-lg border border-gold p-3 text-sm leading-relaxed">
-      {rows.map(([label, value]) => <div key={label} className="contents">
-        <dt className="font-bold text-muted-foreground">{label}</dt>
-        <dd className="break-words font-semibold">{value}</dd>
-      </div>)}
-    </dl>
+    <MembershipCard defaultPhone={profile.phone} startJoin />
     {hasReport && <Button type="button" className="h-auto min-h-14 whitespace-normal text-base font-extrabold" onClick={onOpenReport}>
       <Sparkles aria-hidden="true" />నా 2027 జాతకం చూడండి
     </Button>}
-    <Button type="button" className="h-auto min-h-12 whitespace-normal bg-success text-base font-extrabold text-success-foreground hover:bg-success/90"
-      onClick={() => openWhatsapp(horoscopeWhatsappUrl(profile))}>
-      <MessageCircle aria-hidden="true" />WhatsApp లో జాతకం పొందండి
-    </Button>
+    {hasReport && <Button type="button" disabled={sharing} className="h-auto min-h-12 whitespace-normal bg-success text-base font-extrabold text-success-foreground hover:bg-success/90"
+      onClick={() => void shareOnWhatsapp()}>
+      {sharing ? <Loader2 className="animate-spin" aria-hidden="true" /> : <MessageCircle aria-hidden="true" />}నా జాతకం WhatsApp లో పంపండి / షేర్ చేయండి
+    </Button>}
     <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal text-base font-bold" onClick={onEdit}>
       వివరాలు మార్చి కొత్త జాతకం (Edit)
     </Button>

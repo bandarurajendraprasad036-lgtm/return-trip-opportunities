@@ -5,6 +5,7 @@ import { indianMobile, typedMobile, whatsappChatLink } from '@/lib/horoscope-off
 import { normalizeMobile } from '@/lib/phone-dedupe';
 import { cleanMobile } from '@/lib/viral-referral';
 import { toIndianMobile } from '../../api/send-whatsapp';
+import { GAYATRI_PROMO, jathakamShareText, ownWhatsappLink, withPromo } from '../../api/_rashi-names';
 
 /** A Supabase stand-in whose saved forecast is always there and whose log insert always works. */
 function fakeDb() {
@@ -68,9 +69,24 @@ describe('Rashi popup', () => {
   it('never calls Authkey and never locks', () => {
     expect(fn).not.toMatch(/sendRashiForecast|sendNotice|_whatsapp-config/);
     expect(dialog).not.toMatch(/sendRashiForecast|disabled=|Could not send/);
-    expect(dialog).toContain('https://wa.me/?text=');
+    expect(dialog).toContain('ownWhatsappLink(text)');
     expect(dialog).toContain('whatsappChatLink(mobile, text)');
-    expect(dialog).toContain('OPEN_HOROSCOPE_EVENT');
+    expect(dialog).not.toContain('variant="destructive"');
+    expect(fn).toContain('withPromo(rashiForecastMessage(');
+  });
+  it('the jathakam WhatsApp buttons open the visitor\'s own WhatsApp, never the 7995799088 chat', () => {
+    const horoscope = readFileSync('src/components/HoroscopeDialog.tsx', 'utf8');
+    expect(horoscope).not.toMatch(/horoscopeWhatsappUrl|మీ వివరాలు ఈ మొబైల్‌లో సేవ్ అయ్యాయి/);
+    expect(horoscope.match(/ownWhatsappLink\(jathakamShareText\(/g)).toHaveLength(2);
+    expect(horoscope).toContain('<MembershipCard defaultPhone={profile.phone} startJoin />');
+  });
+  it('shared text is the services first, then the line, then the forecast or jathakam', () => {
+    const text = withPromo('🔔 ధనస్సు రాశి 2027');
+    expect(text.startsWith('🚗💥 Up to 70% డిస్కౌంట్‌తో రిటర్న్ వెహికల్స్')).toBe(true);
+    expect(text).toContain('🌐 వెబ్‌సైట్: www.gayatrione.com\n📲 WhatsApp: 7995799088\n\n-------------------------\n🔔 ధనస్సు రాశి 2027');
+    expect(jathakamShareText('Ravi', '• బాగుంటుంది')).toContain('-------------------------\n🔔 Ravi గారి 2027 AI జాతకం\n\n• బాగుంటుంది');
+    expect(ownWhatsappLink('hi')).toBe('https://wa.me/?text=hi');
+    expect(GAYATRI_PROMO).toContain('₹6,000 విలువచేసే 3 జాబ్ యాడ్స్ ఉచితం');
   });
   it('the free jathakam messages end with the ₹30 offer', () => {
     expect(readFileSync('api/_horoscope.ts', 'utf8')).toContain('questionsOffer(prices.questions), JATHAKAM_OFFER]');

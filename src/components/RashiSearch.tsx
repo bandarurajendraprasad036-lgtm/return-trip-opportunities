@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { MessageCircle, Search, Send, Sparkles } from 'lucide-react';
+import { MessageCircle, Search, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { indianMobile, typedMobile, whatsappChatLink } from '@/lib/horoscope-offer';
-import { JATHAKAM_OFFER, RASHI_LABELS, RASHI_YEAR, findRashi, panchangamLine, rashiLabel } from '@/lib/rashi-search';
+import { JATHAKAM_OFFER, RASHI_LABELS, RASHI_YEAR, findRashi, ownWhatsappLink, panchangamLine, rashiLabel, withPromo } from '@/lib/rashi-search';
 import { getRashiShareText } from '@/lib/rashi-forecast.functions';
-import { OPEN_HOROSCOPE_EVENT } from '@/lib/horoscope-profile';
 
 const GLOW_SEEN_KEY = 'gayatri-rashi-search-touched';
 
@@ -65,17 +64,13 @@ function RashiShareDialog({ rashi, onClose }: { rashi: number; onClose: () => vo
   const full = useQuery({ queryKey: ['rashi-share', rashi], queryFn: () => getRashiShareText({ data: { rashi } }), staleTime: Infinity, retry: 2 });
   // Until the saved forecast loads (or if it cannot), the exact numbers and the link still go.
   const text = full.data?.text
-    ?? `🔔 గాయత్రి వన్ · ${label} ${RASHI_YEAR} రాశి ఫలాలు\n\n${panchangamLine(rashi)}\n\nపూర్తి ఫలాలు ఉచితంగా: https://gayatrione.com\n\n${JATHAKAM_OFFER}`;
+    ?? withPromo(`🔔 గాయత్రి వన్ · ${label} ${RASHI_YEAR} రాశి ఫలాలు\n\n${panchangamLine(rashi)}\n\nపూర్తి ఫలాలు ఉచితంగా: https://gayatrione.com\n\n${JATHAKAM_OFFER}`);
 
   const sendToNumber = () => {
     const mobile = indianMobile(phone);
     if (!mobile) { setError('6, 7, 8 లేదా 9 తో మొదలయ్యే WhatsApp నంబర్ ఇవ్వండి (0, +91, 91 తో అయినా సరే)'); return; }
     setError('');
     window.open(whatsappChatLink(mobile, text), '_blank', 'noopener,noreferrer');
-  };
-  const openHoroscope = () => {
-    onClose();
-    window.dispatchEvent(new Event(OPEN_HOROSCOPE_EVENT));
   };
 
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
@@ -85,7 +80,7 @@ function RashiShareDialog({ rashi, onClose }: { rashi: number; onClose: () => vo
         కింది బటన్ నొక్కితే మీ WhatsApp ఓపెన్ అవుతుంది. {label} {RASHI_YEAR} పూర్తి ఫలాలు (ఆదాయం-వ్యయం అంకెలు, పని, కుటుంబం, మంచి నెలలు) రెడీగా ఉంటాయి. మీకే లేదా ఎవరికైనా, ఎన్నిసార్లయినా ఉచితంగా పంపండి.
       </DialogDescription>
       <Button asChild className="h-auto min-h-14 whitespace-normal bg-success text-base font-extrabold text-success-foreground hover:bg-success/90">
-        <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer">
+        <a href={ownWhatsappLink(text)} target="_blank" rel="noopener noreferrer">
           <MessageCircle aria-hidden="true" />నా {RASHI_YEAR} రాశి ఫలాలు WhatsApp లో పొందండి
         </a>
       </Button>
@@ -102,11 +97,6 @@ function RashiShareDialog({ rashi, onClose }: { rashi: number; onClose: () => vo
           <Send aria-hidden="true" />వారి WhatsApp కు పంపండి
         </Button>
       </form>
-      <Button type="button" variant="destructive" onClick={openHoroscope}
-        className="h-auto min-h-14 whitespace-normal border-2 border-gold py-3 text-left text-sm font-bold leading-relaxed">
-        <Sparkles className="shrink-0" aria-hidden="true" />
-        <span>కేవలం ₹30 చెల్లించి ఈ సంవత్సరం అంతా (365 రోజులు) మీ జాతక దోషాలు & నివారణలు, నిత్య తిథి-వారం-నక్షత్రం మరియు పెళ్లి లగ్న-గణ పొంతనల పూర్తి డేటా ఎప్పటికప్పుడు అప్‌డేట్ పొందండి 👉 &apos;AI తో జాతకం చెప్పించుకోండి&apos; లోకి వెళ్ళండి</span>
-      </Button>
     </DialogContent>
   </Dialog>;
 }
