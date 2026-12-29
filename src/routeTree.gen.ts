@@ -36,6 +36,7 @@ import { Route as AuthenticatedMyPostsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
 import { Route as AuthenticatedServiceProfileRouteImport } from './routes/_authenticated/service-profile'
 import { Route as AuthenticatedVehicleDemandsRouteImport } from './routes/_authenticated/vehicle-demands'
+import { Route as ApiKeepAliveRouteImport } from './routes/api/keep-alive'
 import { Route as ApiSendWhatsappRouteImport } from './routes/api/send-whatsapp'
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
 import { Route as ApiTtsRouteImport } from './routes/api/tts'
@@ -189,6 +190,11 @@ const AuthenticatedVehicleDemandsRoute =
     path: '/vehicle-demands',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiKeepAliveRoute = ApiKeepAliveRouteImport.update({
+  id: '/api/keep-alive',
+  path: '/api/keep-alive',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSendWhatsappRoute = ApiSendWhatsappRouteImport.update({
   id: '/api/send-whatsapp',
   path: '/api/send-whatsapp',
@@ -288,6 +294,7 @@ export interface FileRoutesByFullPath {
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/service-profile': typeof AuthenticatedServiceProfileRoute
   '/vehicle-demands': typeof AuthenticatedVehicleDemandsRoute
+  '/api/keep-alive': typeof ApiKeepAliveRoute
   '/api/send-whatsapp': typeof ApiSendWhatsappRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
@@ -330,6 +337,7 @@ export interface FileRoutesByTo {
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/service-profile': typeof AuthenticatedServiceProfileRoute
   '/vehicle-demands': typeof AuthenticatedVehicleDemandsRoute
+  '/api/keep-alive': typeof ApiKeepAliveRoute
   '/api/send-whatsapp': typeof ApiSendWhatsappRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
@@ -374,6 +382,7 @@ export interface FileRoutesById {
   '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
   '/_authenticated/service-profile': typeof AuthenticatedServiceProfileRoute
   '/_authenticated/vehicle-demands': typeof AuthenticatedVehicleDemandsRoute
+  '/api/keep-alive': typeof ApiKeepAliveRoute
   '/api/send-whatsapp': typeof ApiSendWhatsappRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
@@ -418,6 +427,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/service-profile'
     | '/vehicle-demands'
+    | '/api/keep-alive'
     | '/api/send-whatsapp'
     | '/api/transcribe'
     | '/api/tts'
@@ -460,6 +470,7 @@ export interface FileRouteTypes {
     | '/notifications'
     | '/service-profile'
     | '/vehicle-demands'
+    | '/api/keep-alive'
     | '/api/send-whatsapp'
     | '/api/transcribe'
     | '/api/tts'
@@ -503,6 +514,7 @@ export interface FileRouteTypes {
     | '/_authenticated/notifications'
     | '/_authenticated/service-profile'
     | '/_authenticated/vehicle-demands'
+    | '/api/keep-alive'
     | '/api/send-whatsapp'
     | '/api/transcribe'
     | '/api/tts'
@@ -537,6 +549,7 @@ export interface RootRouteChildren {
   SubscribeRoute: typeof SubscribeRoute
   VehiclesRoute: typeof VehiclesRoute
   WorkRoute: typeof WorkRoute
+  ApiKeepAliveRoute: typeof ApiKeepAliveRoute
   ApiSendWhatsappRoute: typeof ApiSendWhatsappRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
   ApiTtsRoute: typeof ApiTtsRoute
@@ -741,6 +754,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedVehicleDemandsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/keep-alive': {
+      id: '/api/keep-alive'
+      path: '/api/keep-alive'
+      fullPath: '/api/keep-alive'
+      preLoaderRoute: typeof ApiKeepAliveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/send-whatsapp': {
       id: '/api/send-whatsapp'
       path: '/api/send-whatsapp'
@@ -895,6 +915,7 @@ const rootRouteChildren: RootRouteChildren = {
   SubscribeRoute: SubscribeRoute,
   VehiclesRoute: VehiclesRoute,
   WorkRoute: WorkRoute,
+  ApiKeepAliveRoute: ApiKeepAliveRoute,
   ApiSendWhatsappRoute: ApiSendWhatsappRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
   ApiTtsRoute: ApiTtsRoute,

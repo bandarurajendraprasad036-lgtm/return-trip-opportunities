@@ -28,6 +28,7 @@ import { HomeAnnouncements } from '@/components/HomeAnnouncements';
 import { SetupGuide } from '@/components/SetupGuide';
 import { ReferralTop3Ticker } from '@/components/ReferralTop3Ticker';
 import { Dec31OfferBanner, JobsOfferBanner } from '@/components/OfferBanners';
+import { scheduleKeepAlive } from '@/lib/keep-alive';
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -48,6 +49,7 @@ function Index() {
   const { data: homeSettings = DEFAULT_HOME_SETTINGS } = useHomeSettings();
   const [devotional, setDevotional] = useState(0);
   const [day, setDay] = useState("");
+  useEffect(() => scheduleKeepAlive(), []);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const update = () => {
