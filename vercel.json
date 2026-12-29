@@ -1,4 +1,7 @@
 {
+  "functions": {
+    "api/**/*.ts": { "includeFiles": "node_modules/astronomy-engine/**" }
+  },
   "crons": [
     { "path": "/cron/push-dispatch", "schedule": "30 0 * * *" },
     { "path": "/api/cron-send-whatsapp", "schedule": "0 3 * * *" }
