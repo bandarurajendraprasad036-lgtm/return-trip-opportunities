@@ -2,14 +2,12 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import { validChatImage } from '@/lib/chat-rules';
 import { HOROSCOPE_OFFER_KEY, indianMobile, parseOffer, reportPrice } from '@/lib/horoscope-offer';
 
 const freeCode = async (code: string) => (await import('@/lib/horoscope-code.server')).isFreeCode(code);
 const engine = () => import('../../api/_horoscope');
 const adminDb = async () => (await import('@/integrations/supabase/client.server')).supabaseAdmin as unknown as SupabaseClient;
 
-const MAX_SCREENSHOT_BYTES = 4 * 1024 * 1024;
 const DAILY_LIMIT_PER_PHONE = 3;
 const HOURLY_LIMIT_SITE = 200;
 const VIEW_FIELDS = 'id,access_key,phone,full_name,birth_date,birth_time,birth_place,rashi,language,question,report,influence,remedies,remedies_status,remedies_price,question_credits,question_packs,qa,followups,sent_at,status';
@@ -32,25 +30,14 @@ export type HoroscopeQA = { q: string; a: string; at: string };
 export type HoroscopeView = {
   id: string; key: string; name: string; birthDate: string; report: string | null; remedies: string | null; remediesStatus: string;
   question: string | null; questionCredits: number; qa: HoroscopeQA[]; prices: { remedies: number; questions: number }; status: string;
+  /** This report's number has a yearly membership running until then (ISO): remedies and questions need no payment. */
+  memberUntil: string | null; phone: string;
 };
 
-function decodeScreenshot(dataUrl: string) {
-  const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
-  if (!match) return null;
-  const bytes = Uint8Array.from(atob(match[2]!), c => c.charCodeAt(0));
-  if (bytes.length > MAX_SCREENSHOT_BYTES || !validChatImage(bytes, match[1]!)) return null;
-  return { bytes, type: match[1]!, ext: match[1] === 'image/png' ? 'png' : match[1] === 'image/webp' ? 'webp' : 'jpg' };
-}
-
-/** Payment screenshots are kept privately for the admin to look at later; they are accepted at once, as the owner asked. */
-async function storeScreenshot(db: SupabaseClient, phone: string, dataUrl: string, kind: string) {
-  const image = decodeScreenshot(dataUrl);
-  if (!image) throw new Error('స్క్రీన్‌షాట్ ఫోటో (JPG/PNG, 4MB లోపు) జత చేయండి · Attach a JPG/PNG screenshot under 4MB');
-  const path = `${phone}/${kind}-${crypto.randomUUID()}.${image.ext}`;
-  const uploaded = await db.storage.from('horoscope-payments').upload(path, image.bytes, { contentType: image.type });
-  if (uploaded.error) throw new Error('స్క్రీన్‌షాట్ అప్‌లోడ్ కాలేదు · Screenshot upload failed');
-  return path;
-}
+const payments = () => import('@/lib/horoscope-payments.server');
+const storeScreenshot = async (db: SupabaseClient, phone: string, dataUrl: string, kind: string) => (await payments()).storeScreenshot(db, phone, dataUrl, kind);
+const memberUntil = async (db: SupabaseClient, phone: string) => (await payments()).membershipUntil(db, phone);
+const NOT_PAID = 'స్క్రీన్‌షాట్ జత చేయండి లేదా వార్షిక సభ్యత్వం తీసుకోండి · Attach the screenshot or take the yearly membership';
 
 type Row = Record<string, any>;
 
@@ -59,7 +46,7 @@ async function prices(db: SupabaseClient) {
   return parseOffer(setting.data?.value);
 }
 
-function toView(row: Row, offer: { remedies: number; questions: number }): HoroscopeView {
+function toView(row: Row, offer: { remedies: number; questions: number }, memberUntilAt: string | null = null): HoroscopeView {
   const paid = row['remedies_status'] === 'sent';
   return {
     id: row['id'], key: row['access_key'], name: row['full_name'], birthDate: row['birth_date'], report: row['report'] ?? null,
@@ -67,6 +54,7 @@ function toView(row: Row, offer: { remedies: number; questions: number }): Horos
     remedies: paid ? row['remedies'] ?? null : null,
     remediesStatus: row['remedies_status'], question: row['question'] ?? null, questionCredits: row['question_credits'] ?? 0,
     qa: Array.isArray(row['qa']) ? row['qa'] : [], prices: { remedies: row['remedies_price'] ?? offer.remedies, questions: offer.questions }, status: row['status'],
+    memberUntil: memberUntilAt, phone: row['phone'],
   };
 }
 
@@ -151,7 +139,8 @@ export const submitHoroscope = createServerFn({ method: 'POST' })
     try {
       const { sendNotice } = await import('../../api/_whatsapp-config');
       const link = reportLink(row['id'], row['access_key']);
-      const sent = await sendNotice(db, phone, `🙏 ${data.name} గారి ${HOROSCOPE_YEAR} AI జాతకం సిద్ధంగా ఉంది. పూర్తి రిపోర్ట్ & PDF: ${link} | పూర్తి రిపోర్ట్ ఈ WhatsApp చాట్‌లోనే కావాలంటే "Hi" అని పంపండి.`);
+      const { JATHAKAM_OFFER } = await import('../../api/_rashi-names');
+      const sent = await sendNotice(db, phone, `🙏 ${data.name} గారి ${HOROSCOPE_YEAR} AI జాతకం సిద్ధంగా ఉంది. పూర్తి రిపోర్ట్ & PDF: ${link} | పూర్తి రిపోర్ట్ ఈ WhatsApp చాట్‌లోనే కావాలంటే "Hi" అని పంపండి.\n${JATHAKAM_OFFER.replace(/^---\n/, '')}`);
       if (!sent.ok) console.error('[horoscope] WhatsApp notice not sent', sent.error);
     } catch (error) {
       console.error('[horoscope] WhatsApp notice failed', error instanceof Error ? error.message : error);
@@ -164,19 +153,23 @@ export const getHoroscopeReport = createServerFn({ method: 'POST' })
   .inputValidator((input: unknown) => z.object(keyInput).parse(input))
   .handler(async ({ data }) => {
     const db = await adminDb();
-    return toView(await loadOwned(db, data.id, data.key), await prices(db));
+    const row = await loadOwned(db, data.id, data.key);
+    // The report's private key proves the number, so its running membership is shown (and can be saved on this phone).
+    return toView(row, await prices(db), await memberUntil(db, row['phone']));
   });
 
-/** ₹ graha doshas & remedies: unlocked only with a payment screenshot, never with the password. */
+/** ₹ graha doshas & remedies: a payment screenshot or a running yearly membership on this number, never the password. */
 export const unlockHoroscopeRemedies = createServerFn({ method: 'POST' })
-  .inputValidator((input: unknown) => z.object({ ...keyInput, screenshot: z.string().min(20).max(6_000_000) }).parse(input))
+  .inputValidator((input: unknown) => z.object({ ...keyInput, screenshot: z.string().min(20).max(6_000_000).optional() }).parse(input))
   .handler(async ({ data }) => {
     const db = await adminDb();
     const row = await loadOwned(db, data.id, data.key);
     const offer = await prices(db);
-    if (row['remedies_status'] === 'sent') return toView(row, offer);
+    const until = await memberUntil(db, row['phone']);
+    if (row['remedies_status'] === 'sent') return toView(row, offer, until);
     if (!row['report']) throw new Error('ముందు జాతకం రిపోర్ట్ రావాలి · Get the report first');
-    const path = await storeScreenshot(db, row['phone'], data.screenshot, 'remedies');
+    if (!data.screenshot && !until) throw new Error(NOT_PAID);
+    const path = data.screenshot ? await storeScreenshot(db, row['phone'], data.screenshot, 'remedies') : null;
     const claimed = await db.from('horoscope_requests').update({ remedies_status: 'sending', remedies_paid_at: new Date().toISOString(), remedies_screenshot_path: path })
       .eq('id', row['id']).in('remedies_status', ['offered', 'failed', 'none']).select('id');
     if (claimed.error) throw new Error('ఇప్పుడు కాలేదు · Please try again');
@@ -186,7 +179,7 @@ export const unlockHoroscopeRemedies = createServerFn({ method: 'POST' })
       const remedies = await writeRemedies(row as any, row['influence'] ?? null, istDay(new Date()));
       const done = await db.from('horoscope_requests').update({ remedies_status: 'sent', remedies }).eq('id', row['id']).select(VIEW_FIELDS).single();
       if (done.error) throw done.error;
-      return toView(done.data as Row, offer);
+      return toView(done.data as Row, offer, until);
     } catch (error) {
       console.error('[horoscope] site remedies failed', error instanceof Error ? error.message : error);
       await db.from('horoscope_requests').update({ remedies_status: 'failed' }).eq('id', row['id']);
@@ -194,28 +187,42 @@ export const unlockHoroscopeRemedies = createServerFn({ method: 'POST' })
     }
   });
 
-/** ₹ for 5 more questions about this one chart; another person's details are a new report and a new payment. */
+/**
+ * ₹ for 5 more questions about this one chart (another person's details are a new report and a new payment).
+ * A running yearly membership on this number gives the next 5 without a screenshot, whenever they run out.
+ */
 export const buyHoroscopeQuestions = createServerFn({ method: 'POST' })
-  .inputValidator((input: unknown) => z.object({ ...keyInput, screenshot: z.string().min(20).max(6_000_000) }).parse(input))
+  .inputValidator((input: unknown) => z.object({ ...keyInput, screenshot: z.string().min(20).max(6_000_000).optional() }).parse(input))
   .handler(async ({ data }) => {
     const db = await adminDb();
     const row = await loadOwned(db, data.id, data.key);
-    const path = await storeScreenshot(db, row['phone'], data.screenshot, 'questions');
+    const until = await memberUntil(db, row['phone']);
+    if (!data.screenshot && !until) throw new Error(NOT_PAID);
+    if (!data.screenshot && (row['question_credits'] ?? 0) > 0) return toView(row, await prices(db), until);
+    const path = data.screenshot ? await storeScreenshot(db, row['phone'], data.screenshot, 'questions') : null;
     const { QUESTIONS_PER_PACK } = await engine();
     const updated = await db.from('horoscope_requests').update({
-      question_credits: (row['question_credits'] ?? 0) + QUESTIONS_PER_PACK, question_packs: (row['question_packs'] ?? 0) + 1, question_screenshot_path: path,
+      question_credits: (row['question_credits'] ?? 0) + QUESTIONS_PER_PACK, question_packs: (row['question_packs'] ?? 0) + 1,
+      ...(path ? { question_screenshot_path: path } : {}),
     }).eq('id', row['id']).eq('question_packs', row['question_packs'] ?? 0).select(VIEW_FIELDS).single();
     if (updated.error) throw new Error('ఇప్పుడు కాలేదు, మళ్ళీ ప్రయత్నించండి · Please try again');
-    return toView(updated.data as Row, await prices(db));
+    return toView(updated.data as Row, await prices(db), until);
   });
 
 export const askHoroscopeQuestion = createServerFn({ method: 'POST' })
   .inputValidator((input: unknown) => z.object({ ...keyInput, question: z.string().trim().min(4).max(600) }).parse(input))
   .handler(async ({ data }) => {
     const db = await adminDb();
-    const row = await loadOwned(db, data.id, data.key);
+    let row = await loadOwned(db, data.id, data.key);
+    const until = await memberUntil(db, row['phone']);
+    const { spendQuestionCredit, istDay, QUESTIONS_PER_PACK } = await engine();
+    if ((row['question_credits'] ?? 0) <= 0 && until) {
+      // Members never see "buy a pack": the next 5 are added for them, and the counts stay right for the admin.
+      const topped = await db.from('horoscope_requests').update({ question_credits: QUESTIONS_PER_PACK, question_packs: (row['question_packs'] ?? 0) + 1 })
+        .eq('id', row['id']).eq('question_packs', row['question_packs'] ?? 0).select(VIEW_FIELDS).maybeSingle();
+      row = topped.data ? topped.data as Row : await loadOwned(db, data.id, data.key);
+    }
     if ((row['question_credits'] ?? 0) <= 0) throw new Error('ప్రశ్నలు అయిపోయాయి. ముందు ప్రశ్నల ప్యాక్ తీసుకోండి · No questions left');
-    const { spendQuestionCredit, istDay } = await engine();
     try {
       const result = await spendQuestionCredit(db, row as any, data.question, istDay(new Date()));
       if (!result?.answer) throw new Error('BUSY');
@@ -223,7 +230,7 @@ export const askHoroscopeQuestion = createServerFn({ method: 'POST' })
       console.error('[horoscope] site question failed', error instanceof Error ? error.message : error);
       throw new Error('ఇప్పుడు సమాధానం రాలేదు. మళ్ళీ అడగండి (ప్రశ్న లెక్కలోకి రాలేదు) · Try again, the question was not counted');
     }
-    return toView(await loadOwned(db, data.id, data.key), await prices(db));
+    return toView(await loadOwned(db, data.id, data.key), await prices(db), until);
   });
 
 /** Admin: a short-lived link to one payment screenshot. */

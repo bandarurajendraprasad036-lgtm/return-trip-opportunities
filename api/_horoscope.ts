@@ -1,6 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { generateText } from 'ai';
 import { NAKSHATRA_NAMES_EN, RASHI_NAMES_EN, grahaSigns, nakshatraIndex, panchangFor, rashiIndex, tithiIndex, tithiLabel } from './_panchang.js';
+import { JATHAKAM_OFFER } from './_rashi-names.js';
+
+/** India's standard: the chart facts are computed from Drik (modern ephemeris) positions with Lahiri ayanamsa. */
+const JYOTISH_STANDARD = 'Calculation standard: Drik Siddhanta graha positions, Lahiri (Chitra Paksha) ayanamsa, and the rules of Brihat Parashara Hora Shastra (BPHS) only. Interpret strictly by BPHS.\n';
 
 /** Gemini through the Vercel AI Gateway (no key needed on Vercel). */
 export const HOROSCOPE_MODEL = 'google/gemini-3.8-flash';
@@ -88,7 +92,7 @@ Plain text only: no markdown symbols like * or #. Write numbers and dates with o
  */
 export function horoscopeInstructions(language: string) {
   const name = LANGUAGE_NAMES[language] ?? 'Telugu';
-  return `You are a kind, experienced Vedic astrologer writing a personal ${HOROSCOPE_YEAR} horoscope for "Gayatri One".
+  return `${JYOTISH_STANDARD}You are a kind, experienced Vedic astrologer writing a personal ${HOROSCOPE_YEAR} horoscope for "Gayatri One".
 ${plainRules(name)}
 Use only the computed chart facts given to you; do not invent birth details.
 Start with a greeting using their name. Then these sections, each with a heading in ${name} and short bullet lines starting with "•":
@@ -103,7 +107,7 @@ After the message, on the very last line, write exactly: INFLUENCE: <one short E
 
 export function remediesInstructions(language: string) {
   const name = LANGUAGE_NAMES[language] ?? 'Telugu';
-  return `You are a kind, experienced Vedic astrologer for "Gayatri One". The member has paid for the full graha dosha details and remedies for the mild influence named in the facts.
+  return `${JYOTISH_STANDARD}You are a kind, experienced Vedic astrologer for "Gayatri One". The member has paid for the full graha dosha details and remedies for the mild influence named in the facts.
 ${plainRules(name)}
 First, in 3-5 "•" lines, explain that graha dosha clearly from the chart facts: which graha, from which house counted from the Moon, and how long it lasts.
 Then give a complete, practical A-to-Z plan in ${name}, with headings and "•" lines:
@@ -118,7 +122,7 @@ End with one line saying these are devotional practices for peace and faith.`;
 
 export function questionInstructions(language: string) {
   const name = LANGUAGE_NAMES[language] ?? 'Telugu';
-  return `You are a kind, experienced Vedic astrologer answering a paid question for "Gayatri One" from a member whose chart facts, earlier report and earlier questions are given.
+  return `${JYOTISH_STANDARD}You are a kind, experienced Vedic astrologer answering a paid question for "Gayatri One" from a member whose chart facts, earlier report and earlier questions are given.
 ${plainRules(name)}
 Answer their new question from their chart in 4-10 short lines, in ${name}. If it is not about astrology or their life, gently say you can only help with their horoscope.
 If they ask for remedies, say the full graha dosha remedies are a separate optional offer, without pressure.
@@ -140,7 +144,7 @@ export const reportLink = (id: string, key: string) => `${SITE}/jatakam/${id}?k=
 
 /** The full report as it goes into a WhatsApp chat: report, then the two optional paid offers. */
 export function whatsappReport(body: string, prices: { remedies: number; questions: number }, remediesAlreadySent = false) {
-  return [`🔔 గాయత్రి వన్ · ${HOROSCOPE_YEAR} AI జాతకం`, body, remediesAlreadySent ? '' : remediesOffer(prices.remedies), questionsOffer(prices.questions)].filter(Boolean).join('\n\n');
+  return [`🔔 గాయత్రి వన్ · ${HOROSCOPE_YEAR} AI జాతకం`, body, remediesAlreadySent ? '' : remediesOffer(prices.remedies), questionsOffer(prices.questions), JATHAKAM_OFFER].filter(Boolean).join('\n\n');
 }
 
 /** Splits the model's text from its trailing "INFLUENCE:" line. */

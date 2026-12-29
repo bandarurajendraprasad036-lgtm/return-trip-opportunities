@@ -1,10 +1,9 @@
 import { supabase } from '@/integrations/supabase/client';
+import { indianMobile } from '@/lib/horoscope-offer';
 
 /** Standard 10-digit Indian mobile (strips +91, 91, a leading 0, spaces and dashes), or null when not valid. */
 export function normalizeMobile(value: string | null | undefined): string | null {
-  const digits = String(value ?? '').replace(/\D/g, '');
-  const local = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits.length === 11 && digits.startsWith('0') ? digits.slice(1) : digits;
-  return /^[6-9]\d{9}$/.test(local) ? local : null;
+  return indianMobile(String(value ?? ''));
 }
 
 /** Keeps the first row of each normalised number (number stored in 10-digit form); later repeats are dropped. */

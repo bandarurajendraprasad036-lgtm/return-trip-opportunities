@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { HOROSCOPE_OFFER_KEY, PRICE_PRESETS, QUESTIONS_PER_PACK, useHoroscopeOffer, type HoroscopeOffer } from '@/lib/horoscope-offer';
 import { openHoroscopeScreenshot } from '@/lib/horoscope.functions';
+import { listHoroscopeMemberships, openMembershipScreenshot } from '@/lib/horoscope-membership.functions';
 import { paymentDestination } from '@/lib/payment-destination';
 
 const STATUS: Record<string, string> = { waiting_hi: 'WhatsApp మెసేజ్ కోసం ఎదురుచూపు', sending: 'తయారవుతోంది', sent: 'రిపోర్ట్ ఇచ్చాం', failed: 'విఫలం (మళ్ళీ మెసేజ్‌తో)' };
@@ -35,7 +36,8 @@ export function AdminHoroscopeSettings() {
   };
 
   if (!form) return null;
-  const prices: { key: 'report' | 'remedies' | 'questions'; label: string; hint: string }[] = [
+  const prices: { key: 'yearly' | 'report' | 'remedies' | 'questions'; label: string; hint: string }[] = [
+    { key: 'yearly', label: 'వార్షిక సభ్యత్వం ధర (365 రోజులు)', hint: 'ఒకసారి చెల్లిస్తే 365 రోజులు: దోషాలు & పరిహారాలు, ప్రశ్నలు, నిత్య తిథి-వారం-నక్షత్రం, పెళ్లి పొంతన (36 గుణాలు) అన్నీ ఉచితం. ₹0 పెడితే సభ్యత్వం ఉచితం.' },
     { key: 'report', label: 'సాధారణ 2027 జాతకం ధర', hint: form.paymentMode ? 'Payment Mode ON: ఈ ధర అడుగుతుంది (jaivaasavi పాస్‌వర్డ్‌తో ఉచితం)' : 'Payment Mode OFF: అందరికీ ఉచితం' },
     { key: 'remedies', label: 'గ్రహ దోషాలు & నివారణ పరిహారాల ధర', hint: 'ఎప్పుడూ ఉచితం కాదు (పాస్‌వర్డ్ ఉన్నా సరే)' },
     { key: 'questions', label: `ప్రత్యేక ప్రశ్నల ధర (${QUESTIONS_PER_PACK} ప్రశ్నలకు)`, hint: 'ఒక్కరి జాతకానికి; వేరే వారికి మళ్ళీ కొత్తగా' },
@@ -54,8 +56,28 @@ export function AdminHoroscopeSettings() {
         onChange={value => setForm({ ...form, [item.key]: value })} />)}
       <Button type="submit" className="min-h-11" disabled={busy}>{busy ? <Loader2 className="animate-spin" /> : null}ధరలు సేవ్ · Save prices</Button>
     </form>
+    <YearlyMembers />
     <HoroscopeRequests />
   </section>;
+}
+
+function YearlyMembers() {
+  const { data: rows = [], isPending } = useQuery({ queryKey: ['admin-horoscope-members'], queryFn: () => listHoroscopeMemberships(), refetchInterval: 60_000 });
+  const open = async (id: string) => {
+    try { const { url } = await openMembershipScreenshot({ data: { id } }); window.open(url, '_blank', 'noopener'); }
+    catch { toast.error('స్క్రీన్‌షాట్ తెరవలేకపోయాం'); }
+  };
+  const day = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
+  return <div className="flex flex-col gap-2 border-t pt-3">
+    <h4 className="font-bold">వార్షిక సభ్యులు · Yearly members</h4>
+    {isPending ? <p className="text-sm text-muted-foreground">వస్తోంది…</p>
+      : !rows.length ? <p className="text-sm text-muted-foreground">ఇంకా ఎవరూ లేరు.</p>
+      : <ul className="flex flex-col divide-y">{rows.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+          <span className="min-w-0"><b>{row.phone}</b> · ₹{row.price} · {day(row.startsAt)} నుండి {day(row.expiresAt)} వరకు
+            {Date.parse(row.expiresAt) < Date.now() && <> · గడువు ముగిసింది</>}</span>
+          {row.hasScreenshot && <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={() => void open(row.id)}>స్క్రీన్‌షాట్ ₹</Button>}
+        </li>)}</ul>}
+  </div>;
 }
 
 /** One price with quick picks and a preview of the UPI QR the member will scan for exactly that amount. */

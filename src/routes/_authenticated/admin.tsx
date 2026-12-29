@@ -50,6 +50,7 @@ import { AdminFold, AdminFoldSearch } from "@/components/AdminFold";
 import { AdminTestBell } from "@/components/AdminTestBell";
 import { z } from "zod";
 import { parseDashboardList, type DashboardList } from "@/lib/dashboard-counts";
+import { typedMobile } from "@/lib/horoscope-offer";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   validateSearch: (s: Record<string, unknown>): { view?: 'chat' | 'notifications' | undefined; peer?: string | undefined; list?: DashboardList | undefined } => ({
@@ -350,7 +351,7 @@ function Admin() {
           <Input placeholder="పేరు" value={directName} onChange={(e) => setDirectName(e.target.value)} className="h-8 text-xs" />
           <Input placeholder="పని / కేటగిరీ" value={directService} onChange={(e) => setDirectService(e.target.value)} className="h-8 text-xs" />
           <Input placeholder="ఊరు" value={directTown} onChange={(e) => setDirectTown(e.target.value)} className="h-8 text-xs" />
-          <Input inputMode="numeric" maxLength={10} placeholder="10 అంకెల నంబర్" value={directPhone} onChange={(e) => setDirectPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} className="h-8 text-xs" />
+          <Input inputMode="tel" maxLength={18} placeholder="10 అంకెల నంబర్" value={directPhone} onChange={(e) => setDirectPhone(typedMobile(e.target.value))} className="h-8 text-xs" />
         </div>
         <Button size="sm" className="h-8 w-full" onClick={() => void addDirectContact()}>
           <Plus className="mr-1 size-3.5" /> డైరెక్ట్ నంబర్ సేవ్ చేయండి

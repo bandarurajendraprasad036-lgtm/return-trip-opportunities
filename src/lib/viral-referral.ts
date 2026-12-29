@@ -1,3 +1,5 @@
+import { indianMobile } from '@/lib/horoscope-offer';
+
 export const FIRST_ROUND = 10;
 export const EXTRA_ROUND = 3;
 
@@ -15,9 +17,7 @@ export type ViralSubmitResult =
 
 /** Last 10 digits of a typed or picked number ("+91 98480 12345" -> "9848012345"); '' when not an Indian mobile. */
 export function cleanMobile(value: string) {
-  const digits = value.replace(/\D/g, '');
-  const local = digits.length > 10 && digits.startsWith('91') ? digits.slice(-10) : digits.length === 11 && digits.startsWith('0') ? digits.slice(1) : digits;
-  return /^[6-9]\d{9}$/.test(local) ? local : '';
+  return indianMobile(value) ?? '';
 }
 
 /** Boxes ready to submit: every box filled with a valid mobile, no number twice. */

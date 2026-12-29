@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Loader2, MessageCircle, Search, Share2 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { MessageCircle, Search, Send, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { HOROSCOPE_WHATSAPP_NUMBER, indianMobile } from '@/lib/horoscope-offer';
-import { RASHI_LABELS, findRashi, rashiLabel, rashiRequestText } from '@/lib/rashi-search';
-import { useQuery } from '@tanstack/react-query';
-import { getRashiShareText, sendRashiForecast } from '@/lib/rashi-forecast.functions';
-import { useLanguage } from '@/lib/language';
+import { indianMobile, typedMobile, whatsappChatLink } from '@/lib/horoscope-offer';
+import { JATHAKAM_OFFER, RASHI_LABELS, RASHI_YEAR, findRashi, panchangamLine, rashiLabel } from '@/lib/rashi-search';
+import { getRashiShareText } from '@/lib/rashi-forecast.functions';
+import { OPEN_HOROSCOPE_EVENT } from '@/lib/horoscope-profile';
 
 const GLOW_SEEN_KEY = 'gayatri-rashi-search-touched';
 
-/** Home: "which rashi does well in 2027?" → the chosen rashi's 2027 phalalu on the WhatsApp number given. */
+/** Home: "which rashi does well in 2027?" → the chosen rashi's full 2027 phalalu, shared from the visitor's own WhatsApp. */
 export function RashiSearch() {
   const [query, setQuery] = useState('');
   const [rashi, setRashi] = useState<number | null>(null);
@@ -50,79 +50,63 @@ export function RashiSearch() {
         {RASHI_LABELS.map((name, index) => <Button key={name} type="button" size="sm" variant="outline" className="min-h-11" onClick={() => { setNotFound(false); setRashi(index); }}>{name}</Button>)}
       </div>
     </div>}
-    {rashi !== null && <RashiSendDialog rashi={rashi} onClose={() => setRashi(null)} />}
+    {rashi !== null && <RashiShareDialog rashi={rashi} onClose={() => setRashi(null)} />}
   </div>;
 }
 
-function RashiSendDialog({ rashi, onClose }: { rashi: number; onClose: () => void }) {
-  const language = useLanguage();
+/**
+ * Nothing is sent by the app and the forecast is not shown on the site: both buttons open the visitor's own WhatsApp
+ * with the full phalalu typed, so it is free, needs no Authkey balance and works any number of times, for any rashi.
+ */
+function RashiShareDialog({ rashi, onClose }: { rashi: number; onClose: () => void }) {
   const [phone, setPhone] = useState('');
-  const [sending, setSending] = useState(0);
   const [error, setError] = useState('');
-  const [sentTo, setSentTo] = useState('');
   const label = rashiLabel(rashi);
-  const busy = sending > 0;
-  const full = useQuery({ queryKey: ['rashi-share', rashi], queryFn: () => getRashiShareText({ data: { rashi } }), staleTime: Infinity, retry: 1 });
-  // The whole forecast goes in the shared message; until it loads (or if it fails) a short note with the link does.
-  const shareText = encodeURIComponent(full.data?.text ?? `🔔 ${label} 2027 రాశి ఫలాలు (ఆదాయం, వ్యయం, పని, కుటుంబం, మంచి నెలలు) ఉచితంగా చూడండి 👉 https://gayatrione.com`);
-  // Shared from the visitor's own WhatsApp: free, unlimited, and works even when the Authkey balance is empty.
-  const shareLink = `https://wa.me/?text=${shareText}`;
-  const typedMobile = indianMobile(phone);
-  const directLink = typedMobile ? `https://wa.me/91${typedMobile}?text=${shareText}` : shareLink;
+  const full = useQuery({ queryKey: ['rashi-share', rashi], queryFn: () => getRashiShareText({ data: { rashi } }), staleTime: Infinity, retry: 2 });
+  // Until the saved forecast loads (or if it cannot), the exact numbers and the link still go.
+  const text = full.data?.text
+    ?? `🔔 గాయత్రి వన్ · ${label} ${RASHI_YEAR} రాశి ఫలాలు\n\n${panchangamLine(rashi)}\n\nపూర్తి ఫలాలు ఉచితంగా: https://gayatrione.com\n\n${JATHAKAM_OFFER}`;
 
-  // Unlimited: the button never locks, so the same rashi can go to the same or another number again at once.
-  const send = async () => {
+  const sendToNumber = () => {
     const mobile = indianMobile(phone);
-    if (!mobile) { setError('6, 7, 8 లేదా 9 తో మొదలయ్యే 10 అంకెల WhatsApp నంబర్ ఇవ్వండి'); return; }
+    if (!mobile) { setError('6, 7, 8 లేదా 9 తో మొదలయ్యే WhatsApp నంబర్ ఇవ్వండి (0, +91, 91 తో అయినా సరే)'); return; }
     setError('');
-    setSending(count => count + 1);
-    try { await sendRashiForecast({ data: { rashi, phone: mobile, language } }); setSentTo(mobile); }
-    catch (failure) { setError(failure instanceof Error ? failure.message : 'పంపలేకపోయాం, మళ్ళీ ప్రయత్నించండి'); }
-    finally { setSending(count => count - 1); }
+    window.open(whatsappChatLink(mobile, text), '_blank', 'noopener,noreferrer');
   };
-  const sendAnother = () => { setSentTo(''); setPhone(''); setError(''); };
+  const openHoroscope = () => {
+    onClose();
+    window.dispatchEvent(new Event(OPEN_HOROSCOPE_EVENT));
+  };
 
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
-    <DialogContent className="flex max-w-[calc(100%-1.5rem)] flex-col gap-4 p-4 sm:max-w-md">
-      <DialogTitle className="text-xl text-gold">{label} · 2027</DialogTitle>
-      {sentTo ? <div role="status" className="flex flex-col items-center gap-3 py-4 text-center">
-          <CheckCircle2 className="size-12 text-success" aria-hidden="true" />
-          <DialogDescription className="text-pretty text-base font-bold leading-relaxed">మీ {label} 2027 పూర్తి డీటెయిల్స్ {sentTo} WhatsApp కు పంపాం!</DialogDescription>
-          <Button type="button" className="min-h-12 w-full font-extrabold" onClick={sendAnother}>మరో నంబర్‌కు పంపండి</Button>
-          <Button asChild variant="outline" className="min-h-12 w-full font-extrabold">
-            <a href={shareLink} target="_blank" rel="noopener noreferrer"><Share2 aria-hidden="true" />WhatsApp లో షేర్ చేయండి</a>
-          </Button>
-          <Button type="button" variant="ghost" className="min-h-11 w-full" onClick={onClose}>సరే</Button>
+    <DialogContent className="flex max-h-[92svh] max-w-[calc(100%-1.5rem)] flex-col gap-4 overflow-y-auto overscroll-contain p-4 sm:max-w-md">
+      <DialogTitle className="text-xl text-gold">{label} · {RASHI_YEAR}</DialogTitle>
+      <DialogDescription className="text-pretty text-[15px] leading-relaxed text-foreground">
+        కింది బటన్ నొక్కితే మీ WhatsApp ఓపెన్ అవుతుంది. {label} {RASHI_YEAR} పూర్తి ఫలాలు (ఆదాయం-వ్యయం అంకెలు, పని, కుటుంబం, మంచి నెలలు) రెడీగా ఉంటాయి. మీకే లేదా ఎవరికైనా, ఎన్నిసార్లయినా ఉచితంగా పంపండి.
+      </DialogDescription>
+      <Button asChild className="h-auto min-h-14 whitespace-normal bg-success text-base font-extrabold text-success-foreground hover:bg-success/90">
+        <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer">
+          <MessageCircle aria-hidden="true" />నా {RASHI_YEAR} రాశి ఫలాలు WhatsApp లో పొందండి
+        </a>
+      </Button>
+      <form className="flex flex-col gap-3 border-t pt-4" noValidate onSubmit={event => { event.preventDefault(); sendToNumber(); }}>
+        <p className="text-pretty text-sm font-bold leading-relaxed text-foreground">వేరే వారి కోసం: వారి WhatsApp నంబర్ ఇవ్వండి. నేరుగా వారి WhatsApp చాట్ పూర్తి ఫలాలతో ఓపెన్ అవుతుంది.</p>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="rashi-phone">వారి WhatsApp నంబర్</Label>
+          <Input id="rashi-phone" type="tel" inputMode="tel" value={phone} maxLength={18} autoComplete="tel-national" className="min-h-11" placeholder="98765 43210"
+            aria-invalid={!!error} aria-describedby={error ? 'rashi-phone-error' : undefined}
+            onChange={event => { setPhone(typedMobile(event.target.value)); setError(''); }} />
         </div>
-        : <div className="flex flex-col gap-4">
-          <DialogDescription className="text-pretty text-[15px] leading-relaxed text-foreground">
-            కింది బటన్ నొక్కి WhatsApp లో Send నొక్కండి. మీ {label} 2027 పూర్తి ఫలాలు (ఆదాయం, వ్యయం, పని, కుటుంబం, మంచి నెలలు) వెంటనే మీ WhatsApp కే వస్తాయి.
-          </DialogDescription>
-          <Button asChild className="min-h-14 bg-success text-base font-extrabold text-success-foreground hover:bg-success/90">
-            <a href={`https://wa.me/${HOROSCOPE_WHATSAPP_NUMBER}?text=${encodeURIComponent(rashiRequestText(rashi))}`} target="_blank" rel="noopener noreferrer">
-              <MessageCircle aria-hidden="true" />నా 2027 రాశి ఫలాలు WhatsApp కు పంపండి
-            </a>
-          </Button>
-        <form className="flex flex-col gap-3 border-t pt-4" onSubmit={event => { event.preventDefault(); void send(); }}>
-          <p className="text-pretty text-sm font-bold leading-relaxed text-foreground">వేరే వారి కోసం: వారి WhatsApp నంబర్ ఇవ్వండి — ఫలాలు నేరుగా వారి WhatsApp కే వెళ్తాయి.</p>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="rashi-phone">వారి 10 అంకెల WhatsApp నంబర్</Label>
-            <Input id="rashi-phone" type="tel" inputMode="numeric" value={phone} onChange={event => setPhone(event.target.value)} maxLength={14} autoComplete="tel-national" className="min-h-11" required />
-          </div>
-          {error && <div role="alert" className="flex flex-col gap-2">
-            <p className="text-sm font-bold text-destructive">{error}</p>
-            <Button asChild className="min-h-12 bg-success font-extrabold text-success-foreground hover:bg-success/90">
-              <a href={directLink} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden="true" />మీ WhatsApp నుండి నేరుగా పంపండి</a>
-            </Button>
-          </div>}
-          <Button type="submit" variant="outline" aria-busy={busy} className="min-h-12 font-extrabold">
-            {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}{busy ? 'పంపుతున్నాం…' : 'వారి WhatsApp కు పంపండి'}
-          </Button>
-        </form>
-        <Button asChild variant="ghost" className="min-h-12 font-extrabold">
-          <a href={shareLink} target="_blank" rel="noopener noreferrer"><Share2 aria-hidden="true" />WhatsApp లో ఎంత మందికైనా షేర్ చేయండి</a>
+        {error && <p id="rashi-phone-error" role="alert" className="text-sm font-bold text-destructive">{error}</p>}
+        <Button type="submit" variant="outline" className="h-auto min-h-12 whitespace-normal font-extrabold">
+          <Send aria-hidden="true" />వారి WhatsApp కు పంపండి
         </Button>
-        </div>}
+      </form>
+      <Button type="button" variant="destructive" onClick={openHoroscope}
+        className="h-auto min-h-14 whitespace-normal border-2 border-gold py-3 text-left text-sm font-bold leading-relaxed">
+        <Sparkles className="shrink-0" aria-hidden="true" />
+        <span>కేవలం ₹30 చెల్లించి ఈ సంవత్సరం అంతా (365 రోజులు) మీ జాతక దోషాలు & నివారణలు, నిత్య తిథి-వారం-నక్షత్రం మరియు పెళ్లి లగ్న-గణ పొంతనల పూర్తి డేటా ఎప్పటికప్పుడు అప్‌డేట్ పొందండి 👉 &apos;AI తో జాతకం చెప్పించుకోండి&apos; లోకి వెళ్ళండి</span>
+      </Button>
     </DialogContent>
   </Dialog>;
 }

@@ -8,6 +8,7 @@ import { useMe } from '@/lib/session';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { typedMobile } from '@/lib/horoscope-offer';
 
 type Gender = 'male' | 'female' | 'other';
 const GENDERS: { value: Gender; label: string }[] = [
@@ -79,8 +80,8 @@ export function AskMobileNumber() {
   return <form onSubmit={save} className="flex flex-col gap-3 rounded-lg border-2 border-primary p-3">
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={`${id}-mobile`} className="text-lg font-bold">మీ మొబైల్ నంబర్ ఇవ్వండి</Label>
-      <Input id={`${id}-mobile`} type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={phone}
-        onChange={e => { setPhone(e.target.value.replace(/\D/g, '').slice(0, 10)); setMsg(''); }}
+      <Input id={`${id}-mobile`} type="tel" inputMode="tel" autoComplete="tel-national" maxLength={18} value={phone}
+        onChange={e => { setPhone(typedMobile(e.target.value)); setMsg(''); }}
         onFocus={e => { const form = e.currentTarget.form; setTimeout(() => form?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 300); }}
         placeholder="10 అంకెల నంబర్" className="h-12 text-lg" />
     </div>

@@ -34,6 +34,36 @@ export function findRashi(text: string): number | null {
 
 export const rashiLabel = (index: number) => `${RASHI_LABELS[index] ?? ''} రాశి`;
 
+export const SAMVATSARA = 'శ్రీ పరాభవ నామ సంవత్సరం';
+
+/** The Telugu panchangam's ఆదాయం-వ్యయం and రాజపూజ్యం-అవమానం for each rashi this year (Mesha = 0), as given by the admin. */
+export const RASHI_PANCHANGAM: ReadonlyArray<{ aadayam: number; vyayam: number; rajapujyam: number; avamanam: number }> = [
+  { aadayam: 5, vyayam: 5, rajapujyam: 3, avamanam: 1 },
+  { aadayam: 14, vyayam: 11, rajapujyam: 6, avamanam: 1 },
+  { aadayam: 2, vyayam: 11, rajapujyam: 2, avamanam: 4 },
+  { aadayam: 11, vyayam: 8, rajapujyam: 5, avamanam: 4 },
+  { aadayam: 14, vyayam: 2, rajapujyam: 1, avamanam: 7 },
+  { aadayam: 2, vyayam: 11, rajapujyam: 4, avamanam: 7 },
+  { aadayam: 14, vyayam: 11, rajapujyam: 7, avamanam: 7 },
+  { aadayam: 5, vyayam: 5, rajapujyam: 3, avamanam: 3 },
+  { aadayam: 8, vyayam: 11, rajapujyam: 6, avamanam: 3 },
+  { aadayam: 11, vyayam: 5, rajapujyam: 2, avamanam: 6 },
+  { aadayam: 11, vyayam: 5, rajapujyam: 5, avamanam: 6 },
+  { aadayam: 8, vyayam: 11, rajapujyam: 1, avamanam: 2 },
+];
+
+export const panchangamLine = (index: number) => {
+  const p = RASHI_PANCHANGAM[index];
+  return p ? `💰 ఆదాయం - ${p.aadayam}, వ్యయం - ${p.vyayam} | 👑 రాజపూజ్యం - ${p.rajapujyam}, అవమానం - ${p.avamanam}` : '';
+};
+
+/** Closes every free rashi phalalu and free jathakam message. */
+export const JATHAKAM_OFFER = `---
+🔮 ప్రత్యేక గమనిక:
+ఈ సంవత్సరంలో మీ జాతక చక్రంలోని గ్రహ దోషాలు, సమస్యలు మరియు వాటి నివారణలు (పరిహారాలు), అలాగే మీ వివాహ లగ్న-గణ పొంతనలు మరియు నిత్య తిథి-వారం-నక్షత్ర వివరాల గురించి పూర్తిగా తెలుసుకోవాలంటే — మా AI జాతకం లో కేవలం ₹30 చెల్లించి ఈ సంవత్సరం అంతా మీకు ఎప్పటికప్పుడు అప్‌డేట్ పొందుతూనే ఉండవచ్చు!
+
+👉 ఇప్పుడే పూర్తి వివరాల కోసం ఇక్కడ క్లిక్ చేయండి: https://gayatrione.com`;
+
 /** The message the site's WhatsApp button types: "2027 ధనస్సు రాశి ఫలాలు కావాలి". */
 export const rashiRequestText = (index: number) => `${RASHI_YEAR} ${rashiLabel(index)} ఫలాలు కావాలి`;
 

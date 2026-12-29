@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { supabase } from '@/integrations/supabase/client';
+import { typedMobile } from '@/lib/horoscope-offer';
 
 type HelperView = { id: string; name: string; category: string; town: string; answered: boolean };
 
@@ -56,8 +57,8 @@ export function NumberRequestAnswer({ request }: { request: string }) {
     <p className="text-sm font-bold">{view.data.town} లో {view.data.category} నంబర్ మీ దగ్గర ఉందా?</p>
     <div className="flex flex-col gap-1">
       <Label htmlFor={`${id}-phone`}>{view.data.category} మొబైల్ నంబర్</Label>
-      <Input id={`${id}-phone`} type="tel" inputMode="numeric" maxLength={10} value={phone} placeholder="10 అంకెల నంబర్" className="min-h-11 text-base"
-        onChange={event => { setPhone(event.target.value.replace(/\D/g, '').slice(0, 10)); setError(''); }} />
+      <Input id={`${id}-phone`} type="tel" inputMode="tel" maxLength={18} value={phone} placeholder="10 అంకెల నంబర్" className="min-h-11 text-base"
+        onChange={event => { setPhone(typedMobile(event.target.value)); setError(''); }} />
     </div>
     <div className="flex flex-col gap-1">
       <Label htmlFor={`${id}-name`}>వారి పేరు (ఐచ్ఛికం)</Label>
