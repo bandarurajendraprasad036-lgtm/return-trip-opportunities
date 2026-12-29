@@ -1074,6 +1074,12 @@ export type Database = {
         Update: { created_at?: string; demand_id?: string; from_lat?: number; from_lng?: number; road_km?: number | null; to_lat?: number; to_lng?: number }
         Relationships: []
       }
+      whatsapp_login_sessions: {
+        Row: { code: string; confirmed_at: string | null; created_at: string; expires_at: string; phone: string | null; secret_hash: string; status: string; used_at: string | null; wa_name: string | null }
+        Insert: { code: string; confirmed_at?: string | null; created_at?: string; expires_at?: string; phone?: string | null; secret_hash: string; status?: string; used_at?: string | null; wa_name?: string | null }
+        Update: { code?: string; confirmed_at?: string | null; created_at?: string; expires_at?: string; phone?: string | null; secret_hash?: string; status?: string; used_at?: string | null; wa_name?: string | null }
+        Relationships: []
+      }
       bell_groups: {
         Row: {
           created_at: string

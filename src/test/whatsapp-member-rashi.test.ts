@@ -1,0 +1,61 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { memberCodeIn } from '../../api/_member-login';
+import { parseRashiRequest, rashiRequestText } from '../../api/_rashi-names';
+import { incomingMessages } from '../../api/whatsapp-webhook';
+
+describe('one-tap WhatsApp member login', () => {
+  it('reads the code the site types, and nothing else', () => {
+    expect(memberCodeIn('Hi GayatriOne Member_K7Q2XD')).toBe('Member_K7Q2XD');
+    expect(memberCodeIn('hi gayatrione member_k7q2xd')).toBe('Member_K7Q2XD');
+    expect(memberCodeIn('Hi')).toBeNull();
+    // 0, O, 1 and I are never in a code.
+    expect(memberCodeIn('Hi GayatriOne Member_K0Q1XD')).toBeNull();
+  });
+
+  it('only this browser (holding the secret) can turn a WhatsApp confirmation into a login, once', () => {
+    const server = readFileSync('src/lib/whatsapp-member-login.functions.ts', 'utf8');
+    expect(server).toContain("row.data.secret_hash !== await sha256(data.secret)");
+    expect(server).toContain("update({ status: 'used', used_at: new Date().toISOString() })\n      .eq('code', data.code).eq('status', 'confirmed')");
+    expect(server).toContain("loginProvenPhone(row.data.phone, 'whatsapp')");
+    const webhook = readFileSync('api/_member-login.ts', 'utf8');
+    expect(webhook).toMatch(/\.eq\('code', code\)\.eq\('status', 'pending'\)\.gt\('expires_at'/);
+  });
+
+  it('reads the sender\'s WhatsApp name from Meta\'s contacts list', () => {
+    const body = { entry: [{ changes: [{ value: {
+      contacts: [{ wa_id: '919876543210', profile: { name: 'Ravi Kumar' } }],
+      messages: [{ id: 'wamid.1', from: '919876543210', type: 'text', text: { body: 'Hi GayatriOne Member_K7Q2XD' } }],
+    } }] }] };
+    expect(incomingMessages(body)).toEqual([{ id: 'wamid.1', mobile: '9876543210', text: 'Hi GayatriOne Member_K7Q2XD', image: false, name: 'Ravi Kumar' }]);
+  });
+
+  it('hides the LIVE ON badge under the bell and shows the WhatsApp button to signed-out visitors', () => {
+    const bell = readFileSync('src/components/BellJoin.tsx', 'utf8');
+    expect(bell).not.toContain('<BellLiveBadge />');
+    expect(bell).toContain('{!me && !meLoading && loginConfig.enable_whatsapp_member_login && <WhatsAppMemberLogin />}');
+  });
+});
+
+describe('2027 rashi phalalu on WhatsApp', () => {
+  it('the site button types a message the webhook understands', () => {
+    expect(rashiRequestText(8)).toBe('2027 ధనస్సు రాశి ఫలాలు కావాలి');
+    expect(parseRashiRequest(rashiRequestText(8))).toBe(8);
+    expect(parseRashiRequest('2027 dhanu rasi phalalu')).toBe(8);
+    expect(parseRashiRequest('2027 మకర రాశి ఫలితాలు')).toBe(9);
+  });
+
+  it('ignores ordinary messages', () => {
+    expect(parseRashiRequest('Hi')).toBeNull();
+    expect(parseRashiRequest('ధనస్సు రాశి')).toBeNull();
+    expect(parseRashiRequest('2027 లో లారీ కావాలి')).toBeNull();
+  });
+});
+
+describe('profile: a customer saves without a sub-category', () => {
+  it('the sub-category is optional for customers only', () => {
+    const profile = readFileSync('src/components/AccountProfile.tsx', 'utf8');
+    expect(profile).toContain("required={kind !== 'employer'}");
+    expect(profile).toContain("const customerFallback = choiceKind === 'employer' ? CUSTOMER_CATEGORY : '';");
+  });
+});

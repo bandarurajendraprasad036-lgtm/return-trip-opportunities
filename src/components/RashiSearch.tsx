@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { CheckCircle2, Loader2, Search } from 'lucide-react';
+import { CheckCircle2, Loader2, MessageCircle, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { indianMobile } from '@/lib/horoscope-offer';
-import { RASHI_LABELS, findRashi, rashiLabel } from '@/lib/rashi-search';
+import { HOROSCOPE_WHATSAPP_NUMBER, indianMobile } from '@/lib/horoscope-offer';
+import { RASHI_LABELS, findRashi, rashiLabel, rashiRequestText } from '@/lib/rashi-search';
 import { sendRashiForecast } from '@/lib/rashi-forecast.functions';
 import { useLanguage } from '@/lib/language';
 
@@ -66,19 +66,27 @@ function RashiSendDialog({ rashi, onClose }: { rashi: number; onClose: () => voi
           <DialogDescription className="text-pretty text-base font-bold leading-relaxed">మీ {label} 2027 పూర్తి డీటెయిల్స్ {sentTo} WhatsApp కు పంపాం!</DialogDescription>
           <Button type="button" className="min-h-12 w-full" onClick={onClose}>సరే</Button>
         </div>
-        : <form className="flex flex-col gap-3" onSubmit={event => { event.preventDefault(); void send(); }}>
+        : <div className="flex flex-col gap-4">
           <DialogDescription className="text-pretty text-[15px] leading-relaxed text-foreground">
-            మీ {label} 2027 పూర్తి డీటెయిల్స్ మీ WhatsApp కు పంపబడతాయి. దయచేసి మీ WhatsApp నంబర్ ఇవ్వండి (లేదా వేరే వారి కోసం అయితే వారి మొబైల్ నంబర్ ఇవ్వండి — వారి డీటెయిల్స్ నేరుగా వారి మొబైల్ WhatsApp కే వెళ్తాయి).
+            కింది బటన్ నొక్కి WhatsApp లో Send నొక్కండి. మీ {label} 2027 పూర్తి ఫలాలు (ఆదాయం, వ్యయం, పని, కుటుంబం, మంచి నెలలు) వెంటనే మీ WhatsApp కే వస్తాయి.
           </DialogDescription>
+          <Button asChild className="min-h-14 bg-success text-base font-extrabold text-success-foreground hover:bg-success/90">
+            <a href={`https://wa.me/${HOROSCOPE_WHATSAPP_NUMBER}?text=${encodeURIComponent(rashiRequestText(rashi))}`} target="_blank" rel="noopener noreferrer">
+              <MessageCircle aria-hidden="true" />నా 2027 రాశి ఫలాలు WhatsApp కు పంపండి
+            </a>
+          </Button>
+        <form className="flex flex-col gap-3 border-t pt-4" onSubmit={event => { event.preventDefault(); void send(); }}>
+          <p className="text-pretty text-sm font-bold leading-relaxed text-foreground">వేరే వారి కోసం: వారి WhatsApp నంబర్ ఇవ్వండి — ఫలాలు నేరుగా వారి WhatsApp కే వెళ్తాయి.</p>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="rashi-phone">10 అంకెల WhatsApp నంబర్</Label>
+            <Label htmlFor="rashi-phone">వారి 10 అంకెల WhatsApp నంబర్</Label>
             <Input id="rashi-phone" type="tel" inputMode="numeric" value={phone} onChange={event => setPhone(event.target.value)} maxLength={14} autoComplete="tel-national" className="min-h-11" required />
           </div>
           {error && <p role="alert" className="text-sm font-bold text-destructive">{error}</p>}
-          <Button type="submit" disabled={busy} className="min-h-12 bg-success font-extrabold text-success-foreground hover:bg-success/90">
-            {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}{busy ? 'పంపుతున్నాం…' : 'WhatsApp కు పంపండి'}
+          <Button type="submit" variant="outline" disabled={busy} className="min-h-12 font-extrabold">
+            {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}{busy ? 'పంపుతున్నాం…' : 'వారి WhatsApp కు పంపండి'}
           </Button>
-        </form>}
+        </form>
+        </div>}
     </DialogContent>
   </Dialog>;
 }

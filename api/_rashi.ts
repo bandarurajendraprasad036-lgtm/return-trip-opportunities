@@ -1,0 +1,70 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { generateText } from 'ai';
+import { grahaSigns } from './_panchang.js';
+import { HOROSCOPE_MODEL, whatsappChunks } from './_horoscope.js';
+import { RASHI_YEAR, parseRashiRequest, rashiLabel } from './_rashi-names.js';
+
+export { RASHI_LABELS, RASHI_YEAR, findRashi, parseRashiRequest, rashiLabel, rashiRequestText } from './_rashi-names.js';
+const RASHI_EN = ['Mesha (Aries)', 'Vrishabha (Taurus)', 'Mithuna (Gemini)', 'Karkataka (Cancer)', 'Simha (Leo)', 'Kanya (Virgo)', 'Tula (Libra)', 'Vrishchika (Scorpio)', 'Dhanu (Sagittarius)', 'Makara (Capricorn)', 'Kumbha (Aquarius)', 'Meena (Pisces)'];
+const PER_PHONE_PER_DAY = 5;
+
+/**
+ * One rashi's full 2027 phalalu, written once per language and kept: every member of that rashi gets the same text.
+ * Income and expenditure are described in words: invented panchangam numbers would not match the member's own panchangam.
+ */
+export async function rashiForecast(db: SupabaseClient, rashi: number, language: 'te' | 'en') {
+  const saved = await db.from('rashi_forecasts').select('forecast').eq('year', RASHI_YEAR).eq('rashi', rashi).eq('language', language).maybeSingle();
+  if (saved.data?.forecast) return saved.data.forecast as string;
+  const slow = grahaSigns(new Date(`${RASHI_YEAR}-07-01T06:00:00+05:30`)).filter(g => ['Saturn', 'Jupiter', 'Rahu', 'Ketu'].includes(g.en)).map(g => `${g.en} in ${g.rashiEn}`).join(', ');
+  const name = language === 'te' ? 'Telugu' : 'English';
+  const result = await generateText({
+    model: HOROSCOPE_MODEL,
+    instructions: `You are a kind Vedic astrologer for "Gayatri One". Write the complete ${RASHI_YEAR} rashi phalalu for the ${RASHI_EN[rashi]} Moon sign in simple, everyday ${name} that a village elder can read.
+Use the slow grahas given. Short lines starting with "•", under these headings in ${name}:
+1) ${RASHI_YEAR} overall (2-3 lines).
+2) Income (ఆదాయం) and expenditure (వ్యయం): how income and expenses look this year, in words. Do not invent panchangam numbers such as "ఆదాయం 11 వ్యయం 5".
+3) Work or job, business, money and savings.
+4) Family, marriage and children.
+5) Health (gentle, no medical advice), education and travel.
+6) The 3 best months of ${RASHI_YEAR} and 1 month to go carefully.
+Warm and hopeful; never frighten; no remedies, poojas, mantras or gemstones; no prices. Plain text, no markdown symbols like * or #, ordinary digits 0-9.
+Keep it under 2,200 characters.`,
+    prompt: `Moon sign: ${RASHI_EN[rashi]}\nSlow grahas in mid-${RASHI_YEAR} (sidereal): ${slow}`,
+  });
+  const forecast = result.text.trim().slice(0, 3000);
+  if (!forecast) throw new Error('EMPTY_FORECAST');
+  await db.from('rashi_forecasts').upsert({ year: RASHI_YEAR, rashi, language, forecast }, { onConflict: 'year,rashi,language' });
+  return forecast;
+}
+
+export const rashiForecastMessage = (rashi: number, forecast: string) =>
+  `🔔 గాయత్రి వన్ · ${rashiLabel(rashi)} ${RASHI_YEAR} రాశి ఫలాలు\n\n${forecast}\n\n🔮 మీ పుట్టిన తేదీతో పూర్తి ${RASHI_YEAR} జాతకం ఉచితం: gayatrione.com`;
+
+/** Cap on sends per number per day, for both the WhatsApp reply and the site's send-to-a-number. */
+export async function rashiSendsToday(db: SupabaseClient, phone: string) {
+  const day = await db.from('rashi_forecast_sends').select('id', { count: 'exact', head: true }).eq('phone', phone).gt('created_at', new Date(Date.now() - 86_400_000).toISOString());
+  if (day.error) throw day.error;
+  return day.count ?? 0;
+}
+
+/**
+ * WhatsApp "2027 ధనస్సు రాశి ఫలాలు కావాలి" (typed by the site's button) → the full forecast back in the chat.
+ * Returns false when the message is not a rashi request.
+ */
+export async function handleRashiRequest(db: SupabaseClient, mobile: string, text: string, reply: (text: string) => Promise<void>) {
+  const rashi = parseRashiRequest(text);
+  if (rashi === null) return false;
+  if (await rashiSendsToday(db, mobile) >= PER_PHONE_PER_DAY) {
+    await reply('ఈ నంబర్‌కు ఈరోజు రాశి ఫలాలు పూర్తయ్యాయి 🙏 రేపు మళ్ళీ అడగండి.');
+    return true;
+  }
+  try {
+    const forecast = await rashiForecast(db, rashi, 'te');
+    for (const chunk of whatsappChunks(rashiForecastMessage(rashi, forecast))) await reply(chunk);
+    await db.from('rashi_forecast_sends').insert({ phone: mobile, rashi, ok: true });
+  } catch (error) {
+    console.error('[rashi] WhatsApp forecast failed', error instanceof Error ? error.message : error);
+    await reply('క్షమించండి 🙏 రాశి ఫలాలు తయారు కావడంలో ఆలస్యం. కొద్ది నిమిషాల తర్వాత అదే మెసేజ్ మళ్ళీ పంపండి.');
+  }
+  return true;
+}
