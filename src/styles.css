@@ -66,6 +66,8 @@
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-success: var(--success);
+  --color-whatsapp: var(--whatsapp);
+  --color-whatsapp-foreground: var(--whatsapp-foreground);
   --color-success-foreground: var(--success-foreground);
   --color-job: var(--job);
   --color-vehicle: var(--vehicle);
@@ -131,6 +133,8 @@
   --search-hint: #767676;
   --alert-foreground: #ffffff;
   --live: #22c55e;
+  --whatsapp: #25d366;
+  --whatsapp-foreground: #000000;
   --radius: 1.25rem;
   --background: var(--royal);
   --foreground: #ffffff;

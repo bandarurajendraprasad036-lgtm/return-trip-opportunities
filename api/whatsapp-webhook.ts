@@ -5,6 +5,8 @@ import { GUIDE_CHOICE, MENU_TITLES, REFERRAL_ASK, hiReplyText, isMenuChoice, men
 import { readAuthkeyConfig, tokenMatches } from './_authkey.js';
 import { registerHelpText, registeredMessage } from './_onboarding.js';
 import { deliverWaitingHoroscope, handleHoroscopeChat } from './_horoscope.js';
+import { confirmMemberLogin } from './_member-login.js';
+import { handleRashiRequest } from './_rashi.js';
 import { ASK_NEED, NEED_LIMIT, helpFoundText, helpListedText, helpThanks, needQueuedText } from './_community-help.js';
 
 const YES_WORDS = new Set(['yes', 'yess', 'yes sir', 'ఎస్', 'అవును', 'అవునండి']);
@@ -71,6 +73,8 @@ const SITE = 'https://gayatrione.com';
 export const WHERE_REPLY = `నమస్కారం అన్నయ్యా! మాది మంచిర్యాల (తెలంగాణ), కానీ మా గాయత్రి వన్ (${SITE}) సేవలు అన్ని ఊర్లలో పనిచేస్తాయి. మీ ఊరు పేరు చెప్పండి, మీ ఊరి పనుల వివరాలు పంపుతాము`;
 const FALLBACK_REPLY = `నమస్కారం అన్నయ్యా 🙏 గాయత్రి వన్ కి స్వాగతం!\n👉 రిజిస్ట్రేషన్ కోసం "రిజిస్ట్రేషన్" అని, సేవల మెనూ కోసం "Hi" అని పంపండి.\n\n🌐 ${SITE}`;
 const FALLBACK_GAP_HOURS = 6;
+/** After the Hi menu: how to get the free 2027 report right here (read by parseReportRequest in _horoscope.ts). */
+export const HOROSCOPE_HINT = `🔮 ఉచిత 2027 AI జాతకం కావాలా? ఈ వివరాలు ఇక్కడే పంపండి:\nపేరు: …\nపుట్టిన తేదీ: DD-MM-YYYY\nపుట్టిన సమయం: HH:MM (తెలిస్తే)\nఊరు / రాశి: …\n\n♈ ఒక రాశి 2027 ఫలాలు కావాలంటే: "2027 ధనస్సు రాశి ఫలాలు కావాలి" అని పంపండి.`;
 
 /** Every reply carries the site link. */
 export const withSiteLink = (text: string) => text.includes('gayatrione.com') ? text : `${text}\n\n🌐 ${SITE}`;
@@ -235,7 +239,7 @@ async function saveReferrals(db: SupabaseClient, mobile: string, text: string, r
   if (counts.new + counts.duplicate + counts.limited > 0) await reply(referralThanks(counts));
 }
 
-export type IncomingMessage = { id: string; mobile: string; text: string; image: boolean };
+export type IncomingMessage = { id: string; mobile: string; text: string; image: boolean; name?: string | null };
 
 const str = (value: unknown) => (typeof value === 'string' || typeof value === 'number' ? String(value) : '');
 
@@ -258,8 +262,14 @@ export function incomingMessages(body: unknown, brandNumber = ''): IncomingMessa
   const record = body as Record<string, any>;
   const own = brandNumber.replace(/\D/g, '').slice(-10);
   const candidates: Record<string, any>[] = [];
+  // Meta sends the sender's WhatsApp profile name beside the message, in `contacts`.
+  const names = new Map<string, string>();
   for (const entry of Array.isArray(record['entry']) ? record['entry'] : []) {
     for (const change of Array.isArray(entry?.changes) ? entry.changes : []) {
+      for (const contact of Array.isArray(change?.value?.contacts) ? change.value.contacts : []) {
+        const name = str(contact?.profile?.name);
+        if (name) names.set(str(contact?.wa_id).slice(-10), name);
+      }
       for (const message of Array.isArray(change?.value?.messages) ? change.value.messages : []) candidates.push(message);
     }
   }
@@ -279,7 +289,8 @@ export function incomingMessages(body: unknown, brandNumber = ''): IncomingMessa
     const id = str(message['id'] ?? message['message_id'] ?? message['wamid'] ?? message['msgid'] ?? message['LogID'] ?? message['logid'])
       // No id from the provider: same sender + same text + same minute counts as one message, so a retry is not answered twice.
       || `ak:${mobile}:${Math.floor(Number(message['timestamp'] ?? Date.now() / 1000) / 60)}:${text.slice(0, 40)}`;
-    return [{ id: id.slice(0, 128), mobile, text, image }];
+    const name = names.get(mobile) || str(message['profile_name'] ?? message['sender_name'] ?? message['name'] ?? message['pushName']) || null;
+    return [{ id: id.slice(0, 128), mobile, text, image, ...(name ? { name: name.slice(0, 80) } : {}) }];
   });
 }
 
@@ -336,6 +347,10 @@ export default async function handler(req: any, res: any) {
         const saved = await db.from('whatsapp_opt_outs').upsert({ phone: message.mobile }, { onConflict: 'phone', ignoreDuplicates: true });
         if (saved.error) throw saved.error;
         await db.from('help_suggestions').update({ status: 'declined', answered_at: new Date().toISOString() }).eq('phone', message.mobile).eq('status', 'pending');
+      } else if (await confirmMemberLogin(db, message.mobile, message.name ?? null, message.text, reply)) {
+        // The site's green button: this number becomes a member and that browser signs in.
+      } else if (await handleRashiRequest(db, message.mobile, message.text, reply)) {
+        // "2027 ధనస్సు రాశి ఫలాలు కావాలి" from the site's rashi button.
       } else if (await deliverWaitingHoroscope(db, message.mobile, reply)) {
         // The details message sent from the AI horoscope form: their report goes back instead of the menu.
       } else if (await handleHoroscopeChat(db, { mobile: message.mobile, text: message.text, image: message.image, followUp: isHoroscopeQuestion(kind) }, reply)) {
@@ -367,6 +382,7 @@ export default async function handler(req: any, res: any) {
         await saveReferrals(db, message.mobile, message.text, reply);
       } else if (kind === 'hi' || kind === 'referrals' || (kind === 'yes' && !stage)) {
         await reply(hiReplyText(await readTemplates(db)));
+        if (kind === 'hi') await reply(HOROSCOPE_HINT);
         await startOnboarding(db, message.mobile, stage, reply);
       } else if (kind.startsWith('menu_')) {
         const choice = kind.slice(5) as MenuChoice;

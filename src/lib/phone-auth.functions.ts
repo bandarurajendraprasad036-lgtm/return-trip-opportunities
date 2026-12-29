@@ -6,48 +6,12 @@ import type { AdminAlertKind } from '@/lib/admin-alerts.server';
 const tokenInput = z.object({ idToken: z.string().min(100).max(4000) }).strict();
 const PHONE_EMAIL = (phone: string) => `${phone}@phone.returnconnect.app`;
 
-async function admin() {
-  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-  return supabaseAdmin;
-}
-
-async function alertAdmin(kind: AdminAlertKind, key: string, te: string, en: string, details: string) {
-  const { raiseAdminAlert } = await import('@/lib/admin-alerts.server');
-  await raiseAdminAlert(await admin(), kind, key, te, en, details);
-}
-
-/** Records the verified number on the account; a different verified number may be swapped in only once. */
-async function attachVerifiedPhone(userId: string, phone: string, provider: 'firebase' | 'whatsapp' = 'firebase') {
-  const db = await admin();
-  const other = await db.from('profiles').select('id').neq('id', userId).like('phone', `%${phone}`).limit(5);
-  if (other.error) throw new Error('DATABASE_ERROR');
-  if ((other.data ?? []).some(row => row.id !== userId)) throw new Error('MOBILE_ALREADY_REGISTERED');
-  const existing = await db.from('phone_verifications').select('phone').eq('user_id', userId).maybeSingle();
-  if (existing.data && existing.data.phone !== phone) {
-    const used = await db.from('profile_phone_changes').select('user_id').eq('user_id', userId).maybeSingle();
-    if (used.data) throw new Error('PHONE_CHANGE_ALREADY_USED');
-    await db.from('profile_phone_changes').insert({ user_id: userId });
-  }
-  const saved = await db.from('profiles').update({ phone }).eq('id', userId);
-  if (saved.error) throw new Error(saved.error.message.includes('MOBILE_ALREADY_REGISTERED') ? 'MOBILE_ALREADY_REGISTERED' : 'DATABASE_ERROR');
-  const verified = await db.from('phone_verifications').upsert({ user_id: userId, phone, provider, verified_at: new Date().toISOString() });
-  if (verified.error) throw new Error(verified.error.code === '23505' ? 'MOBILE_ALREADY_REGISTERED' : 'DATABASE_ERROR');
-}
-
-/** A one-time session link for the account; the browser exchanges it for a normal Supabase session. */
-async function sessionTokenFor(userId: string) {
-  const db = await admin();
-  const user = await db.auth.admin.getUserById(userId);
-  const email = user.data.user?.email;
-  if (!email) throw new Error('LOGIN_FAILED');
-  const link = await db.auth.admin.generateLink({ type: 'magiclink', email });
-  const tokenHash = link.data.properties?.hashed_token;
-  if (link.error || !tokenHash) {
-    await alertAdmin('auth', 'phone-login', 'మొబైల్ లాగిన్ విఫలమవుతోంది', 'Mobile login (session link) is failing', link.error?.message ?? 'no token');
-    throw new Error('LOGIN_FAILED');
-  }
-  return tokenHash;
-}
+const server = () => import('./phone-login.server');
+const admin = async () => (await server()).admin();
+const alertAdmin = async (kind: AdminAlertKind, key: string, te: string, en: string, details: string) => (await server()).alertAdmin(kind, key, te, en, details);
+const attachVerifiedPhone = async (userId: string, phone: string, provider: 'firebase' | 'whatsapp' = 'firebase') => (await server()).attachVerifiedPhone(userId, phone, provider);
+const sessionTokenFor = async (userId: string) => (await server()).sessionTokenFor(userId);
+const loginProvenPhone = async (phone: string, provider: 'firebase' | 'whatsapp') => (await server()).loginProvenPhone(phone, provider);
 
 async function verifyToken(idToken: string) {
   const { verifiedPhoneFromFirebaseToken } = await import('./firebase-token.server');
@@ -120,31 +84,6 @@ export const phoneLogin = createServerFn({ method: 'POST' })
     if (!(await currentLoginConfig()).enable_otp_login) throw new Error('OTP_LOGIN_DISABLED');
     return { tokenHash: await loginProvenPhone(await verifyToken(data.idToken), 'firebase') };
   });
-
-/** Signs in to the account whose verified number this is, the number's own invite account, or a new account. */
-async function loginProvenPhone(phone: string, provider: 'firebase' | 'whatsapp') {
-  const db = await admin();
-  const verified = await db.from('phone_verifications').select('user_id').eq('phone', phone).maybeSingle();
-  let userId = verified.data?.user_id ?? null;
-  if (!userId) {
-    const holder = await db.from('profiles').select('id').like('phone', `%${phone}`).limit(1).maybeSingle();
-    if (holder.data) {
-      // The number's own account (opened from a WhatsApp invite): the code now proves it.
-      const owner = await db.auth.admin.getUserById(holder.data.id);
-      if (owner.data.user?.email !== PHONE_EMAIL(phone)) throw new Error('MOBILE_ON_OTHER_ACCOUNT');
-      await attachVerifiedPhone(holder.data.id, phone, provider);
-      return sessionTokenFor(holder.data.id);
-    }
-    const created = await db.auth.admin.createUser({ email: PHONE_EMAIL(phone), email_confirm: true, user_metadata: { phone } });
-    if (created.error || !created.data.user) {
-      await alertAdmin('auth', 'phone-register', 'మొబైల్‌తో కొత్త ఖాతా తెరవడం విఫలమైంది', 'Creating an account from a verified mobile failed', created.error?.message ?? 'no user');
-      throw new Error('REGISTRATION_FAILED');
-    }
-    userId = created.data.user.id;
-    await attachVerifiedPhone(userId, phone, provider);
-  }
-  return sessionTokenFor(userId);
-}
 
 export const googleLogin = createServerFn({ method: 'POST' })
   .inputValidator((data: unknown) => tokenInput.parse(data))

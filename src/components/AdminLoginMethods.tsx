@@ -9,6 +9,7 @@ import { PUBLIC_SETTINGS_QUERY } from '@/lib/use-public-settings';
 import { useMe } from '@/lib/session';
 
 const METHODS: { key: keyof LoginConfig; label: string; hint: string }[] = [
+  { key: 'enable_whatsapp_member_login', label: 'WhatsApp 1-Tap Member Login (917995799088)', hint: 'హోమ్ గంట కింద ఆకుపచ్చ బటన్: \'Hi\' పంపితే ఆటో-లాగిన్' },
   { key: 'enable_google_login', label: 'Google Login', hint: 'Continue with Google · గూగుల్‌తో లాగిన్' },
   { key: 'enable_whatsapp_otp_login', label: 'Authkey WhatsApp OTP Login (917995799088)', hint: 'WhatsApp కు 6 అంకెల కోడ్' },
   { key: 'enable_otp_login', label: 'Firebase SMS OTP Login (fallback)', hint: 'WhatsApp & Google విఫలమైతే SMS కోడ్' },

@@ -119,7 +119,9 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
           const key = normalizeCategory(raw);
           return base.find(option => key && normalizeCategory(option.value) === key)?.value ?? raw;
         };
-        const main = canonical(program.category ?? '');
+        // A customer saved without a needed service is stored as "Customer"; the dropdown shows that as "None".
+        const stored = loadedKind === 'employer' && program.category?.trim() === 'Customer' ? '' : program.category ?? '';
+        const main = canonical(stored);
         setCategory(main);
         const saved = (program.categories ?? []).map(item => canonical(item.trim())).filter(Boolean);
         setExtraCategories([...new Set(saved.filter(item => normalizeCategory(item) !== normalizeCategory(main)))].slice(0, MAX_PROFILE_CATEGORIES - 1));
@@ -165,10 +167,13 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
   };
 
   type Choice = { role: string; category: string };
+  const CUSTOMER_CATEGORY = 'Customer';
   const buildPayload = (choice: Choice = { role, category }) => {
     const choiceKind = roleKind(choice.role, roles);
     const vehicle = choiceKind === 'owner';
-    const savedCategory = vehicle ? vehicleCategory(vehicleType, isCar(vehicleType) ? '' : tons) : choice.category.trim();
+    // A customer has no work section of their own, so the service they need is optional.
+    const customerFallback = choiceKind === 'employer' ? CUSTOMER_CATEGORY : '';
+    const savedCategory = vehicle ? vehicleCategory(vehicleType, isCar(vehicleType) ? '' : tons) : choice.category.trim() || customerFallback;
     if (!name.trim() || !location.trim() || !savedCategory) return null;
     if (!completionOnly && !hasValidMobile(me?.profile?.phone)) return null;
     const { kind: storedKind, occupation } = roleStorage(choice.role, roles, savedCategory, legacyOccupation);
@@ -273,7 +278,8 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
       return;
     }
     if (!buildPayload(choice)) {
-      toast.info(roleKind(choice.role, roles) === 'owner' ? 'పేరు, ఊరు, వాహనం, సరైన టన్నులు నింపండి' : 'పేరు, ఊరు, విభాగం నింపండి');
+      const choiceKind = roleKind(choice.role, roles);
+      toast.info(choiceKind === 'owner' ? 'పేరు, ఊరు, వాహనం, సరైన టన్నులు నింపండి' : choiceKind === 'employer' ? 'పేరు, ఊరు నింపండి' : 'పేరు, ఊరు, విభాగం నింపండి');
       return;
     }
     setBusy(true);
@@ -325,7 +331,7 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
 
   const categoryHeading =
     kind === 'employer'
-      ? { te: 'మీకు ఏ సేవ కావాలి?', en: 'Which Service Do You Need?' }
+      ? { te: 'మీకు ఏ సేవ కావాలి? (ఐచ్ఛికం)', en: 'Which Service Do You Need? (optional)' }
       : kind === 'business'
         ? { te: 'మీ వ్యాపార విభాగం', en: 'Your Business Category' }
         : { te: 'మీ పని విభాగం', en: 'Your Work Category' };
@@ -430,10 +436,10 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
                       edit(setCategory)(next);
                       setExtraCategories(current => current.filter(item => normalizeCategory(item) !== normalizeCategory(next)));
                     }}
-                    required
+                    required={kind !== 'employer'}
                     className="h-12 min-w-0 flex-1 rounded-md border bg-card px-3"
                   >
-                    <option value="">ఎంచుకోండి · Choose</option>
+                    <option value="">{kind === 'employer' ? 'ఏదీ లేదు · None' : 'ఎంచుకోండి · Choose'}</option>
                     {categoryOptions.map(item => (
                       <option translate="no" key={item.value} value={item.value}>
                         {item.te === item.en ? item.te : `${item.te} / ${item.en}`}
