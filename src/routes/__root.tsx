@@ -14,6 +14,7 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
+import { Analytics } from "@vercel/analytics/react";
 import { supabase } from "@/integrations/supabase/client";
 import appCss from "../styles.css?url";
 import { setupOfflineSupport } from "@/lib/offline";
@@ -129,6 +130,7 @@ function RootShell({ children }: { children: ReactNode }) {
       </head>
       <body>
         {children}
+        <Analytics />
         <Scripts />
       </body>
     </html>
