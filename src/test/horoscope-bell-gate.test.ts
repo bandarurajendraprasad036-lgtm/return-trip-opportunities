@@ -29,4 +29,10 @@ describe('Jathakam bell gate', () => {
     const dialog = readFileSync('src/components/HoroscopeDialog.tsx', 'utf8');
     expect(dialog).toContain('const gate = !bellDone && (meLoading || needsBellGate(!!me));');
   });
+  it('the rashi phalalu popup rings the same bell before the WhatsApp buttons', () => {
+    const rashi = readFileSync('src/components/RashiSearch.tsx', 'utf8');
+    expect(rashi).toContain('const gate = !bellDone && (meLoading || needsBellGate(!!me));');
+    expect(rashi).toContain('<BellGate what="రాశి ఫలాలు" onDone={() => setBellDone(true)} />');
+    expect(rashi.indexOf('{!gate && <>')).toBeLessThan(rashi.indexOf('ownWhatsappLink(text)'));
+  });
 });

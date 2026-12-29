@@ -20,7 +20,7 @@ export function needsBellGate(signedIn: boolean) {
  * Before the AI jathakam: ring the bell (Chrome's Allow is asked in this tap), sign in with Gmail or WhatsApp OTP,
  * then notifications switch on for that account, so jathakam, panchang and offers keep reaching them.
  */
-export function BellGate({ onDone }: { onDone: () => void }) {
+export function BellGate({ onDone, what = 'జాతకం' }: { onDone: () => void; what?: string }) {
   const { data: me } = useMe();
   const qc = useQueryClient();
   const [stage, setStage] = useState<'ring' | 'login'>('ring');
@@ -52,18 +52,18 @@ export function BellGate({ onDone }: { onDone: () => void }) {
 
   return <section aria-label="ముందు గంట కొట్టండి" className="flex flex-col items-center gap-3 text-center">
     {stage === 'ring' ? <>
-      <p className="text-pretty text-lg font-extrabold leading-snug text-gold">జాతకం కోసం ముందు గంట కొట్టండి</p>
+      <p className="text-pretty text-lg font-extrabold leading-snug text-gold">{what} కోసం ముందు గంట కొట్టండి</p>
       <Button type="button" variant="ghost" onClick={ring} disabled={busy} aria-label="గంట కొట్టండి · Ring the bell"
-        className="home-bell grid size-24 place-items-center rounded-full border-2 border-gold text-gold">
+        className="home-bell grid size-24 place-items-center rounded-full border-2 border-gold text-gold [&_svg:not([class*='size-'])]:size-14 [&_svg]:size-14">
         {busy ? <Loader2 className="size-12 animate-spin" aria-hidden="true" /> : <Bell className="size-14" aria-hidden="true" />}
       </Button>
       <ol className="flex list-decimal flex-col gap-1 pl-5 text-left text-sm leading-relaxed">
         <li className="text-pretty">గంట నొక్కగానే Chrome అడిగే <b>Allow</b> నొక్కండి.</li>
         <li className="text-pretty">Gmail లేదా మొబైల్ నంబర్ + WhatsApp కోడ్‌తో లాగిన్ అవ్వండి.</li>
-        <li className="text-pretty">అంతే! మీ జాతకం వెంటనే, ఆ తర్వాత నిత్య పంచాంగం & ఆఫర్ల నోటిఫికేషన్లు ఎప్పటికీ వస్తాయి.</li>
+        <li className="text-pretty">అంతే! మీ {what} వెంటనే, ఆ తర్వాత నిత్య పంచాంగం & ఆఫర్ల నోటిఫికేషన్లు ఎప్పటికీ వస్తాయి.</li>
       </ol>
     </> : <div className="flex w-full flex-col gap-3 text-left">
-      <p role="status" className="text-pretty rounded-lg border-2 border-gold p-3 text-base font-extrabold leading-snug text-gold">మీ గంట నమోదు కావడానికి లాగిన్ అవ్వండి. ఆ తర్వాత వెంటనే మీ జాతకం.</p>
+      <p role="status" className="text-pretty rounded-lg border-2 border-gold p-3 text-base font-extrabold leading-snug text-gold">మీ గంట నమోదు కావడానికి లాగిన్ అవ్వండి. ఆ తర్వాత వెంటనే మీ {what}.</p>
       {busy ? <p role="status" className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin" aria-hidden="true" />నోటిఫికేషన్లు ఆన్ అవుతున్నాయి…</p>
         : <LoginChoices purpose="register" onDone={() => void subscribe()} />}
     </div>}
