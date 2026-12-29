@@ -57,6 +57,30 @@ export const panchangamLine = (index: number) => {
   return p ? `💰 ఆదాయం - ${p.aadayam}, వ్యయం - ${p.vyayam} | 👑 రాజపూజ్యం - ${p.rajapujyam}, అవమానం - ${p.avamanam}` : '';
 };
 
+/** Opens every message shared from the visitor's own WhatsApp (rashi phalalu, AI jathakam); the owner's exact text. */
+export const GAYATRI_PROMO = `🚗💥 Up to 70% డిస్కౌంట్‌తో రిటర్న్ వెహికల్స్ — ఎప్పటికప్పుడు అందుబాటులో! 
+కారు, ట్రావెల్స్ లేదా గూడ్స్ వెహికల్ కావాలా? పూర్తి రేటు కట్టాల్సిన పనిలేదు! మీ రూట్‌లో వెళ్తున్న రిటర్న్ వెహికల్స్‌ను నేరుగా బుక్ చేసుకోండి & 70% వరకు ఆదా చేసుకోండి! 💸
+
+🌟 గాయత్రి వన్ (Gayatri One) లో మీకు లభించే A-to-Z సేవలు:
+✅ రిటర్న్ వెహికల్స్ (Up to 70% Discount - 24/7 Updates) — వెహికల్ ఓనర్స్‌కు లక్షల రూపాయల విలువైన రిటర్న్ వెహికల్ కిరాయిలు!
+✅ పెళ్లి / జాబ్ బయోడేటా ఉచితంగా (PDF తో సహా)
+✅ సర్వీస్ ప్రొవైడర్స్ (ప్లంబర్, ఎలక్ట్రీషియన్, డ్రైవర్స్ లాంటి 15 సేవలు — మీరు ఒక్కసారి గంట కొడితే 10 మందికి మీ నోటిఫికేషన్ వెళ్తుంది) 🔧
+✅ ఉచిత జాబ్ పోస్టింగ్ & జాబ్ అప్లై — షాపు, కంపెనీ యజమానులు మరియు జాబ్ ఇవ్వాలనుకునే వారికి 6 నెలల్లో ₹6,000 విలువచేసే 3 జాబ్ యాడ్స్ ఉచితం! మీరు జాబ్ ఇవ్వాలన్నా, జాబ్ తీసుకోవాలన్నా ఒక్కసారి ఎంటర్ చేస్తే ఆటోమేటిక్‌గా నోటిఫికేషన్ వెళ్తుంది 💼
+✅ నిత్య తిథి-వారం-నక్షత్రం & AI జాతకం (కేవలం ₹30/- / ₹50/- సంవత్సరం అంతా అప్‌డేట్స్) 🕉️
+
+🌐 వెబ్‌సైట్: www.gayatrione.com
+📲 WhatsApp: 7995799088
+
+-------------------------`;
+
+/** Gayatri One services first, then the rashi phalalu or jathakam below the line. */
+export const withPromo = (body: string) => `${GAYATRI_PROMO}\n${body.trim()}`;
+
+/** The visitor's own WhatsApp (they pick the contact): free, unlimited, nothing to do with Authkey. */
+export const ownWhatsappLink = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
+
+export const jathakamShareText = (name: string, report: string) => withPromo(`🔔 ${name} గారి 2027 AI జాతకం\n\n${report}`);
+
 /** Closes every free rashi phalalu and free jathakam message. */
 export const JATHAKAM_OFFER = `---
 🔮 ప్రత్యేక గమనిక:

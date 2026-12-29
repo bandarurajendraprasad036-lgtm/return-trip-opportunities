@@ -45,10 +45,10 @@ export function useMembership() {
 }
 
 /** "AI తో జాతకం" dialog: the ₹ yearly membership offer, or (for members) daily panchang and marriage matching. */
-export function MembershipCard({ defaultPhone }: { defaultPhone: string }) {
+export function MembershipCard({ defaultPhone, startJoin = false }: { defaultPhone: string; startJoin?: boolean }) {
   const { data: offer = DEFAULT_OFFER } = useHoroscopeOffer();
   const { membership, checking } = useMembership();
-  const [open, setOpen] = useState<'panchang' | 'match' | 'join' | null>(null);
+  const [open, setOpen] = useState<'panchang' | 'match' | 'join' | null>(startJoin ? 'join' : null);
 
   if (checking) return <p role="status" className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin" aria-hidden="true" />సభ్యత్వం చూస్తున్నాం…</p>;
 
@@ -84,6 +84,22 @@ export function MembershipCard({ defaultPhone }: { defaultPhone: string }) {
   </section>;
 }
 
+/** How the ₹ QR and the + button work, in order, before the member pays. */
+function PaymentGuide({ price }: { price: number }) {
+  const steps = [
+    'కింద మీ WhatsApp నంబర్ ఇవ్వగానే QR స్కానర్ వస్తుంది.',
+    `PhonePe / Google Pay / Paytm లాంటి ఏ UPI యాప్‌తో అయినా ఆ QR స్కాన్ చేయండి. ₹${price} అమౌంట్ ఆటోమేటిక్‌గా వస్తుంది, మీరు టైప్ చేయనక్కర్లేదు.`,
+    'పేమెంట్ పూర్తవగానే ఆ స్క్రీన్‌షాట్ తీయండి.',
+    'QR కింద ఉన్న ప్లస్ (+) బటన్ నొక్కి ఆ స్క్రీన్‌షాట్ ఎంచుకోండి. వెంటనే ఆటోమేటిక్‌గా మీ జాతకం సభ్యత్వం అన్‌లాక్ అవుతుంది.',
+  ];
+  return <div className="flex flex-col gap-2 rounded-lg border border-gold/60 p-3">
+    <p className="text-pretty text-sm font-extrabold">₹{price} ఎలా చెల్లించాలి?</p>
+    <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm leading-relaxed">
+      {steps.map(step => <li key={step} className="text-pretty">{step}</li>)}
+    </ol>
+  </div>;
+}
+
 function JoinMembership({ price, defaultPhone }: { price: number; defaultPhone: string }) {
   const [phone, setPhone] = useState(typedMobile(defaultPhone));
   const [busy, setBusy] = useState(false);
@@ -101,6 +117,7 @@ function JoinMembership({ price, defaultPhone }: { price: number; defaultPhone: 
   };
 
   return <div className="flex flex-col gap-3">
+    {price > 0 && <PaymentGuide price={price} />}
     <div className="flex flex-col gap-1.5">
       <Label htmlFor="member-phone">మీ WhatsApp నంబర్ (సభ్యత్వం ఈ నంబర్‌కే)</Label>
       <Input id="member-phone" type="tel" inputMode="tel" autoComplete="tel-national" maxLength={18} value={phone} placeholder="98765 43210"

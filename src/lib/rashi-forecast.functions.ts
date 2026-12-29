@@ -12,5 +12,6 @@ export const getRashiShareText = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const db = (await import('@/integrations/supabase/client.server')).supabaseAdmin as unknown as SupabaseClient;
     const { rashiForecast, rashiForecastMessage } = await import('../../api/_rashi');
-    return { text: rashiForecastMessage(data.rashi, await rashiForecast(db, data.rashi, 'te')) };
+    const { withPromo } = await import('../../api/_rashi-names');
+    return { text: withPromo(rashiForecastMessage(data.rashi, await rashiForecast(db, data.rashi, 'te'))) };
   });
