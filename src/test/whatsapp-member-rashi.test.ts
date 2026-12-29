@@ -60,13 +60,23 @@ describe('2027 rashi phalalu on WhatsApp', () => {
     expect(parseRashiRequest('2027 dhanu rasi phalalu')).toBe(8);
     expect(parseRashiRequest('2027 మకర రాశి ఫలితాలు')).toBe(9);
     expect(parseRashiRequest('2027 తులా రాశి ఫలాలు కావాలి')).toBe(6);
+    expect(parseRashiRequest('2027 ధనస్సు రాశి ఫలాలు కావాలి')).toBe(8);
     expect(parseRashiRequest('తుల రాశి ఫలాలు కావాలి')).toBe(6);
     expect(parseRashiRequest('Simha rasi phalalu')).toBe(4);
   });
 
   it('ignores ordinary messages', () => {
     expect(parseRashiRequest('Hi')).toBeNull();
-    expect(parseRashiRequest('ధనస్సు రాశి')).toBeNull();
+    // Any form gets the forecast: a bare rashi name too, in Telugu or English.
+    expect(parseRashiRequest('ధనస్సు రాశి')).toBe(8);
+    expect(parseRashiRequest('ధనస్సు')).toBe(8);
+    expect(parseRashiRequest('Leo')).toBe(4);
+    expect(parseRashiRequest('dhanu rasi')).toBe(8);
+    expect(parseRashiRequest('మకరం')).toBe(9);
+    // A town typed while registering is not a rashi; a long sentence without రాశి/ఫలాలు is not either.
+    expect(parseRashiRequest('సింహాచలం')).toBeNull();
+    expect(parseRashiRequest('Simhachalam')).toBeNull();
+    expect(parseRashiRequest('నాకు కన్య పెళ్లి సంబంధం కావాలి ఊరు')).toBeNull();
     expect(parseRashiRequest('2027 లో లారీ కావాలి')).toBeNull();
   });
 });

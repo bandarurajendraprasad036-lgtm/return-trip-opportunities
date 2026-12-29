@@ -37,11 +37,21 @@ export const rashiLabel = (index: number) => `${RASHI_LABELS[index] ?? ''} ర�
 /** The message the site's WhatsApp button types: "2027 ధనస్సు రాశి ఫలాలు కావాలి". */
 export const rashiRequestText = (index: number) => `${RASHI_YEAR} ${rashiLabel(index)} ఫలాలు కావాలి`;
 
+const ASKS_PHALALU = /ఫలాల|ఫలితాల|ఫలం|phalalu|palalu|phalitalu|rasi\s*phal|rashi\s*phal|horoscope/i;
+const SAYS_RASHI = /రాశి|రాశీ|\brasi\b|\braasi\b|\brashi\b|\braashi\b/i;
+
 /**
- * A WhatsApp message asking for one rashi's phalalu: "2027 తులా రాశి ఫలాలు కావాలి", "తుల రాశి ఫలాలు", "2027 dhanu
- * rasi phalalu". It must name a rashi and ask for ఫలాలు; the year is optional (the answer is always the 2027 one).
+ * A WhatsApp message asking for one rashi's phalalu, in any form: "2027 ధనస్సు రాశి ఫలాలు కావాలి", "ధనస్సు రాశి",
+ * "dhanu rasi", "Leo", "మకరం". The year is optional (the answer is always the 2027 one). Without ఫలాలు or రాశి, only
+ * a short message that is exactly a rashi name counts, so a town such as "సింహాచలం" typed while registering is not
+ * taken for Simha.
  */
 export function parseRashiRequest(text: string): number | null {
-  if (text.length > 120 || !/ఫలాల|ఫలితాల|ఫలం|phalalu|palalu|phalitalu|rasi\s*phal|rashi\s*phal|horoscope/i.test(text)) return null;
-  return findRashi(text.replace(/\d+/g, ' '));
+  if (text.length > 120) return null;
+  const cleaned = text.replace(/\d+/g, ' ');
+  if (ASKS_PHALALU.test(cleaned) || SAYS_RASHI.test(cleaned)) return findRashi(cleaned);
+  const words = cleaned.normalize('NFC').toLowerCase().replace(/[\u200c\u200d]/g, '').split(/[^\p{L}\p{M}]+/u).filter(Boolean);
+  if (!words.length || words.length > 3) return null;
+  const index = ALIASES.findIndex(names => words.some(word => names.includes(word)));
+  return index >= 0 ? index : null;
 }

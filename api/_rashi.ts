@@ -6,7 +6,6 @@ import { RASHI_YEAR, parseRashiRequest, rashiLabel } from './_rashi-names.js';
 
 export { RASHI_LABELS, RASHI_YEAR, findRashi, parseRashiRequest, rashiLabel, rashiRequestText } from './_rashi-names.js';
 const RASHI_EN = ['Mesha (Aries)', 'Vrishabha (Taurus)', 'Mithuna (Gemini)', 'Karkataka (Cancer)', 'Simha (Leo)', 'Kanya (Virgo)', 'Tula (Libra)', 'Vrishchika (Scorpio)', 'Dhanu (Sagittarius)', 'Makara (Capricorn)', 'Kumbha (Aquarius)', 'Meena (Pisces)'];
-const PER_PHONE_PER_DAY = 5;
 
 /**
  * One rashi's full 2027 phalalu, written once per language and kept: every member of that rashi gets the same text.
@@ -37,34 +36,38 @@ Keep it under 2,200 characters.`,
   return forecast;
 }
 
-export const rashiForecastMessage = (rashi: number, forecast: string) =>
-  `🔔 గాయత్రి వన్ · ${rashiLabel(rashi)} ${RASHI_YEAR} రాశి ఫలాలు\n\n${forecast}\n\n🔮 మీ పుట్టిన తేదీతో పూర్తి ${RASHI_YEAR} జాతకం ఉచితం: gayatrione.com`;
+export const RASHI_SHARE_LINE = `👨‍👩‍👧‍👦 మీ కుటుంబ సభ్యులు & మిత్రుల ${RASHI_YEAR} రాశి ఫలాల కోసం ఇక్కడ క్లిక్ చేయండి: https://gayatrione.com`;
 
-/** Cap on sends per number per day, for both the WhatsApp reply and the site's send-to-a-number. */
-export async function rashiSendsToday(db: SupabaseClient, phone: string) {
-  const day = await db.from('rashi_forecast_sends').select('id', { count: 'exact', head: true }).eq('phone', phone).gt('created_at', new Date(Date.now() - 86_400_000).toISOString());
-  if (day.error) throw day.error;
-  return day.count ?? 0;
-}
+export const rashiForecastMessage = (rashi: number, forecast: string) =>
+  `🔔 గాయత్రి వన్ · ${rashiLabel(rashi)} ${RASHI_YEAR} రాశి ఫలాలు\n\n${forecast}\n\n${RASHI_SHARE_LINE}`;
+
+/** Sent right after the forecast, while the member's 24-hour WhatsApp window is open. */
+export const FREE_SERVICES_MESSAGE = `🙏 గాయత్రి వన్ లో మీకోసం మరిన్ని ఉచిత సేవలు:
+
+🔮 AI పూర్తి ${RASHI_YEAR} జాతకం: మీ పుట్టిన తేదీ, సమయం, ఊరుతో
+💍 పెళ్లి బయోడేటా & 💼 జాబ్ బయోడేటా: నిమిషాల్లో తయారు
+👷 100% ఫ్రీ జాబ్స్: మీ ఊరి దగ్గర పనులు & పనివారు
+🚚 వెహికల్ బుకింగ్: రిటర్న్ ట్రిప్ వాహనాలు
+
+👉 అన్నీ ఉచితం: https://gayatrione.com`;
 
 /**
- * WhatsApp "2027 ధనస్సు రాశి ఫలాలు కావాలి" (typed by the site's button) → the full forecast back in the chat.
+ * WhatsApp rashi request in any form ("2027 ధనస్సు రాశి ఫలాలు కావాలి", "ధనస్సు రాశి", "Leo") → the full 2027
+ * forecast back in the chat, then the free services. No daily cap: the same number may ask again and again, at once.
  * Returns false when the message is not a rashi request.
  */
 export async function handleRashiRequest(db: SupabaseClient, mobile: string, text: string, reply: (text: string) => Promise<void>) {
   const rashi = parseRashiRequest(text);
   if (rashi === null) return false;
-  if (await rashiSendsToday(db, mobile) >= PER_PHONE_PER_DAY) {
-    await reply('ఈ నంబర్‌కు ఈరోజు రాశి ఫలాలు పూర్తయ్యాయి 🙏 రేపు మళ్ళీ అడగండి.');
-    return true;
-  }
   try {
     const forecast = await rashiForecast(db, rashi, 'te');
     for (const chunk of whatsappChunks(rashiForecastMessage(rashi, forecast))) await reply(chunk);
-    await db.from('rashi_forecast_sends').insert({ phone: mobile, rashi, ok: true });
+    await reply(FREE_SERVICES_MESSAGE);
+    // Kept for the admin's counts only; a failed log never stops a reply.
+    await db.from('rashi_forecast_sends').insert({ phone: mobile, rashi, ok: true }).then(() => undefined, () => undefined);
   } catch (error) {
     console.error('[rashi] WhatsApp forecast failed', error instanceof Error ? error.message : error);
-    await reply('క్షమించండి 🙏 రాశి ఫలాలు తయారు కావడంలో ఆలస్యం. కొద్ది నిమిషాల తర్వాత అదే మెసేజ్ మళ్ళీ పంపండి.');
+    await reply('క్షమించండి 🙏 రాశి ఫలాలు తయారు కావడంలో ఆలస్యం. కొద్ది నిమిషాల తర్వాత అదే మెసేజ్ మళ్ళీ పంపండి.').catch(() => undefined);
   }
   return true;
 }
