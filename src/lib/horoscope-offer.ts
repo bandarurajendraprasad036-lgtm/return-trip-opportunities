@@ -26,12 +26,14 @@ export const offerSchema = z.object({
   report: price(30),
   remedies: price(20),
   questions: price(20),
+  /** Yearly membership: doshas & remedies, questions, daily panchang and marriage matching for 365 days. */
+  yearly: price(30),
   local: price(50),
   outside: price(20),
   qr: z.string().max(1_500_000).catch(''),
 });
 export type HoroscopeOffer = z.infer<typeof offerSchema>;
-export const DEFAULT_OFFER: HoroscopeOffer = { paymentMode: false, report: 30, remedies: 20, questions: 20, local: 50, outside: 20, qr: '' };
+export const DEFAULT_OFFER: HoroscopeOffer = { paymentMode: false, report: 30, remedies: 20, questions: 20, yearly: 30, local: 50, outside: 20, qr: '' };
 
 /** The general report's price right now (₹0 while Payment Mode is OFF). */
 export const reportPrice = (offer: HoroscopeOffer) => (offer.paymentMode ? offer.report : 0);

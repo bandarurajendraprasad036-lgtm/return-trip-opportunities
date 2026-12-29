@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { PaymentBox } from '@/components/horoscope/PaymentBox';
 import { HoroscopeReportView } from '@/components/horoscope/HoroscopeReportView';
+import { MembershipCard } from '@/components/horoscope/MembershipCard';
 import { DEFAULT_OFFER, indianMobile, reportPrice, useHoroscopeOffer } from '@/lib/horoscope-offer';
 import { checkHoroscopeCode, getHoroscopeReport, submitHoroscope, type HoroscopeView } from '@/lib/horoscope.functions';
 import { EMPTY_PROFILE, OPEN_HOROSCOPE_EVENT, horoscopeWhatsappUrl, loadHoroscopeProfile, openWhatsapp, profileReady, saveHoroscopeProfile, savedReport, type HoroscopeProfile } from '@/lib/horoscope-profile';
@@ -66,6 +67,7 @@ function HoroscopeDialog({ onOpenChange }: { onOpenChange: (open: boolean) => vo
       <p className="text-pretty rounded-md border border-gold/40 px-3 py-2 text-xs leading-relaxed text-foreground">
         గణనలు: దృక్ సిద్ధాంతం (Drik Siddhanta) · లాహిరి (చిత్రపక్ష) అయనాంశం · బృహత్ పరాశర హోరా శాస్త్రం (BPHS) ప్రకారం మాత్రమే.
       </p>
+      {step !== 'generating' && <MembershipCard defaultPhone={profile.phone} />}
       {step === 'saved' && <SavedStep profile={profile} hasReport={!!savedReport(profile)} onOpenReport={() => void openSaved()}
         onEdit={() => { setForm(profile); setAccess(null); setStep('details'); }}
         onSomeoneElse={() => { setForm({ ...EMPTY_PROFILE, phone: profile.phone }); setAccess(null); setStep('details'); }} />}

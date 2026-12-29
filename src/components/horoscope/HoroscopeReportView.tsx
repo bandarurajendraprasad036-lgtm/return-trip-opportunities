@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { FileDown, Loader2, Lock, MessageCircleQuestion, Share2 } from 'lucide-react';
+import { BadgeCheck, FileDown, Loader2, Lock, MessageCircleQuestion, Share2 } from 'lucide-react';
+import { loadMembership, saveMembership } from '@/lib/horoscope-member';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -28,6 +29,10 @@ async function shareSite() {
 export function HoroscopeReportView({ view, onChange, fullPage = false }: { view: HoroscopeView; onChange: (next: HoroscopeView) => void; fullPage?: boolean }) {
   const questions = useRef<HTMLDivElement>(null);
   const reportHref = `/jatakam/${view.id}?k=${view.key}`;
+  // A report on a member's number brings the membership to this phone too (the report key proves the number).
+  useEffect(() => {
+    if (view.memberUntil && !loadMembership()) saveMembership({ phone: view.phone, key: view.key, until: view.memberUntil });
+  }, [view.memberUntil, view.phone, view.key]);
   return <div className="flex flex-col gap-4">
     <article aria-label={`${view.name} గారి 2027 జాతకం`} className="rounded-xl border border-gold bg-card p-3 print:border-0 print:p-0">
       <h3 className="text-pretty text-lg font-extrabold text-gold">{view.name} గారి 2027 AI జాతకం</h3>
@@ -58,12 +63,23 @@ function RemediesPart({ view, onChange }: { view: HoroscopeView; onChange: (next
       <div className="mt-2 whitespace-pre-line break-words text-[15px] leading-relaxed">{view.remedies}</div>
     </section>;
   }
-  const unlock = async (image: string) => {
+  const unlock = async (image?: string) => {
     setBusy(true);
-    try { onChange(await unlockHoroscopeRemedies({ data: { id: view.id, key: view.key, screenshot: image } })); toast.success('మీ గ్రహ దోషాలు & పరిహారాలు వచ్చాయి'); }
+    try { onChange(await unlockHoroscopeRemedies({ data: { id: view.id, key: view.key, ...(image ? { screenshot: image } : {}) } })); toast.success('మీ గ్రహ దోషాలు & పరిహారాలు వచ్చాయి'); }
     catch (error) { toast.error(failure(error)); }
     finally { setBusy(false); }
   };
+  if (view.memberUntil) {
+    return <section aria-label="గ్రహ దోషాలు & పరిహారాలు" className="flex flex-col gap-2 print:hidden">
+      <p className="flex items-start gap-2 text-pretty text-sm font-bold leading-relaxed">
+        <BadgeCheck className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden="true" />
+        మీ వార్షిక సభ్యత్వంలో గ్రహ దోషాలు & పూర్తి నివారణ పరిహారాలు ఉచితం.
+      </p>
+      <Button type="button" disabled={busy} className="h-auto min-h-12 whitespace-normal font-extrabold" onClick={() => void unlock()}>
+        {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}{busy ? 'తయారవుతోంది…' : 'గ్రహ దోషాలు & పరిహారాలు తెరవండి'}
+      </Button>
+    </section>;
+  }
   return <section aria-label="గ్రహ దోషాలు & పరిహారాలు" className="flex flex-col gap-2 print:hidden">
     <p className="flex items-start gap-2 text-pretty text-sm font-bold leading-relaxed">
       <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -98,9 +114,11 @@ function QuestionsPart({ view, onChange }: { view: HoroscopeView; onChange: (nex
         <p className="mt-1 whitespace-pre-line break-words">{item.a}</p>
       </li>)}
     </ol>}
-    {view.questionCredits > 0
+    {view.questionCredits > 0 || view.memberUntil
       ? <form className="flex flex-col gap-2" onSubmit={event => { event.preventDefault(); void ask(); }}>
-          <Label htmlFor={`q-${view.id}`} className="text-pretty leading-relaxed">మీ ప్రశ్న (ఇంకా {view.questionCredits} ప్రశ్నలు మిగిలాయి)</Label>
+          <Label htmlFor={`q-${view.id}`} className="text-pretty leading-relaxed">
+            {view.memberUntil ? 'మీ ప్రశ్న (వార్షిక సభ్యత్వం)' : `మీ ప్రశ్న (ఇంకా ${view.questionCredits} ప్రశ్నలు మిగిలాయి)`}
+          </Label>
           <Textarea id={`q-${view.id}`} value={question} onChange={event => setQuestion(event.target.value)} maxLength={600} rows={3}
             placeholder="ఉదా: నా పెళ్లి ఎప్పుడు? ఉద్యోగం ఎప్పుడు వస్తుంది?" className="leading-relaxed" />
           <Button type="submit" disabled={busy || question.trim().length < 4} className="min-h-12 font-bold">
