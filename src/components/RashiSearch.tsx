@@ -6,7 +6,8 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { HOROSCOPE_WHATSAPP_NUMBER, indianMobile } from '@/lib/horoscope-offer';
 import { RASHI_LABELS, findRashi, rashiLabel, rashiRequestText } from '@/lib/rashi-search';
-import { sendRashiForecast } from '@/lib/rashi-forecast.functions';
+import { useQuery } from '@tanstack/react-query';
+import { getRashiShareText, sendRashiForecast } from '@/lib/rashi-forecast.functions';
 import { useLanguage } from '@/lib/language';
 
 const GLOW_SEEN_KEY = 'gayatri-rashi-search-touched';
@@ -61,7 +62,9 @@ function RashiSendDialog({ rashi, onClose }: { rashi: number; onClose: () => voi
   const [sentTo, setSentTo] = useState('');
   const label = rashiLabel(rashi);
   const busy = sending > 0;
-  const shareText = encodeURIComponent(`🔔 ${label} 2027 రాశి ఫలాలు (ఆదాయం, వ్యయం, పని, కుటుంబం, మంచి నెలలు) ఉచితంగా చూడండి 👉 https://gayatrione.com`);
+  const full = useQuery({ queryKey: ['rashi-share', rashi], queryFn: () => getRashiShareText({ data: { rashi } }), staleTime: Infinity, retry: 1 });
+  // The whole forecast goes in the shared message; until it loads (or if it fails) a short note with the link does.
+  const shareText = encodeURIComponent(full.data?.text ?? `🔔 ${label} 2027 రాశి ఫలాలు (ఆదాయం, వ్యయం, పని, కుటుంబం, మంచి నెలలు) ఉచితంగా చూడండి 👉 https://gayatrione.com`);
   // Shared from the visitor's own WhatsApp: free, unlimited, and works even when the Authkey balance is empty.
   const shareLink = `https://wa.me/?text=${shareText}`;
   const typedMobile = indianMobile(phone);

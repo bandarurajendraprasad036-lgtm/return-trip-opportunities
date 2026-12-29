@@ -7,6 +7,18 @@ import { indianMobile } from '@/lib/horoscope-offer';
 const TEMPLATE_TEXT_MAX = 880;
 
 /**
+ * The full 2027 phalalu as one WhatsApp message, for sharing from the visitor's own WhatsApp (free, unlimited).
+ * Read-only and public: each rashi's text is written once and then served from the saved copy.
+ */
+export const getRashiShareText = createServerFn({ method: 'GET' })
+  .inputValidator((input: unknown) => z.object({ rashi: z.number().int().min(0).max(11) }).parse(input))
+  .handler(async ({ data }) => {
+    const db = (await import('@/integrations/supabase/client.server')).supabaseAdmin as unknown as SupabaseClient;
+    const { rashiForecast, rashiForecastMessage } = await import('../../api/_rashi');
+    return { text: rashiForecastMessage(data.rashi, await rashiForecast(db, data.rashi, 'te')) };
+  });
+
+/**
  * Home search bar, "someone else's number": the chosen rashi's 2027 phalalu to that WhatsApp number. (For their own
  * number the member taps the WhatsApp button instead, and the full forecast comes back in that chat.) Unlimited sends;
  * never sent to a number that opted out.
