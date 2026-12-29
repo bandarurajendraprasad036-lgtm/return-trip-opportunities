@@ -10,7 +10,7 @@ import { PaymentBox } from '@/components/horoscope/PaymentBox';
 import { HoroscopeReportView } from '@/components/horoscope/HoroscopeReportView';
 import { DEFAULT_OFFER, indianMobile, reportPrice, useHoroscopeOffer } from '@/lib/horoscope-offer';
 import { checkHoroscopeCode, getHoroscopeReport, submitHoroscope, type HoroscopeView } from '@/lib/horoscope.functions';
-import { EMPTY_PROFILE, horoscopeWhatsappUrl, loadHoroscopeProfile, openWhatsapp, profileReady, saveHoroscopeProfile, savedReport, type HoroscopeProfile } from '@/lib/horoscope-profile';
+import { EMPTY_PROFILE, OPEN_HOROSCOPE_EVENT, horoscopeWhatsappUrl, loadHoroscopeProfile, openWhatsapp, profileReady, saveHoroscopeProfile, savedReport, type HoroscopeProfile } from '@/lib/horoscope-profile';
 import { RASHI_NAMES } from '@/lib/panchang';
 import { useLanguage } from '@/lib/language';
 
@@ -20,6 +20,11 @@ type Access = { kind: 'free'; code: string } | { kind: 'screenshot'; image: stri
 /** The red "AI తో జాతకం చెప్పించుకోండి" box on the bell's right shoulder. */
 export function HoroscopeButton() {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_HOROSCOPE_EVENT, show);
+    return () => window.removeEventListener(OPEN_HOROSCOPE_EVENT, show);
+  }, []);
   return <>
     <Button type="button" variant="destructive" onClick={() => setOpen(true)}
       aria-label="AI తో జాతకం చెప్పించుకోండి"
@@ -58,6 +63,9 @@ function HoroscopeDialog({ onOpenChange }: { onOpenChange: (open: boolean) => vo
       <DialogDescription className="text-pretty text-sm leading-relaxed">
         {price > 0 ? `2027 సాధారణ జాతకం ₹${price}` : '2027 సాధారణ జాతకం అందరికీ 100% ఉచితం'} · మీ వివరాలు ఇవ్వగానే ఇక్కడే మరియు మీ WhatsApp కు వస్తుంది.
       </DialogDescription>
+      <p className="text-pretty rounded-md border border-gold/40 px-3 py-2 text-xs leading-relaxed text-foreground">
+        గణనలు: దృక్ సిద్ధాంతం (Drik Siddhanta) · లాహిరి (చిత్రపక్ష) అయనాంశం · బృహత్ పరాశర హోరా శాస్త్రం (BPHS) ప్రకారం మాత్రమే.
+      </p>
       {step === 'saved' && <SavedStep profile={profile} hasReport={!!savedReport(profile)} onOpenReport={() => void openSaved()}
         onEdit={() => { setForm(profile); setAccess(null); setStep('details'); }}
         onSomeoneElse={() => { setForm({ ...EMPTY_PROFILE, phone: profile.phone }); setAccess(null); setStep('details'); }} />}

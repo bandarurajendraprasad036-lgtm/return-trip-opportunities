@@ -59,8 +59,9 @@ export function supabaseAdmin() {
 }
 
 export function toIndianMobile(value: unknown): string | null {
+  // 0 / 91 / +91 / 0091 before the 10 digits are all accepted, as on the site.
   const digits = String(value ?? '').replace(/\D/g, '');
-  const local = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+  const local = digits.length > 10 ? digits.replace(/^(?:00)?(?:91)?0?/, '') : digits;
   return MOBILE.test(local) ? local : null;
 }
 

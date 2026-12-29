@@ -2,6 +2,8 @@ import { safeLocal } from '@/lib/safe-storage';
 import { HOROSCOPE_WHATSAPP_NUMBER } from '@/lib/horoscope-offer';
 
 export const HOROSCOPE_PROFILE_KEY = 'gayatri_horoscope_profile';
+/** Fired on window (e.g. by the rashi popup's ₹30 button) to open the "AI తో జాతకం చెప్పించుకోండి" dialog. */
+export const OPEN_HOROSCOPE_EVENT = 'gayatri:open-horoscope';
 
 /**
  * Kept on the member's phone so a second visit goes straight to WhatsApp. `unlocked` only skips the password

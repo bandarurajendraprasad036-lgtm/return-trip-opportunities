@@ -28,6 +28,7 @@ import { BELL_SIGNUP_EVENT, clearVoiceSignup, missingSteps, readVoiceSignup, sav
 import { useCompetitionEnabled, useLoginConfig } from '@/lib/use-public-settings';
 import { awardErrorMessage } from '@/lib/awards';
 import { BELL_VOTE_NOTICE, COMPETITION_BOARD_QUERY, RING_BELL_EVENT } from '@/lib/competition-boxes';
+import { typedMobile } from '@/lib/horoscope-offer';
 
 type Stage = 'login' | 'phone' | 'vote';
 type BellRecord = { mobile: string | null; verified: boolean };
@@ -297,9 +298,9 @@ function MobileFallbackForm({ onSaved }: { onSaved: () => void }) {
   };
   return <form className="flex flex-col gap-2" onSubmit={event => { event.preventDefault(); void submit(); }}>
     <Label htmlFor={`${id}-mobile`} className="text-base font-bold">మొబైల్ నంబర్</Label>
-    <Input id={`${id}-mobile`} type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={mobile}
+    <Input id={`${id}-mobile`} type="tel" inputMode="tel" autoComplete="tel-national" maxLength={18} value={mobile}
       aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined}
-      onChange={event => setMobile(event.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="9876543210" className="min-h-12 text-lg" />
+      onChange={event => setMobile(typedMobile(event.target.value))} placeholder="9876543210" className="min-h-12 text-lg" />
     {error && <p id={`${id}-error`} role="alert" className="text-sm font-bold text-destructive">{error}</p>}
     <Button type="submit" className="min-h-12 text-base" disabled={busy || mobile.length !== 10}>{busy ? 'సేవ్ చేస్తున్నాం…' : 'నంబర్ సేవ్ చేసి ఓటు వేయండి'}</Button>
   </form>;

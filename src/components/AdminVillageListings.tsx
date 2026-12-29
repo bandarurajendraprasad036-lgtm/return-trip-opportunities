@@ -16,6 +16,7 @@ import { DIRECTORY_QUERY_KEYS, INVITE_PROFESSIONS, adminSaveErrorMessage, contac
 import { useBulkContactsEnabled } from '@/lib/use-public-settings';
 import { CONTACT_CATEGORIES, saveDirectoryContacts, type ContactCategory } from '@/lib/whatsapp-settings';
 import { sendWelcomeGuideWhatsApp } from '@/lib/whatsapp-notify';
+import { typedMobile } from '@/lib/horoscope-offer';
 
 type Row = { name: string; phone: string; profession: string };
 type Listing = { id: string; town: string; district: string | null; kind: string; category: string; name: string; phone: string; claimed_by: string | null };
@@ -186,7 +187,7 @@ export function AdminVillageListings() {
           <fieldset className="grid grid-cols-[1fr_1fr_1fr_auto] items-center gap-1.5">
             <legend className="sr-only">వరుస {index + 1}</legend>
             <Input aria-label={`పేరు ${index + 1}`} placeholder="పేరు" value={row.name} maxLength={60} onChange={e => update(index, { name: e.target.value })} />
-            <Input aria-label={`మొబైల్ ${index + 1}`} placeholder="మొబైల్" inputMode="numeric" value={row.phone} maxLength={10} onChange={e => update(index, { phone: e.target.value.replace(/\D/g, '').slice(-10) })} />
+            <Input aria-label={`మొబైల్ ${index + 1}`} placeholder="మొబైల్" inputMode="tel" value={row.phone} maxLength={18} onChange={e => update(index, { phone: typedMobile(e.target.value) })} />
             <Input aria-label={`వృత్తి ${index + 1}`} placeholder={defaultProfession || 'వృత్తి'} value={row.profession} maxLength={40} onChange={e => update(index, { profession: e.target.value })} />
             <Button type="button" size="icon" variant="ghost" className="size-9" aria-label={`వరుస ${index + 1} తీసేయండి`} onClick={() => setRows(list => list.length > 1 ? list.filter((_, i) => i !== index) : [blank()])}><X aria-hidden="true" /></Button>
           </fieldset>

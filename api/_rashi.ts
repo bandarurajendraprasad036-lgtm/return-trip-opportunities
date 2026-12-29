@@ -2,9 +2,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { generateText } from 'ai';
 import { grahaSigns } from './_panchang.js';
 import { HOROSCOPE_MODEL, whatsappChunks } from './_horoscope.js';
-import { RASHI_YEAR, parseRashiRequest, rashiLabel } from './_rashi-names.js';
+import { JATHAKAM_OFFER, RASHI_PANCHANGAM, RASHI_YEAR, SAMVATSARA, panchangamLine, parseRashiRequest, rashiLabel } from './_rashi-names.js';
 
-export { RASHI_LABELS, RASHI_YEAR, findRashi, parseRashiRequest, rashiLabel, rashiRequestText } from './_rashi-names.js';
+export { JATHAKAM_OFFER, RASHI_LABELS, RASHI_PANCHANGAM, RASHI_YEAR, findRashi, panchangamLine, parseRashiRequest, rashiLabel, rashiRequestText } from './_rashi-names.js';
 const RASHI_EN = ['Mesha (Aries)', 'Vrishabha (Taurus)', 'Mithuna (Gemini)', 'Karkataka (Cancer)', 'Simha (Leo)', 'Kanya (Virgo)', 'Tula (Libra)', 'Vrishchika (Scorpio)', 'Dhanu (Sagittarius)', 'Makara (Capricorn)', 'Kumbha (Aquarius)', 'Meena (Pisces)'];
 
 /**
@@ -16,18 +16,21 @@ export async function rashiForecast(db: SupabaseClient, rashi: number, language:
   if (saved.data?.forecast) return saved.data.forecast as string;
   const slow = grahaSigns(new Date(`${RASHI_YEAR}-07-01T06:00:00+05:30`)).filter(g => ['Saturn', 'Jupiter', 'Rahu', 'Ketu'].includes(g.en)).map(g => `${g.en} in ${g.rashiEn}`).join(', ');
   const name = language === 'te' ? 'Telugu' : 'English';
+  const p = RASHI_PANCHANGAM[rashi]!;
   const result = await generateText({
     model: HOROSCOPE_MODEL,
     instructions: `You are a kind Vedic astrologer for "Gayatri One". Write the complete ${RASHI_YEAR} rashi phalalu for the ${RASHI_EN[rashi]} Moon sign in simple, everyday ${name} that a village elder can read.
-Use the slow grahas given. Short lines starting with "•", under these headings in ${name}:
+Follow Drik Siddhanta positions, Lahiri (Chitra Paksha) ayanamsa and Brihat Parashara Hora Shastra. Use the slow grahas given.
+This year's Telugu panchangam numbers for this rashi (shown to the reader separately, above your text): ఆదాయం ${p.aadayam}, వ్యయం ${p.vyayam}, రాజపూజ్యం ${p.rajapujyam}, అవమానం ${p.avamanam}. Your words must agree with them; do not print other numbers for these.
+Short lines starting with "•", under these headings in ${name}:
 1) ${RASHI_YEAR} overall (2-3 lines).
-2) Income (ఆదాయం) and expenditure (వ్యయం): how income and expenses look this year, in words. Do not invent panchangam numbers such as "ఆదాయం 11 వ్యయం 5".
+2) Income (ఆదాయం) and expenditure (వ్యయం): what ఆదాయం ${p.aadayam} / వ్యయం ${p.vyayam} means this year, in words (more income than expense, balanced, or expenses to watch).
 3) Work or job, business, money and savings.
 4) Family, marriage and children.
 5) Health (gentle, no medical advice), education and travel.
 6) The 3 best months of ${RASHI_YEAR} and 1 month to go carefully.
 Warm and hopeful; never frighten; no remedies, poojas, mantras or gemstones; no prices. Plain text, no markdown symbols like * or #, ordinary digits 0-9.
-Keep it under 2,200 characters.`,
+Keep it under 1,800 characters (it is shared as one WhatsApp message).`,
     prompt: `Moon sign: ${RASHI_EN[rashi]}\nSlow grahas in mid-${RASHI_YEAR} (sidereal): ${slow}`,
   });
   const forecast = result.text.trim().slice(0, 3000);
@@ -38,8 +41,9 @@ Keep it under 2,200 characters.`,
 
 export const RASHI_SHARE_LINE = `👨‍👩‍👧‍👦 మీ కుటుంబ సభ్యులు & మిత్రుల ${RASHI_YEAR} రాశి ఫలాల కోసం ఇక్కడ క్లిక్ చేయండి: https://gayatrione.com`;
 
+/** The full message shared from WhatsApp or sent in reply: exact panchangam numbers, the forecast, the ₹30 offer. */
 export const rashiForecastMessage = (rashi: number, forecast: string) =>
-  `🔔 గాయత్రి వన్ · ${rashiLabel(rashi)} ${RASHI_YEAR} రాశి ఫలాలు\n\n${forecast}\n\n${RASHI_SHARE_LINE}`;
+  `🔔 గాయత్రి వన్ · ${rashiLabel(rashi)} ${RASHI_YEAR} రాశి ఫలాలు\n🙏 ${SAMVATSARA}\n\n${panchangamLine(rashi)}\n\n${forecast}\n\n${RASHI_SHARE_LINE}\n\n${JATHAKAM_OFFER}`;
 
 /** Sent right after the forecast, while the member's 24-hour WhatsApp window is open. */
 export const FREE_SERVICES_MESSAGE = `🙏 గాయత్రి వన్ లో మీకోసం మరిన్ని ఉచిత సేవలు:

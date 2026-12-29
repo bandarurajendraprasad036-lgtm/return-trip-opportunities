@@ -9,6 +9,7 @@ import { rememberMobile } from '@/lib/phone';
 import { savedSetupPhone } from '@/lib/setup-link';
 import { isWhatsAppDeliveryFailure, sendWhatsAppLoginCode, sendWhatsAppVerifyCode, verifyWhatsAppLoginCode, verifyWhatsAppVerifyCode, WhatsAppOtpError, whatsAppOtpMessage } from '@/lib/whatsapp-login';
 import { isFakeMobile, reportLoginProblem } from '@/lib/login-issues';
+import { typedMobile } from '@/lib/horoscope-offer';
 
 /**
  * Mobile number → 6-digit code sent on WhatsApp (Authkey OTP template, 917995799088) → signed in.
@@ -81,8 +82,8 @@ export function WhatsAppOtp({ onDone, onDeliveryFailed, mode = 'login', initialP
         <Label htmlFor={`${id}-phone`}>WhatsApp నంబర్ · WhatsApp number</Label>
         <div className="flex items-center gap-2">
           <span className="text-base" aria-hidden="true">+91</span>
-          <Input id={`${id}-phone`} type="tel" inputMode="numeric" autoComplete="tel-national" value={phone} maxLength={10} disabled={busy || sent}
-            onChange={event => { setPhone(event.target.value.replace(/\D/g, '').slice(0, 10)); setError(''); }} className="h-12 text-lg" placeholder="9XXXXXXXXX" />
+          <Input id={`${id}-phone`} type="tel" inputMode="tel" autoComplete="tel-national" value={phone} maxLength={18} disabled={busy || sent}
+            onChange={event => { setPhone(typedMobile(event.target.value)); setError(''); }} className="h-12 text-lg" placeholder="9XXXXXXXXX" />
         </div>
       </div>}
     {sent && <div className="flex flex-col gap-1.5">

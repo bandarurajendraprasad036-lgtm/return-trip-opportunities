@@ -151,7 +151,8 @@ export const submitHoroscope = createServerFn({ method: 'POST' })
     try {
       const { sendNotice } = await import('../../api/_whatsapp-config');
       const link = reportLink(row['id'], row['access_key']);
-      const sent = await sendNotice(db, phone, `🙏 ${data.name} గారి ${HOROSCOPE_YEAR} AI జాతకం సిద్ధంగా ఉంది. పూర్తి రిపోర్ట్ & PDF: ${link} | పూర్తి రిపోర్ట్ ఈ WhatsApp చాట్‌లోనే కావాలంటే "Hi" అని పంపండి.`);
+      const { JATHAKAM_OFFER } = await import('../../api/_rashi-names');
+      const sent = await sendNotice(db, phone, `🙏 ${data.name} గారి ${HOROSCOPE_YEAR} AI జాతకం సిద్ధంగా ఉంది. పూర్తి రిపోర్ట్ & PDF: ${link} | పూర్తి రిపోర్ట్ ఈ WhatsApp చాట్‌లోనే కావాలంటే "Hi" అని పంపండి.\n${JATHAKAM_OFFER.replace(/^---\n/, '')}`);
       if (!sent.ok) console.error('[horoscope] WhatsApp notice not sent', sent.error);
     } catch (error) {
       console.error('[horoscope] WhatsApp notice failed', error instanceof Error ? error.message : error);

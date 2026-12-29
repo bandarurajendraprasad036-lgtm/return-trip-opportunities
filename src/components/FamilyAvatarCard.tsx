@@ -20,6 +20,7 @@ import { REOPEN_MIC_MS, useFamilyVoice } from '@/lib/use-family-voice';
 import { telHref } from '@/lib/india-search';
 import { setVoiceChoice, useVoiceChoice } from '@/lib/voice-choice';
 import { GUIDE_THANKS, guideGreeting, nextGuide, type GuideState } from '@/lib/voice-guide';
+import { typedMobile } from '@/lib/horoscope-offer';
 
 type Turn = { role: 'user' | 'assistant'; content: string };
 
@@ -572,8 +573,8 @@ export function FamilyAvatarCard({ start }: { start: AskStart | null }) {
     <form className="flex items-center gap-2 rounded-full border border-gold py-1 pl-4 pr-1" onSubmit={event => { event.preventDefault(); askTyped(); }}>
       <label htmlFor={`${typeId}-type`} className="sr-only">ఇక్కడ టైప్ చేసి అడగండి</label>
       <input ref={typeBox} id={`${typeId}-type`} type={mobileMode ? 'tel' : 'text'} inputMode={mobileMode ? 'numeric' : 'text'} enterKeyHint="send"
-        autoComplete={mobileMode ? 'tel-national' : 'off'} maxLength={mobileMode ? 10 : 500} value={typed} aria-describedby={`${typeId}-hint`}
-        onChange={event => setTyped(mobileMode ? event.target.value.replace(/\D/g, '').slice(0, 10) : event.target.value)}
+        autoComplete={mobileMode ? 'tel-national' : 'off'} maxLength={mobileMode ? 18 : 500} value={typed} aria-describedby={`${typeId}-hint`}
+        onChange={event => setTyped(mobileMode ? typedMobile(event.target.value) : event.target.value)}
         onKeyDown={event => { if (event.key === 'Enter' && (event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault(); }}
         placeholder={mobileMode ? `10 అంకెల మొబైల్ నంబర్ (${typed.length}/10)` : 'ఇక్కడ టైప్ చేసి అడగండి...'}
         className="min-h-11 min-w-0 flex-1 bg-transparent text-base leading-normal text-on-royal outline-none placeholder:text-on-royal/70" />

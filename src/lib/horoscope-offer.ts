@@ -52,7 +52,21 @@ export function useHoroscopeOffer() {
   });
 }
 
+/**
+ * What a mobile box keeps while the member types: digits only, and once more than 10 are typed the leading
+ * 0 / 91 / +91 / 0091 is dropped. "09876543210", "+91 98765 43210" and "919876543210" all become "9876543210".
+ */
+export function typedMobile(value: string) {
+  const digits = value.replace(/\D/g, '').slice(0, 14);
+  if (digits.length <= 10) return digits;
+  return digits.replace(/^(?:00)?(?:91)?0?/, '').slice(0, 10);
+}
+
+/** A valid 10-digit Indian mobile from any of those forms, or null. */
 export const indianMobile = (value: string) => {
-  const digits = value.replace(/\D/g, '').replace(/^(?:91)?0?(?=[6-9]\d{9}$)/, '');
+  const digits = typedMobile(value);
   return /^[6-9]\d{9}$/.test(digits) ? digits : null;
 };
+
+/** wa.me link that opens that number's WhatsApp chat (91 + the 10 digits) with the text ready. */
+export const whatsappChatLink = (mobile: string, text: string) => `https://wa.me/91${mobile}?text=${encodeURIComponent(text)}`;
