@@ -2113,6 +2113,7 @@ export type Database = {
         Row: {
           daily_panchang: boolean
           org_chat_member: string | null
+          booking_notice: boolean
           live_trip: string | null
           number_request: string | null
           admin_bell: boolean
@@ -2138,6 +2139,7 @@ export type Database = {
         Insert: {
           daily_panchang?: boolean
           org_chat_member?: string | null
+          booking_notice?: boolean
           live_trip?: string | null
           admin_bell?: boolean
           return_route_post?: string | null
@@ -2161,6 +2163,7 @@ export type Database = {
         Update: {
           daily_panchang?: boolean
           org_chat_member?: string | null
+          booking_notice?: boolean
           live_trip?: string | null
           admin_bell?: boolean
           return_route_post?: string | null
@@ -4216,6 +4219,7 @@ export type Database = {
       }
       vehicle_owner_cards: { Args: { _posts: string[] }; Returns: { full_name: string; owner_id: string; phone: string; photo: string; post_id: string }[] }
       notice_sound: { Args: { _notice: string }; Returns: string }
+      notice_urgent: { Args: { _notice: string }; Returns: boolean }
       call_overrides_choices: { Args: { _call: string }; Returns: boolean }
       notify_route_owners: { Args: { _demand: string; _from_lat: number; _from_lng: number; _to_lat: number; _to_lng: number }; Returns: number }
       my_latest_vehicle_demand: { Args: Record<PropertyKey, never>; Returns: string | null }
