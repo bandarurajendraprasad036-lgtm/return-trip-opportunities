@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Bell } from 'lucide-react';
@@ -30,9 +30,6 @@ import { awardErrorMessage } from '@/lib/awards';
 import { BELL_VOTE_NOTICE, COMPETITION_BOARD_QUERY, RING_BELL_EVENT } from '@/lib/competition-boxes';
 import { typedMobile } from '@/lib/horoscope-offer';
 
-// Loaded separately so the bell does not pull in the jathakam dialog's server code up front.
-const HoroscopeButton = lazy(() => import('@/components/HoroscopeDialog').then(module => ({ default: module.HoroscopeButton })));
-
 type Stage = 'login' | 'phone' | 'vote';
 type BellRecord = { mobile: string | null; verified: boolean };
 const LOGIN_PROMPT = 'గంట కొట్టడానికి మరియు ఓటు వేయడానికి Google తో లేదా మొబైల్ నంబర్ + WhatsApp OTP తో లాగిన్ అవ్వండి.';
@@ -48,8 +45,10 @@ async function recordBell(mobile?: string): Promise<BellRecord> {
  * Bell → sign in (Gmail or WhatsApp OTP) → ring saved → mobile number (typed number counts straight away,
  * no waiting for an OTP) → voting popup with every competition box.
  */
-export function BellJoin({ children, redirectTo, voiceSignup = false, autoRing = false, belowTitle, actionRow = true, foundingOffer = true }: {
+export function BellJoin({ children, redirectTo, voiceSignup = false, autoRing = false, belowTitle, underChat, actionRow = true, foundingOffer = true }: {
   children?: React.ReactNode;
+  /** Home: the 2027 rashi phalalu box, right under "మా సంస్థతో చాట్ చేయండి" and above "ఏది కావాలన్నా గంట కొట్టు". */
+  underChat?: React.ReactNode;
   /**
    * Home page: the tap rings the bell and asks Allow for notifications and the mic, then the avatar below takes
    * name → mobile → work → town by voice and saves the account. Stays on this page (no competition page).
@@ -245,7 +244,7 @@ export function BellJoin({ children, redirectTo, voiceSignup = false, autoRing =
     {/* The "LIVE ON · 9:00 AM – 8:30 PM" badge is hidden; the bell's sound hours still apply (lib/bell). */}
     {/* In-app chat instead of WhatsApp 917995799088: no Authkey cost, works for everyone. */}
     <OrgChatButton />
-    <div className="flex min-h-12 justify-center px-3"><Suspense fallback={null}><HoroscopeButton underChat /></Suspense></div>
+    {underChat && <div className="w-full px-3">{underChat}</div>}
     {voiceSignup
       ? <h2 className="bell-title text-balance px-3 py-1 text-center font-extrabold text-gold">ఏది కావాలన్నా నన్ను అడుగు</h2>
       : <p className="text-center text-2xl font-extrabold text-gold">ఏది కావాలన్నా గంట కొట్టు</p>}

@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { generateText } from 'ai';
 import { grahaSigns } from './_panchang.js';
 import { HOROSCOPE_MODEL, whatsappChunks } from './_horoscope.js';
-import { JATHAKAM_OFFER, RASHI_PANCHANGAM, RASHI_YEAR, SAMVATSARA, panchangamLine, parseRashiRequest, rashiLabel } from './_rashi-names.js';
+import { RASHI_PANCHANGAM, RASHI_YEAR, SAMVATSARA, panchangamLine, parseRashiRequest, rashiLabel } from './_rashi-names.js';
 
 export { JATHAKAM_OFFER, RASHI_LABELS, RASHI_PANCHANGAM, RASHI_YEAR, findRashi, panchangamLine, parseRashiRequest, rashiLabel, rashiRequestText } from './_rashi-names.js';
 const RASHI_EN = ['Mesha (Aries)', 'Vrishabha (Taurus)', 'Mithuna (Gemini)', 'Karkataka (Cancer)', 'Simha (Leo)', 'Kanya (Virgo)', 'Tula (Libra)', 'Vrishchika (Scorpio)', 'Dhanu (Sagittarius)', 'Makara (Capricorn)', 'Kumbha (Aquarius)', 'Meena (Pisces)'];
@@ -41,9 +41,9 @@ Keep it under 1,800 characters (it is shared as one WhatsApp message).`,
 
 export const RASHI_SHARE_LINE = `👨‍👩‍👧‍👦 మీ కుటుంబ సభ్యులు & మిత్రుల ${RASHI_YEAR} రాశి ఫలాల కోసం ఇక్కడ క్లిక్ చేయండి: https://gayatrione.com`;
 
-/** The full message shared from WhatsApp or sent in reply: exact panchangam numbers, the forecast, the ₹30 offer. */
+/** The full message shared from WhatsApp: exact panchangam numbers, the forecast and the family link (no ₹30 offer). */
 export const rashiForecastMessage = (rashi: number, forecast: string) =>
-  `🔔 గాయత్రి వన్ · ${rashiLabel(rashi)} ${RASHI_YEAR} రాశి ఫలాలు\n🙏 ${SAMVATSARA}\n\n${panchangamLine(rashi)}\n\n${forecast}\n\n${RASHI_SHARE_LINE}\n\n${JATHAKAM_OFFER}`;
+  `🔔 గాయత్రి వన్ · ${rashiLabel(rashi)} ${RASHI_YEAR} రాశి ఫలాలు\n🙏 ${SAMVATSARA}\n\n${panchangamLine(rashi)}\n\n${forecast}\n\n${RASHI_SHARE_LINE}`;
 
 /** Sent right after the forecast, while the member's 24-hour WhatsApp window is open. */
 export const FREE_SERVICES_MESSAGE = `🙏 గాయత్రి వన్ లో మీకోసం మరిన్ని ఉచిత సేవలు:
