@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 
 const ASSISTANT_MODEL = 'google/gemini-3.5-flash';
 
@@ -38,6 +39,40 @@ function allow(key: string) {
   if (hits.size > 5000) for (const [entry, times] of hits) if (entry !== '*' && !recent(times).length) hits.delete(entry);
   return true;
 }
+
+const orgInput = z.object({
+  messages: input.shape.messages,
+  /** true when the app already answered (e.g. a service number), so only the save + admin bell are needed. */
+  answered: z.boolean().optional(),
+}).strict();
+
+/**
+ * "మా సంస్థతో చాట్" for a signed-in member: the message is saved and rings the admin (Bell ON) before the AI answers,
+ * and the AI answer is saved by the server too. Without AI (no credits / busy) the reply is null: the message
+ * has still reached the admin, who can answer from the admin panel.
+ */
+export const askOrgChat = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => orgInput.parse(data))
+  .handler(async ({ data, context }) => {
+    const question = data.messages.at(-1);
+    if (question?.role !== 'user') throw new Error('QUESTION_REQUIRED');
+    if (!allow(`member:${context.userId}`)) throw new Error('ASSISTANT_BUSY');
+    const { saveAiReply, saveMemberMessage } = await import('./org-chat.server');
+    await saveMemberMessage(context.userId, question.content);
+    if (data.answered) return { reply: null as string | null };
+    try {
+      const { generateText } = await import('ai');
+      const result = await generateText({ model: ASSISTANT_MODEL, instructions: INSTRUCTIONS, messages: data.messages, maxOutputTokens: 700 });
+      const reply = result.text.trim().slice(0, 2500);
+      if (!reply) return { reply: null };
+      await saveAiReply(context.userId, reply).catch(error => console.error('[org-chat] AI reply not saved', error instanceof Error ? error.message : error));
+      return { reply };
+    } catch (error) {
+      console.error('org chat assistant failed', error);
+      return { reply: null };
+    }
+  });
 
 /** Gayatri One AI Assistant behind "నిర్వాహకుడితో మాట్లాడండి": answers app questions for everyone, signed in or not. */
 export const askAssistant = createServerFn({ method: 'POST' })

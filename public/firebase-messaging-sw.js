@@ -1,7 +1,7 @@
 // Dedicated messaging worker; does not cache or replace the offline app shell.
 const DEFAULT_PATH = '/dashboard?view=notifications';
 // Only same-site paths we know are opened; anything else falls back to the notifications list.
-const safePath = path => (typeof path === 'string' && /^\/track\/[0-9a-f-]{36}$/i.test(path) ? path : DEFAULT_PATH);
+const safePath = path => (typeof path === 'string' && (/^\/track\/[0-9a-f-]{36}$/i.test(path) || /^\/admin\?chat=[0-9a-f-]{36}$/i.test(path) || path === '/?orgchat=1') ? path : DEFAULT_PATH);
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();

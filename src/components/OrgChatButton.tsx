@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { MessagesSquare } from 'lucide-react';
 
 // Loaded on the first tap, so the home page does not ship the chat code up front.
@@ -13,6 +13,14 @@ export const ORG_CHAT_LABEL = 'మీకు గాయత్రి వన్ గ�
 export function OrgChatButton() {
   const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(false);
+  // "అడ్మిన్ మీ చాట్‌కు రిప్లై ఇచ్చారు" notice opens /?orgchat=1: open the chat straight away, then tidy the address.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('orgchat')) return;
+    setOpened(true); setOpen(true);
+    url.searchParams.delete('orgchat');
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  }, []);
   return <div className="flex flex-col items-center gap-2 px-3">
     <button type="button" onClick={() => { setOpened(true); setOpen(true); }} data-subscription-exempt
       className="inline-flex min-h-14 max-w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-center text-lg font-extrabold leading-snug text-primary-foreground shadow-md outline-none transition-transform focus-visible:ring-4 focus-visible:ring-primary/40 active:scale-95">
