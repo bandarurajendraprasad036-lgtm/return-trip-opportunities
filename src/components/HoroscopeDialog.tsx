@@ -14,25 +14,35 @@ import { DEFAULT_OFFER, indianMobile, reportPrice, useHoroscopeOffer } from '@/l
 import { checkHoroscopeCode, getHoroscopeReport, submitHoroscope, type HoroscopeView } from '@/lib/horoscope.functions';
 import { EMPTY_PROFILE, OPEN_HOROSCOPE_EVENT, loadHoroscopeProfile, profileReady, saveHoroscopeProfile, savedReport, type HoroscopeProfile } from '@/lib/horoscope-profile';
 import { RASHI_NAMES } from '@/lib/panchang';
+import { useJathakamDone } from '@/lib/use-jathakam-done';
 import { useLanguage } from '@/lib/language';
 
 type Step = 'saved' | 'details' | 'generating' | 'report';
 type Access = { kind: 'free'; code: string } | { kind: 'screenshot'; image: string };
 
 /** The red "AI తో జాతకం చెప్పించుకోండి" box on the bell's right shoulder. */
-export function HoroscopeButton() {
+/**
+ * Top-right of home, and again under "మా సంస్థతో చాట్ చేయండి" (`underChat`). Both blink until this phone has a
+ * paid jathakam report. Only the top-right one answers OPEN_HOROSCOPE_EVENT, so the dialog never opens twice.
+ */
+export function HoroscopeButton({ underChat = false }: { underChat?: boolean }) {
   const [open, setOpen] = useState(false);
+  const done = useJathakamDone();
   useEffect(() => {
+    if (underChat) return;
     const show = () => setOpen(true);
     window.addEventListener(OPEN_HOROSCOPE_EVENT, show);
     return () => window.removeEventListener(OPEN_HOROSCOPE_EVENT, show);
-  }, []);
+  }, [underChat]);
   return <>
     <Button type="button" variant="destructive" onClick={() => setOpen(true)}
-      aria-label="AI తో జాతకం చెప్పించుకోండి"
-      className="horoscope-glow h-auto min-h-12 max-w-full gap-1.5 whitespace-normal rounded-full border-2 border-gold px-2.5 py-1.5 text-left text-xs font-extrabold leading-tight">
-      <Sparkles className="size-4 shrink-0" aria-hidden="true" />
-      <span className="flex flex-col"><span>AI తో జాతకం</span><span>చెప్పించుకోండి</span></span>
+      aria-label="AI తో జాతకం చెప్పించుకోండి" data-blinking={done ? undefined : ''}
+      className={`${done ? '' : 'horoscope-pulse'} h-auto min-h-12 max-w-full gap-1.5 whitespace-normal rounded-full border-2 border-gold font-extrabold leading-tight ${underChat
+        ? 'px-5 py-2 text-center text-lg' : 'px-2.5 py-1.5 text-left text-xs'}`}>
+      <Sparkles className={`${underChat ? 'size-6' : 'size-4'} shrink-0`} aria-hidden="true" />
+      {underChat
+        ? <span className="text-balance">AI తో జాతకం చెప్పించుకోండి</span>
+        : <span className="flex flex-col"><span>AI తో జాతకం</span><span>చెప్పించుకోండి</span></span>}
     </Button>
     {/* Mounted only while open, so closing with X always starts the next visit from a clean form. */}
     {open && <HoroscopeDialog onOpenChange={setOpen} />}
