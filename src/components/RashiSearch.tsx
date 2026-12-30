@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { indianMobile, typedMobile, whatsappChatLink } from '@/lib/horoscope-offer';
-import { GAYATRI_PROMO, RASHI_LABELS, RASHI_YEAR, findRashi, ownWhatsappLink, panchangamLine, rashiLabel, withPromo } from '@/lib/rashi-search';
+import { RASHI_LABELS, RASHI_YEAR, findRashi, ownWhatsappLink, panchangamLine, rashiLabel, withPromo } from '@/lib/rashi-search';
 import { getRashiShareText } from '@/lib/rashi-forecast.functions';
 
 const GLOW_SEEN_KEY = 'gayatri-rashi-search-touched';
@@ -54,9 +54,6 @@ export function RashiSearch() {
   </div>;
 }
 
-/** The shared text starts with the services promo (ending in a line); on screen only the phalalu after it are shown. */
-const onScreenText = (text: string) => (text.startsWith(GAYATRI_PROMO) ? text.slice(GAYATRI_PROMO.length) : text).trim();
-
 async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text);
@@ -75,8 +72,8 @@ async function copyText(text: string) {
 }
 
 /**
- * The phalalu are shown right here on screen (nothing sent through WhatsApp / Authkey). "For someone else" opens the
- * visitor's own WhatsApp with them typed, so it is free and works any number of times, for any rashi.
+ * The phalalu go straight to the visitor's own WhatsApp (never displayed on the site, never sent through Authkey).
+ * "For someone else" opens that person's chat with them typed, so it is free and works any number of times.
  */
 function RashiShareDialog({ rashi, onClose }: { rashi: number; onClose: () => void }) {
   const [phone, setPhone] = useState('');
@@ -99,21 +96,23 @@ function RashiShareDialog({ rashi, onClose }: { rashi: number; onClose: () => vo
     <DialogContent className="flex max-h-[92svh] max-w-[calc(100%-1.5rem)] flex-col gap-4 overflow-y-auto overscroll-contain p-4 sm:max-w-md">
       <DialogTitle className="text-xl text-gold">{label} · {RASHI_YEAR}</DialogTitle>
       <DialogDescription className="text-pretty text-[15px] leading-relaxed text-foreground">
-        {label} {RASHI_YEAR} పూర్తి ఫలాలు (ఆదాయం-వ్యయం అంకెలు, పని, కుటుంబం, మంచి నెలలు) ఇక్కడే ఉచితంగా చదవండి.
+        {label} {RASHI_YEAR} పూర్తి ఫలాలు (ఆదాయం-వ్యయం అంకెలు, పని, కుటుంబం, మంచి నెలలు) గాయత్రి వన్ సేవల వివరాలతో కలిపి నేరుగా మీ WhatsApp లో షేర్ అవుతాయి.
       </DialogDescription>
-      {full.isPending
-        ? <p role="status" className="flex items-center gap-2 py-4"><Loader2 className="size-5 animate-spin text-gold" aria-hidden="true" />ఫలాలు వస్తున్నాయి…</p>
-        : <article aria-label={`${label} ${RASHI_YEAR} రాశి ఫలాలు`} className="whitespace-pre-wrap break-words rounded-xl border-2 border-gold p-3 text-base leading-relaxed">
-            {onScreenText(text)}
-          </article>}
-      {/* The visitor's own WhatsApp (they pick the contact) with the promo + these phalalu: free, no Authkey. */}
-      <div className="grid grid-cols-2 gap-2">
-        <Button asChild className="h-auto min-h-12 whitespace-normal bg-success font-extrabold text-success-foreground hover:bg-success/90">
-          <a href={ownWhatsappLink(text)} target="_blank" rel="noopener noreferrer">
-            <Share2 aria-hidden="true" />WhatsApp లో షేర్ చేయండి
-          </a>
-        </Button>
-        <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal font-extrabold"
+      {/*
+        The phalalu are not displayed on the site: the visitor's own WhatsApp opens (they pick the contact) with the
+        services promo on top and this rashi's full phalalu below. Free, no Authkey. While the full text is still loading
+        the tap waits, so a half message is never shared.
+      */}
+      <Button asChild className="h-auto min-h-14 whitespace-normal bg-success text-lg font-extrabold text-success-foreground hover:bg-success/90">
+        <a href={ownWhatsappLink(text)} target="_blank" rel="noopener noreferrer" aria-busy={full.isPending}
+          onClick={event => { if (full.isPending) event.preventDefault(); }}>
+          {full.isPending
+            ? <><Loader2 className="animate-spin" aria-hidden="true" />ఫలాలు సిద్ధమవుతున్నాయి…</>
+            : <><Share2 aria-hidden="true" />WhatsApp లో షేర్ చేయండి</>}
+        </a>
+      </Button>
+      <div className="flex">
+        <Button type="button" variant="outline" className="h-auto min-h-12 flex-1 whitespace-normal font-extrabold"
           onClick={() => void copyText(text).then(() => toast.success('కాపీ అయింది. ఎక్కడైనా పేస్ట్ చేయండి'), () => toast.error('కాపీ కాలేదు, మళ్ళీ ప్రయత్నించండి'))}>
           <Copy aria-hidden="true" />కాపీ చేయండి
         </Button>

@@ -73,7 +73,9 @@ describe('Rashi popup', () => {
     expect(fn).not.toMatch(/sendRashiForecast|sendNotice|_whatsapp-config/);
     expect(dialog).not.toMatch(/sendRashiForecast|disabled=|Could not send/);
     // The phalalu are shown on screen; only "for someone else" opens the visitor's own WhatsApp.
-    expect(dialog).toContain('{onScreenText(text)}');
+    // Not displayed on the site: the full text (promo on top, phalalu below) goes to the visitor's own WhatsApp.
+    expect(dialog).not.toContain('<article');
+    expect(dialog).toContain('href={ownWhatsappLink(text)}');
     expect(dialog).not.toContain('gayatriWhatsappLink');
     expect(dialog).toContain('whatsappChatLink(mobile, text)');
     expect(dialog).not.toContain('variant="destructive"');
