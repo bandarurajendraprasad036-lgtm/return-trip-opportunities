@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { toast } from 'sonner';
-import { Loader2, MessageCircle, Sparkles, UserPlus } from 'lucide-react';
+import { Loader2, Sparkles, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,7 +12,7 @@ import { MembershipCard } from '@/components/horoscope/MembershipCard';
 import { ProfileRequired } from '@/components/ProfileRequiredNotice';
 import { DEFAULT_OFFER, indianMobile, reportPrice, useHoroscopeOffer } from '@/lib/horoscope-offer';
 import { checkHoroscopeCode, getHoroscopeReport, submitHoroscope, type HoroscopeView } from '@/lib/horoscope.functions';
-import { EMPTY_PROFILE, OPEN_HOROSCOPE_EVENT, jathakamRequestUrl, loadHoroscopeProfile, profileReady, saveHoroscopeProfile, savedReport, type HoroscopeProfile } from '@/lib/horoscope-profile';
+import { EMPTY_PROFILE, OPEN_HOROSCOPE_EVENT, loadHoroscopeProfile, profileReady, saveHoroscopeProfile, savedReport, type HoroscopeProfile } from '@/lib/horoscope-profile';
 import { RASHI_NAMES } from '@/lib/panchang';
 import { useLanguage } from '@/lib/language';
 
@@ -83,12 +83,8 @@ function HoroscopeDialog({ onOpenChange }: { onOpenChange: (open: boolean) => vo
         <p className="text-pretty text-lg font-bold leading-relaxed">మీ 2027 జాతకం తయారవుతోంది… (సుమారు 20 సెకన్లు)</p>
       </div>}
       {step === 'report' && view && <>
+        {/* The full report is shown right here on screen; nothing is sent through WhatsApp / Authkey. */}
         <HoroscopeReportView view={view} onChange={setView} />
-        <Button asChild className="h-auto min-h-12 whitespace-normal bg-success font-extrabold text-success-foreground hover:bg-success/90">
-          <a href={jathakamRequestUrl(profile)} target="_blank" rel="noopener noreferrer">
-            <MessageCircle aria-hidden="true" />నా పూర్తి జాతకం WhatsApp లో పొందండి
-          </a>
-        </Button>
       </>}
       </ProfileRequired>
     </DialogContent>
@@ -103,11 +99,6 @@ function SavedStep({ profile, hasReport, onOpenReport, onEdit, onSomeoneElse }: 
     <MembershipCard defaultPhone={profile.phone} startJoin />
     {hasReport && <Button type="button" className="h-auto min-h-14 whitespace-normal text-base font-extrabold" onClick={onOpenReport}>
       <Sparkles aria-hidden="true" />నా 2027 జాతకం చూడండి
-    </Button>}
-    {hasReport && <Button asChild className="h-auto min-h-12 whitespace-normal bg-success text-base font-extrabold text-success-foreground hover:bg-success/90">
-      <a href={jathakamRequestUrl(profile)} target="_blank" rel="noopener noreferrer">
-        <MessageCircle aria-hidden="true" />నా జాతకం WhatsApp లో పొందండి
-      </a>
     </Button>}
     <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal text-base font-bold" onClick={onEdit}>
       వివరాలు మార్చి కొత్త జాతకం (Edit)

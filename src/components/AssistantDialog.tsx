@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { askAssistant } from '@/lib/assistant.functions';
+import { OrgChatWelcome } from '@/components/OrgChatWelcome';
 import { ESCALATED_LINE, LOGIN_TO_ESCALATE, escalationFor } from '@/lib/admin-escalation';
 import { escalateToAdmin } from '@/lib/admin-escalation.functions';
 import { askFamily } from '@/lib/family-assistant.functions';
@@ -51,7 +52,7 @@ async function askForNumber(text: string, signedIn: boolean): Promise<string | n
  * "నిర్వాహకుడితో మాట్లాడండి" / Chat with Admin: the AI auto-bot answers everything about Gayatri One. No admin number
  * and no audio/video call here; only money or urgent messages are passed to the Admin dashboard.
  */
-export function AssistantDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function AssistantDialog({ open, onOpenChange, welcome = false }: { open: boolean; onOpenChange: (open: boolean) => void; welcome?: boolean }) {
   const id = useId();
   const { data: me } = useMe();
   const [messages, setMessages] = useState<Message[]>([GREETING]);
@@ -87,12 +88,13 @@ export function AssistantDialog({ open, onOpenChange }: { open: boolean; onOpenC
       <div className="flex items-center gap-2">
         <span className="grid size-10 shrink-0 place-items-center rounded-full border-2 border-gold text-gold"><Bot className="size-5" aria-hidden="true" /></span>
         <div className="min-w-0">
-          <DialogTitle className="text-lg text-gold" translate="no">గాయత్రి వన్ AI సహాయకుడు</DialogTitle>
-          <DialogDescription className="text-xs">Gayatri One AI Assistant · తెలుగు / English</DialogDescription>
+          <DialogTitle className="text-lg text-gold" translate="no">{welcome ? 'గాయత్రి వన్ · మా సంస్థతో చాట్' : 'గాయత్రి వన్ AI సహాయకుడు'}</DialogTitle>
+          <DialogDescription className="text-xs">{welcome ? 'ఇక్కడే జవాబు వస్తుంది · తెలుగు / English' : 'Gayatri One AI Assistant · తెలుగు / English'}</DialogDescription>
         </div>
       </div>
 
       <div className="flex min-h-40 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain rounded-lg border p-2" aria-live="polite" aria-label="సంభాషణ">
+        {welcome && <OrgChatWelcome onNavigate={() => onOpenChange(false)} />}
         {messages.map((message, index) => <p key={index}
           className={`max-w-[88%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-base leading-relaxed ${message.role === 'user' ? 'self-end bg-primary text-primary-foreground' : 'self-start bg-muted text-foreground'}`}>
           <span className="sr-only">{message.role === 'user' ? 'మీరు: ' : 'సహాయకుడు: '}</span>{message.content}

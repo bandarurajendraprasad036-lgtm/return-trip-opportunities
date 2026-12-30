@@ -11,8 +11,6 @@ import {
   BIODATA_FORMS, CUSTOM_KEY, HIDDEN_KEY, MAX_CUSTOM_FIELDS, customFields, hasDetails, hiddenKeys, loadBiodata, saveBiodata, serializeCustom, sheetToPdf, shrinkPhoto, withHidden,
   type BiodataKind, type BiodataStore, type CustomField,
 } from '@/lib/biodata';
-import { openWhatsapp } from '@/lib/horoscope-profile';
-import { gayatriWhatsappLink } from '@/lib/rashi-search';
 
 const FILE_NAMES: Record<BiodataKind, string> = { marriage: 'marriage-biodata-gayatrione.pdf', job: 'resume-gayatrione.pdf' };
 const SHARE_TEXT = 'నా బయోడేటా · gayatrione.com';
@@ -76,21 +74,22 @@ function BiodataEditor({ kind, values, onChange, onClear }: {
     finally { setBusy(null); }
   };
 
-  // Goes straight to Gayatri One's WhatsApp (917995799088), never to the share sheet: the PDF is downloaded and the
-  // chat opens with the text typed, so the member attaches it there and the webhook keeps their number.
+  // The phone's own share sheet (with the PDF attached) or, where files cannot be shared, a plain download.
+  // No WhatsApp link is opened.
   const share = async () => {
-    const pending = window.open('', '_blank');
     setBusy('share');
     try {
       const file = await makePdf();
-      const url = URL.createObjectURL(file);
-      const link = document.createElement('a');
-      link.href = url; link.download = file.name; link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      toast.info('PDF డౌన్‌లోడ్ అయింది. గాయత్రి వన్ WhatsApp లో అటాచ్ (📎) నొక్కి పంపండి');
-      openWhatsapp(gayatriWhatsappLink(`నా బయోడేటా పంపుతున్నాను · ${SHARE_TEXT}`), pending);
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: file.name, text: SHARE_TEXT });
+      } else {
+        const url = URL.createObjectURL(file);
+        const link = document.createElement('a');
+        link.href = url; link.download = file.name; link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        toast.info('PDF డౌన్‌లోడ్ అయింది. మీకు కావాల్సిన వారికి పంపుకోండి');
+      }
     } catch (error) {
-      pending?.close();
       if (!(error instanceof DOMException && error.name === 'AbortError')) toast.error('షేర్ కాలేదు. మళ్ళీ ప్రయత్నించండి');
     } finally { setBusy(null); }
   };

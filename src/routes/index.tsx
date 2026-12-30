@@ -30,7 +30,6 @@ import { ReferralTop3Ticker } from '@/components/ReferralTop3Ticker';
 import { Dec31OfferBanner, JobsOfferBanner } from '@/components/OfferBanners';
 import { scheduleKeepAlive } from '@/lib/keep-alive';
 import { useNotificationsAllowed } from '@/lib/use-notifications-allowed';
-import { AdminChatButton } from '@/components/AdminChatButton';
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -86,10 +85,9 @@ function Index() {
               </Button>
             )}
           </div>
-          {/* "మాతో చాట్ చేయండి" (WhatsApp) stays under the bell; "Chat with Admin" here is the AI auto-bot. */}
+          {/* The only chat entry on home is "మా సంస్థతో చాట్ చేయండి" under the bell (in-app, no WhatsApp). */}
           <div className="absolute right-0 top-14 z-10 flex max-w-[36%] flex-col items-end gap-2">
             <SafeSection name="horoscope"><HoroscopeButton /></SafeSection>
-            <SafeSection name="admin-chat"><AdminChatButton homeEntry /></SafeSection>
           </div>
           <div className="relative z-20 flex justify-center"><LanguageButton className="rounded-xl px-4 text-sm font-bold" /></div>
           {profileReady ? <BellJoin voiceSignup={homeSettings.showVoiceAvatar}
