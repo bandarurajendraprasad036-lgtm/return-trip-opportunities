@@ -304,6 +304,20 @@ const firstValue = (value: unknown) => str(Array.isArray(value) ? value[0] : val
  * details, remedies screenshot and follow-up questions → astrologer; "పేమెంట్ చేస్తాను"/"Pay"/"749" → payment link;
  * "తెలియదు" → vehicle post guide video; "OK" → recorded; "NO"/"STOP" → opted out at once. Each message is handled once.
  */
+/**
+ * Automatic WhatsApp replies to messages sent to 917995799088 are switched off, so the webhook never spends Authkey
+ * balance (or Gemini calls). Every sender's number and name are still saved, "STOP" still opts out and "OK" still
+ * confirms the daily alert. Set to true to bring back the menus, rashi, jathakam and onboarding replies.
+ */
+export const AUTO_REPLIES_ENABLED = false;
+
+/** "OK" to the morning work alert: recorded only, nothing is sent back. */
+async function recordOk(db: SupabaseClient, mobile: string, messageId: string) {
+  await db.from('whatsapp_confirmations').insert({ phone: mobile, message_id: messageId });
+  const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+  await db.from('daily_work_alert_log').update({ confirmed_at: new Date().toISOString() }).eq('day', today).eq('phone', mobile).is('confirmed_at', null);
+}
+
 export default async function handler(req: any, res: any) {
   const db = supabaseAdmin();
   if (!db) return res.status(503).json({ error: 'WHATSAPP_NOT_CONFIGURED' });
@@ -340,6 +354,8 @@ export default async function handler(req: any, res: any) {
       if (logged.error) throw logged.error;
 
       const reply = async (text: string) => {
+        // Belt and braces: with auto-replies off nothing is ever sent from here, so no Authkey balance is used.
+        if (!AUTO_REPLIES_ENABLED) return;
         const sent = await sendReply(db, message.mobile, withSiteLink(text));
         if (!sent.ok) console.error('[whatsapp-webhook] reply failed', sent.error);
       };
@@ -352,6 +368,9 @@ export default async function handler(req: any, res: any) {
         const saved = await db.from('whatsapp_opt_outs').upsert({ phone: message.mobile }, { onConflict: 'phone', ignoreDuplicates: true });
         if (saved.error) throw saved.error;
         await db.from('help_suggestions').update({ status: 'declined', answered_at: new Date().toISOString() }).eq('phone', message.mobile).eq('status', 'pending');
+      } else if (!AUTO_REPLIES_ENABLED) {
+        // Only the free bookkeeping runs: the number and name are already saved above; "OK" still confirms the daily alert.
+        if (kind === 'ok') await recordOk(db, message.mobile, message.id);
       } else if (await confirmMemberLogin(db, message.mobile, message.name ?? null, message.text, reply)) {
         // The site's green button: this number becomes a member and that browser signs in.
       } else if (await handleRashiRequest(db, message.mobile, message.text, reply)) {
@@ -369,9 +388,7 @@ export default async function handler(req: any, res: any) {
       } else if (awaitingNeed && (kind === 'none' || kind === 'yes')) {
         await answerNeed(db, message.mobile, onboarding.data?.town as string | null, message.text, reply);
       } else if (kind === 'ok') {
-        await db.from('whatsapp_confirmations').insert({ phone: message.mobile, message_id: message.id });
-        const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
-        await db.from('daily_work_alert_log').update({ confirmed_at: new Date().toISOString() }).eq('day', today).eq('phone', message.mobile).is('confirmed_at', null);
+        await recordOk(db, message.mobile, message.id);
       } else if (kind === 'pay') {
         await reply(paymentLinkText(message.mobile));
       } else if (kind === 'dont_know') {
