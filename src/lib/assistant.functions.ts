@@ -2,7 +2,11 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 
-const ASSISTANT_MODEL = 'google/gemini-3.5-flash';
+/** Gemini 2.5 Flash with our own free GEMINI_API_KEY (no AI Gateway credits); loaded on the server only. */
+const assistantModel = async () => {
+  const { GEMINI_NO_THINKING, geminiModel } = await import('../../api/_gemini');
+  return { model: geminiModel(), providerOptions: GEMINI_NO_THINKING };
+};
 
 const INSTRUCTIONS = `You are the Gayatri One AI Assistant (గాయత్రి వన్ AI సహాయకుడు), the in-app helper of the Gayatri One app.
 Answer only questions about Gayatri One and how to use it. Reply in the user's language: Telugu (తెలుగు script) if they write Telugu or Telugu in English letters, otherwise English. Keep answers short (2-6 lines), friendly and step by step. Never invent prices, features, phone numbers or promises that are not listed here. You are the "Chat with Admin" auto-reply: never give the Admin's personal phone number and never offer audio or video calls. If the question needs a person (payments, refunds, money, account problems, complaints, anything urgent), help as far as you can and say their message is being passed to the Admin, who will reply in the app.
@@ -63,7 +67,7 @@ export const askOrgChat = createServerFn({ method: 'POST' })
     if (data.answered) return { reply: null as string | null };
     try {
       const { generateText } = await import('ai');
-      const result = await generateText({ model: ASSISTANT_MODEL, instructions: INSTRUCTIONS, messages: data.messages, maxOutputTokens: 700 });
+      const result = await generateText({ ...(await assistantModel()), instructions: INSTRUCTIONS, messages: data.messages, maxOutputTokens: 700 });
       const reply = result.text.trim().slice(0, 2500);
       if (!reply) return { reply: null };
       await saveAiReply(context.userId, reply).catch(error => console.error('[org-chat] AI reply not saved', error instanceof Error ? error.message : error));
@@ -84,7 +88,7 @@ export const askAssistant = createServerFn({ method: 'POST' })
     if (!allow(visitor)) throw new Error('ASSISTANT_BUSY');
     const { generateText } = await import('ai');
     try {
-      const result = await generateText({ model: ASSISTANT_MODEL, instructions: INSTRUCTIONS, messages: data.messages, maxOutputTokens: 700 });
+      const result = await generateText({ ...(await assistantModel()), instructions: INSTRUCTIONS, messages: data.messages, maxOutputTokens: 700 });
       const reply = result.text.trim().slice(0, 2500);
       if (!reply) throw new Error('EMPTY_REPLY');
       return { reply };

@@ -8,7 +8,6 @@ import {
 } from '@/lib/family-assistant';
 import { hasProfanity } from '@/lib/profanity';
 
-const MODEL = 'google/gemini-3.5-flash-lite';
 
 const input = z.object({
   message: z.string().trim().min(1).max(500),
@@ -137,8 +136,11 @@ const addressFor = (member: Member | null) => familyAddress(member?.gender ?? nu
 async function understand(member: Member | null, address: FamilyAddress, data: z.infer<typeof input>, memories: string[]): Promise<Understood | null> {
   try {
     const { generateText, Output } = await import('ai');
+    // Gemini 2.5 Flash with our own free GEMINI_API_KEY (no AI Gateway credits).
+    const { GEMINI_NO_THINKING, geminiModel } = await import('../../api/_gemini');
     const result = await generateText({
-      model: MODEL,
+      model: geminiModel(),
+      providerOptions: GEMINI_NO_THINKING,
       instructions: instructions(member, address, memories, data.customPhoto, data.lang, data.customName),
       messages: [...data.history, { role: 'user' as const, content: data.message }],
       output: Output.object({ schema: understood }),

@@ -2,12 +2,14 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { generateText } from 'ai';
 import { NAKSHATRA_NAMES_EN, RASHI_NAMES_EN, grahaSigns, nakshatraIndex, panchangFor, rashiIndex, tithiIndex, tithiLabel } from './_panchang.js';
 import { JATHAKAM_OFFER } from './_rashi-names.js';
+import { GEMINI_HOROSCOPE, geminiModel } from './_gemini.js';
 
 /** India's standard: the chart facts are computed from Drik (modern ephemeris) positions with Lahiri ayanamsa. */
 const JYOTISH_STANDARD = 'Calculation standard: Drik Siddhanta graha positions, Lahiri (Chitra Paksha) ayanamsa, and the rules of Brihat Parashara Hora Shastra (BPHS) only. Interpret strictly by BPHS.\n';
 
-/** Gemini through the Vercel AI Gateway (no key needed on Vercel). */
-export const HOROSCOPE_MODEL = 'google/gemini-3.8-flash';
+/** Gemini 2.5 Flash called directly with our own free GEMINI_API_KEY, so no Vercel AI Gateway credits are used. */
+export const horoscopeModel = () => geminiModel();
+export const HOROSCOPE_OPTIONS = GEMINI_HOROSCOPE;
 export const HOROSCOPE_YEAR = 2027;
 /** A request or a site report waits this long for the member's WhatsApp message. */
 export const HOROSCOPE_WAIT_HOURS = 72;
@@ -155,7 +157,7 @@ export function splitInfluence(text: string) {
 }
 
 export async function writeHoroscope(request: HoroscopeRequest, today: string) {
-  const result = await generateText({ model: HOROSCOPE_MODEL, instructions: horoscopeInstructions(request.language), prompt: chartFacts(request, today) });
+  const result = await generateText({ model: horoscopeModel(), providerOptions: HOROSCOPE_OPTIONS, instructions: horoscopeInstructions(request.language), prompt: chartFacts(request, today) });
   const { body, influence } = splitInfluence(result.text.trim());
   if (!body) throw new Error('EMPTY_HOROSCOPE');
   return { body, influence };
@@ -163,7 +165,7 @@ export async function writeHoroscope(request: HoroscopeRequest, today: string) {
 
 export async function writeRemedies(request: HoroscopeRequest, influence: string | null, today: string) {
   const prompt = `${chartFacts(request, today)}\nMild influence to give remedies for: ${influence || 'the current Shani and Rahu-Ketu transits from the Moon sign'}`;
-  const result = await generateText({ model: HOROSCOPE_MODEL, instructions: remediesInstructions(request.language), prompt });
+  const result = await generateText({ model: horoscopeModel(), providerOptions: HOROSCOPE_OPTIONS, instructions: remediesInstructions(request.language), prompt });
   const text = result.text.trim();
   if (!text) throw new Error('EMPTY_REMEDIES');
   return text;
@@ -172,7 +174,7 @@ export async function writeRemedies(request: HoroscopeRequest, influence: string
 export async function answerQuestion(request: HoroscopeRequest, report: string | null, qa: QA[], question: string, today: string) {
   const earlier = qa.slice(-5).map(item => `Q: ${item.q}\nA: ${item.a}`).join('\n\n');
   const prompt = `${chartFacts(request, today)}\n\nEarlier report (for context):\n${(report ?? '').slice(0, 2500)}${earlier ? `\n\nEarlier questions:\n${earlier}` : ''}\n\nNew question: ${question}`;
-  const result = await generateText({ model: HOROSCOPE_MODEL, instructions: questionInstructions(request.language), prompt });
+  const result = await generateText({ model: horoscopeModel(), providerOptions: HOROSCOPE_OPTIONS, instructions: questionInstructions(request.language), prompt });
   const text = result.text.trim();
   if (!text) throw new Error('EMPTY_ANSWER');
   return text;
