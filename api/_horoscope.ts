@@ -270,6 +270,26 @@ export async function deliverWaitingHoroscope(db: SupabaseClient, mobile: string
   return true;
 }
 
+const ASKS_JATHAKAM = /జాతకం|జాతకము|jathakam|jatakam|horoscope/i;
+
+/**
+ * A short "నా జాతకం పంపండి" with no details (the site's jathakam / share button, or typed by hand): the latest report
+ * written for this number in the last year goes back into the chat; with none, the details to send are asked.
+ * Returns false for any other message.
+ */
+export async function answerPlainJathakamRequest(db: SupabaseClient, mobile: string, text: string, ask: string, reply: Send, now = new Date()) {
+  if (text.length > 80 || !ASKS_JATHAKAM.test(text)) return false;
+  const latest = await db.from('horoscope_requests').select(REPORT_FIELDS).eq('phone', mobile).eq('status', 'sent').not('report', 'is', null)
+    .gt('sent_at', new Date(now.getTime() - 365 * 86_400_000).toISOString()).order('sent_at', { ascending: false }).limit(1).maybeSingle();
+  if (latest.error) throw latest.error;
+  if (!latest.data) { await reply(ask); return true; }
+  const request = latest.data as StoredRequest;
+  const prices = await readHoroscopePrices(db);
+  const paid = request.remedies_status === 'sent' && !!request.remedies;
+  for (const chunk of whatsappChunks(whatsappReport(request.report ?? '', prices, paid))) await reply(chunk);
+  return true;
+}
+
 export type ReportDetails = { name: string; birthDate: string; birthTime: string | null; place: string | null; rashi: string | null; question: string | null };
 
 /**

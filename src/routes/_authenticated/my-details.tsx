@@ -11,5 +11,5 @@ export const Route = createFileRoute('/_authenticated/my-details')({
     { property: 'og:type', content: 'website' },
     { name: 'twitter:card', content: 'summary' },
   ] }),
-  component: () => <main className="mx-auto max-w-2xl p-4 space-y-3"><h1 className="text-2xl font-bold">మీ వివరాలు ఇవ్వండి</h1><p className="text-base">ఊరు పేరు తప్పనిసరి. వాహనం ఉంటే రూట్, ఏ వాహనం, ఎన్ని టన్నులు తప్పనిసరి. మిగతావి వదిలేసినా పరవాలేదు.</p><AskMobileNumber /><AccountProfile /></main>,
+  component: () => <main className="mx-auto max-w-2xl p-4 space-y-3"><h1 className="text-2xl font-bold">మీ వివరాలు ఇవ్వండి</h1><p className="text-pretty text-base leading-relaxed">కేవలం 3 తప్పనిసరి: 1) మీరు ఎవరు? 2) మొబైల్ నంబర్ 3) చివరలో గంట కొట్టి Allow. మిగతా బాక్సులు ఖాళీగా వదిలేసినా పరవాలేదు.</p><AskMobileNumber /><AccountProfile /></main>,
 });

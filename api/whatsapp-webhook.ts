@@ -4,7 +4,7 @@ import { accountForMobile, supabaseAdmin, toIndianMobile } from './send-whatsapp
 import { GUIDE_CHOICE, MENU_TITLES, REFERRAL_ASK, hiReplyText, isMenuChoice, menuReplyText, paymentLinkText, readTemplates, referralThanks, sendNotice, sendReply, vehicleGuideText, type MenuChoice } from './_whatsapp-config.js';
 import { readAuthkeyConfig, tokenMatches } from './_authkey.js';
 import { registerHelpText, registeredMessage } from './_onboarding.js';
-import { deliverWaitingHoroscope, handleHoroscopeChat } from './_horoscope.js';
+import { answerPlainJathakamRequest, deliverWaitingHoroscope, handleHoroscopeChat } from './_horoscope.js';
 import { confirmMemberLogin } from './_member-login.js';
 import { handleRashiRequest } from './_rashi.js';
 import { ASK_NEED, NEED_LIMIT, helpFoundText, helpListedText, helpThanks, needQueuedText } from './_community-help.js';
@@ -329,7 +329,12 @@ export default async function handler(req: any, res: any) {
     for (const message of messages) {
       const earlier = await db.from('whatsapp_inbound').select('message_id', { count: 'exact', head: true }).eq('phone', message.mobile);
       const kind = classify(message.text, (earlier.count ?? 0) === 0);
-      const logged = await db.from('whatsapp_inbound').insert({ message_id: message.id, phone: message.mobile, body: message.text, reply_kind: kind });
+      // Every sender's WhatsApp number (and profile name, when WhatsApp shares it) is kept permanently.
+      const row = { message_id: message.id, phone: message.mobile, body: message.text, reply_kind: kind };
+      const senderName = message.name?.trim().slice(0, 120) || null;
+      let logged = await db.from('whatsapp_inbound').insert((senderName ? { ...row, sender_name: senderName } : row) as typeof row);
+      // Before migration 0247 adds sender_name, the number alone is still saved.
+      if (senderName && logged.error && /sender_name/.test(logged.error.message ?? '')) logged = await db.from('whatsapp_inbound').insert(row);
       // Retried delivery of a message we already handled.
       if (logged.error?.code === '23505') continue;
       if (logged.error) throw logged.error;
@@ -355,6 +360,8 @@ export default async function handler(req: any, res: any) {
         // The details message sent from the AI horoscope form: their report goes back instead of the menu.
       } else if (await handleHoroscopeChat(db, { mobile: message.mobile, text: message.text, image: message.image, followUp: isHoroscopeQuestion(kind) }, reply)) {
         // Remedies screenshot, a fresh report from an unlocked number, or a follow-up question to the astrologer.
+      } else if (await answerPlainJathakamRequest(db, message.mobile, message.text, HOROSCOPE_HINT, reply)) {
+        // "నా జాతకం పంపండి" without details: their latest report again, or the details to send.
       } else if (kind === 'yes' && await acceptHelp(db, message.mobile, reply)) {
         // Listed in village search.
       } else if (kind === 'referrals' && await saveHelpNumbers(db, message.mobile, message.text, reply)) {

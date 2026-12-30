@@ -174,6 +174,43 @@ export async function sendPhotoReminders(db: Db, now = new Date()) {
   return { sent };
 }
 
+export const ROUTE_REMINDER = 'మీ వ్యాపారం / వెహికల్ రూట్ వివరాలు పూర్తి చేయండి. రూట్ ఇస్తేనే మీ దారిలో వచ్చే బుకింగ్‌ల గంట మీకు వెంటనే వస్తుంది.';
+
+/**
+ * Providers who ticked "లోకల్ వెహికల్" (saved without a route) get one notification the next day asking for their
+ * business / vehicle route details; anyone who has already saved a route is skipped. Never repeated.
+ */
+export async function sendRouteReminders(db: Db, now = new Date()) {
+  const hour = indiaHour(now);
+  if (hour < 8 || hour >= 21) return { sent: 0 };
+  const programs = await db.from('account_programs').select('user_id,categories')
+    .lte('completed_at', new Date(now.getTime() - DAY_MS).toISOString())
+    .gte('completed_at', new Date(now.getTime() - PROFILE_REMINDER_WINDOW_DAYS * DAY_MS).toISOString())
+    .limit(5000);
+  if (programs.error) throw programs.error;
+  const ids = (programs.data ?? [])
+    .filter(row => (row.categories ?? []).some(item => item.trim().toLowerCase() === 'local vehicle'))
+    .map(row => row.user_id);
+  if (!ids.length) return { sent: 0 };
+  const [history, routes] = await Promise.all([
+    db.from('notifications').select('user_id').eq('message', ROUTE_REMINDER).in('user_id', ids),
+    db.from('vehicle_route_preferences').select('user_id').in('user_id', ids),
+  ]);
+  if (history.error) throw history.error;
+  if (routes.error) throw routes.error;
+  const skip = new Set([...(history.data ?? []), ...(routes.data ?? [])].map(row => row.user_id));
+  let sent = 0;
+  for (const id of ids) {
+    if (sent >= MAX_REMINDERS_PER_RUN) break;
+    if (skip.has(id)) continue;
+    const allowed = await db.rpc('account_allowed', { _uid: id });
+    if (allowed.error || !allowed.data) continue;
+    const inserted = await db.from('notifications').insert({ user_id: id, message: ROUTE_REMINDER });
+    if (!inserted.error) sent += 1;
+  }
+  return { sent };
+}
+
 export const PROFILE_REMINDER = 'మీ మొబైల్ నంబర్ & ప్రొఫైల్ (పేరు, ఊరు) ఇంకా పూర్తి కాలేదు. ఒక్క నిమిషంలో పూర్తి చేయండి. మీ ఊరి పనులు, వాహనాలు, జాతకం అప్‌డేట్లు నేరుగా మీకే వస్తాయి.';
 const DAY_MS = 86_400_000;
 /** Accounts older than this are not chased; the reminder is for new members only. */
@@ -187,14 +224,18 @@ const validMobile = (phone: string | null | undefined) => /^[6-9]\d{9}$/.test(ph
 export async function sendProfileReminders(db: Db, now = new Date()) {
   const hour = indiaHour(now);
   if (hour < 8 || hour >= 21) return { sent: 0 };
-  const members = await db.from('profiles').select('id,phone,full_name,location')
+  const members = await db.from('profiles').select('id,phone')
     .lte('created_at', new Date(now.getTime() - DAY_MS).toISOString())
     .gte('created_at', new Date(now.getTime() - PROFILE_REMINDER_WINDOW_DAYS * DAY_MS).toISOString())
     .limit(5000);
   if (members.error) throw members.error;
-  const ids = (members.data ?? [])
-    .filter(row => !validMobile(row.phone) || !row.full_name?.trim() || !row.location?.trim())
-    .map(row => row.id);
+  const recent = members.data ?? [];
+  if (!recent.length) return { sent: 0 };
+  // The 3-step profile: a valid mobile and a saved "మీరు ఎవరు?" (account program). Name and town are optional.
+  const saved = await db.from('account_programs').select('user_id').in('user_id', recent.map(row => row.id));
+  if (saved.error) throw saved.error;
+  const withProfile = new Set((saved.data ?? []).map(row => row.user_id));
+  const ids = recent.filter(row => !validMobile(row.phone) || !withProfile.has(row.id)).map(row => row.id);
   if (!ids.length) return { sent: 0 };
   const history = await db.from('notifications').select('user_id').eq('message', PROFILE_REMINDER).in('user_id', ids);
   if (history.error) throw history.error;

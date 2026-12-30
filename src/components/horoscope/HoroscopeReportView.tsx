@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { BadgeCheck, FileDown, Loader2, Lock, MessageCircleQuestion, Share2 } from 'lucide-react';
 import { loadMembership, saveMembership } from '@/lib/horoscope-member';
-import { GAYATRI_PROMO, ownWhatsappLink } from '@/lib/rashi-search';
+import { EMPTY_PROFILE, jathakamRequestUrl } from '@/lib/horoscope-profile';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -10,19 +10,7 @@ import { PaymentBox } from '@/components/horoscope/PaymentBox';
 import { QUESTIONS_PER_PACK } from '@/lib/horoscope-offer';
 import { askHoroscopeQuestion, buyHoroscopeQuestions, unlockHoroscopeRemedies, type HoroscopeView } from '@/lib/horoscope.functions';
 
-const SITE = 'https://gayatrione.com';
-const SHARE_TEXT = 'నేను గాయత్రి వన్ లో నా 2027 AI జాతకం ఉచితంగా చూసుకున్నాను. మీరూ చూసుకోండి:';
 const failure = (error: unknown) => (error instanceof Error ? error.message : 'ఇప్పుడు కాలేదు, మళ్ళీ ప్రయత్నించండి');
-
-/** Shares Gayatri One's services and the site (never the personal report) from the visitor's own WhatsApp or share sheet. */
-async function shareSite() {
-  const url = `${SITE}/?utm_source=jatakam`;
-  const text = `${GAYATRI_PROMO}\n${SHARE_TEXT} ${url}`;
-  try {
-    if (navigator.share) { await navigator.share({ title: 'గాయత్రి వన్ · 2027 AI జాతకం', text }); return; }
-  } catch (error) { if (error instanceof DOMException && error.name === 'AbortError') return; }
-  window.open(ownWhatsappLink(text), '_blank', 'noopener');
-}
 
 /**
  * The free 2027 report with its buttons, then the two paid parts: graha doshas & remedies (₹, locked until a payment
@@ -49,7 +37,12 @@ export function HoroscopeReportView({ view, onChange, fullPage = false }: { view
         onClick={() => questions.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
         <MessageCircleQuestion aria-hidden="true" />మరో ప్రశ్న అడగండి
       </Button>
-      <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal font-bold" onClick={() => void shareSite()}><Share2 aria-hidden="true" />షేర్ చేయండి</Button>
+      {/* Straight to Gayatri One's WhatsApp (never a share to others): the webhook sends this report into the chat. */}
+      <Button asChild variant="outline" className="h-auto min-h-12 whitespace-normal font-bold">
+        <a href={jathakamRequestUrl({ ...EMPTY_PROFILE, name: view.name, dob: view.birthDate, phone: view.phone })} target="_blank" rel="noopener noreferrer">
+          <Share2 aria-hidden="true" />WhatsApp లో పొందండి
+        </a>
+      </Button>
     </div>
 
     <RemediesPart view={view} onChange={onChange} />

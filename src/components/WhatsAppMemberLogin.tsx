@@ -46,7 +46,7 @@ const CHAT_LINK = `https://wa.me/${HOROSCOPE_WHATSAPP_NUMBER}?text=${encodeURICo
 function ChatLink({ href, onClick }: { href: string; onClick?: () => void }) {
   return <a href={href} target="_blank" rel="noopener noreferrer" onClick={onClick}
     className="inline-flex min-h-14 max-w-full flex-wrap items-center justify-center gap-x-2 rounded-full bg-whatsapp px-5 py-2 text-center text-lg font-extrabold leading-snug text-whatsapp-foreground shadow-md outline-none transition-transform focus-visible:ring-4 focus-visible:ring-whatsapp/40 active:scale-95">
-    <span aria-hidden="true">📲</span><span>మాతో చాట్ చేయండి</span>
+    <span aria-hidden="true">📲</span><span className="text-balance">మీకు గాయత్రి వన్ గురించి ఏ డౌట్ ఉన్నా వాట్సాప్ లో చాట్ చేయండి</span>
     <span className="text-sm font-bold">(WhatsApp లో &apos;Hi&apos; పంపండి)</span>
   </a>;
 }

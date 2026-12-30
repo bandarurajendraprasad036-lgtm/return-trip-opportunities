@@ -68,6 +68,14 @@ export function horoscopeWhatsappText(profile: HoroscopeProfile) {
 export const horoscopeWhatsappUrl = (profile: HoroscopeProfile) =>
   `https://wa.me/${HOROSCOPE_WHATSAPP_NUMBER}?text=${encodeURIComponent(horoscopeWhatsappText(profile))}`;
 
+/**
+ * The jathakam WhatsApp button: Gayatri One's own chat (917995799088), never a share to others, with
+ * "నా జాతకం పంపండి" and the details typed. On Send the webhook keeps their number and name and replies with the
+ * free 2027 report (the one already written on the site, or a fresh Gemini report from these details).
+ */
+export const jathakamRequestUrl = (profile: HoroscopeProfile) =>
+  `https://wa.me/${HOROSCOPE_WHATSAPP_NUMBER}?text=${encodeURIComponent(`నా జాతకం పంపండి\n${horoscopeWhatsappText(profile)}`)}`;
+
 /** Opens WhatsApp in a new tab; a blocked pop-up falls back to this tab so the member is never left stuck. */
 export function openWhatsapp(url: string, pending?: Window | null) {
   if (pending && !pending.closed) { pending.location.href = url; return; }

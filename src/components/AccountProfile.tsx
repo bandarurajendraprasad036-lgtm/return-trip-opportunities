@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { focusFirstEmptyField } from '@/lib/focus-empty-field';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, Plus } from 'lucide-react';
+import { Bell, Check, Loader2, Plus } from 'lucide-react';
+import { BlockedNotificationsGuide } from '@/components/BlockedNotificationsGuide';
+import { browserPermission, rememberBellStatus, requestBrowserPermission } from '@/lib/browser-notifications';
+import { deviceSound, enablePush, pushDeviceId } from '@/lib/firebase-push';
+import { registerPushDevice } from '@/lib/push-client';
+import { playTapBell } from '@/lib/bell';
+import { useNotificationsAllowed } from '@/lib/use-notifications-allowed';
+import { CUSTOMER_CATEGORY, LOCAL_VEHICLE } from '@/lib/use-profile-complete';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
@@ -12,7 +19,6 @@ import { parseVehicleCategory, vehicleCategory } from '@/lib/profile-vehicle';
 import { markAccountBellActivated } from '@/lib/bell-activation';
 import { FINAL_PROFILE_PARAGRAPHS } from '@/lib/november-profile';
 import {
-  LEGACY_SEEKER_ROLE,
   findExistingCategory,
   normalizeCategory,
   type CategoryOption,
@@ -31,7 +37,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { BilingualLabel } from '@/components/BilingualLabel';
 import { IndiaPlaceInput } from '@/components/IndiaPlaceInput';
 import { MyPhoneVerification } from '@/components/MyPhoneVerification';
 import { ProfilePhotoBox } from '@/components/ProfilePhotoBox';
@@ -44,7 +49,6 @@ import { SavedVehicleRoutes } from '@/components/SavedVehicleRoutes';
 import { MyDirectoryListings } from '@/components/MyDirectoryListings';
 import { ProviderContacts } from '@/components/ProviderContacts';
 import { SubscribeAfterProfile } from '@/components/SubscribeAfterProfile';
-import { ExtraCategories } from '@/components/ExtraCategories';
 import { useAddedCategories } from '@/components/AddCategoryBox';
 import { safeSession } from '@/lib/safe-storage';
 import { blockProfanity, PROFANITY_MESSAGE } from '@/lib/profanity';
@@ -80,6 +84,10 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<SaveStatus>('idle');
   const [subscribeOpen, setSubscribeOpen] = useState(false);
+  // Step 1 counts only once the member ticks one of the two choices (or already has a saved profile).
+  const [roleChosen, setRoleChosen] = useState(false);
+  const [blockedGuide, setBlockedGuide] = useState(false);
+  const allowed = useNotificationsAllowed();
 
   const hydratedFor = useRef<string | null>(null);
   const loadedAsSeeker = useRef(false);
@@ -105,6 +113,7 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
       const loadedKind = roleKind(loadedRole, roles);
       loadedAsSeeker.current = loadedRole === 'seeker';
       setRole(loadedRole);
+      setRoleChosen(true);
       setLegacyOccupation(program.occupation);
       if (loadedKind === 'owner') {
         const vehicle = parseVehicleCategory(program.category);
@@ -166,21 +175,26 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
   };
 
   type Choice = { role: string; category: string };
-  const CUSTOMER_CATEGORY = 'Customer';
+  const isCustomer = kind === 'employer';
+  /**
+   * Only 3 things are required: "మీరు ఎవరు?" (a provider ticks at least one work), the 10-digit mobile, and the
+   * final bell tap. Name and town are optional; a blank one keeps what is already saved (e.g. the Google name).
+   */
   const buildPayload = (choice: Choice = { role, category }) => {
+    if (!roleChosen) return null;
     const choiceKind = roleKind(choice.role, roles);
     const vehicle = choiceKind === 'owner';
-    // A customer has no work section of their own, so the service they need is optional.
-    const customerFallback = choiceKind === 'employer' ? CUSTOMER_CATEGORY : '';
-    const savedCategory = vehicle ? vehicleCategory(vehicleType, isCar(vehicleType) ? '' : tons) : choice.category.trim() || customerFallback;
-    if (!name.trim() || !location.trim() || !savedCategory) return null;
-    if (!completionOnly && !hasValidMobile(me?.profile?.phone)) return null;
+    // A customer is never asked for a work category.
+    const savedCategory = vehicle ? vehicleCategory(vehicleType, isCar(vehicleType) ? '' : tons)
+      : choiceKind === 'employer' ? CUSTOMER_CATEGORY : choice.category.trim();
+    if (!savedCategory) return null;
+    if (!hasValidMobile(me?.profile?.phone)) return null;
     const { kind: storedKind, occupation } = roleStorage(choice.role, roles, savedCategory, legacyOccupation);
     // Extra categories belong to the list shown now; a role from another list starts with only its main category.
-    const extras = !vehicle && categoryGroupFor(choiceKind) === group ? extraCategories : [];
+    const extras = !vehicle && choiceKind !== 'employer' && categoryGroupFor(choiceKind) === group ? extraCategories : [];
     return {
-      _name: name.trim().slice(0, 80),
-      _location: location.trim().slice(0, 80),
+      _name: (name.trim() || me?.profile?.full_name?.trim() || '').slice(0, 80),
+      _location: (location.trim() || me?.profile?.location?.trim() || '').slice(0, 80),
       _occupation: occupation.slice(0, 100),
       _category: savedCategory.slice(0, 100),
       _kind: storedKind,
@@ -238,13 +252,49 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
     };
   }, []);
 
+  // Changes save by themselves only on a phone that has already pressed Allow; the first save is the bell tap.
   useEffect(() => {
-    if (!dirty.current) return;
+    if (!dirty.current || !allowed) return;
     const timer = window.setTimeout(() => void persist(), AUTOSAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
     // persist reads the latest state on each render; only field changes should restart the timer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name, location, role, category, extraCategories, vehicleType, tons]);
+
+  /** Works ticked, main one first (up to 5); stored as category + extra categories. */
+  const picked = category ? [category, ...extraCategories] : extraCategories;
+  const isPicked = (value: string) => picked.some(item => normalizeCategory(item) === normalizeCategory(value));
+  const setPicked = (next: string[]) => {
+    dirty.current = true;
+    setStatus('idle');
+    setCategory(next[0] ?? '');
+    setExtraCategories(next.slice(1));
+  };
+  const togglePick = (value: string) => {
+    if (isPicked(value)) { setPicked(picked.filter(item => normalizeCategory(item) !== normalizeCategory(value))); return; }
+    if (picked.length >= MAX_PROFILE_CATEGORIES) { toast.info(`ఒకేసారి ${MAX_PROFILE_CATEGORIES} పనుల వరకు టిక్ చేయవచ్చు`); return; }
+    setPicked([...picked, value]);
+  };
+
+  const chooseCustomer = () => {
+    dirty.current = true;
+    setStatus('idle');
+    setRoleChosen(true);
+    setRole(roles.find(item => item.kind === 'employer')?.value ?? 'customer');
+    setCategory('');
+    setExtraCategories([]);
+  };
+  const chooseProvider = () => {
+    dirty.current = true;
+    setStatus('idle');
+    setRoleChosen(true);
+    // An existing provider role (service, business, vehicle owner…) is kept as saved.
+    if (kind === 'employer') {
+      setRole(roles.find(item => item.kind === 'service')?.value ?? 'service');
+      setCategory('');
+      setExtraCategories([]);
+    }
+  };
 
   const addCustomCategory = () => {
     const text = customCategoryText.trim().replace(/\s+/g, ' ');
@@ -256,60 +306,76 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
     } else {
       toast.success(`కొత్త విభాగం "${chosen}" జతచేయబడింది`);
     }
-    edit(setCategory)(chosen);
+    if (!isPicked(chosen)) togglePick(chosen);
     setCustomCategoryText('');
     setCustomCategoryOpen(false);
   };
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (busy || !me) return;
-    // Save exactly what the dropdowns show, even if the browser filled them without a change event.
-    const form = event.currentTarget as HTMLFormElement;
-    const shownRole = (form.elements.namedItem('account-kind') as HTMLSelectElement | null)?.value;
-    const shownCategory = (form.elements.namedItem('account-category') as HTMLSelectElement | null)?.value;
-    const choice: Choice = { role: shownRole || role, category: shownCategory ?? category };
-    if (choice.role !== role) setRole(choice.role);
-    if (choice.category !== category) setCategory(choice.category);
-    if (blockProfanity(name, location, choice.category)) return;
-    if (!completionOnly && !hasValidMobile(me.profile?.phone)) {
-      toast.info('ముందుగా మీ 10 అంకెల మొబైల్ నంబర్ భద్రపరచండి');
-      return;
-    }
-    if (!buildPayload(choice)) {
-      const choiceKind = roleKind(choice.role, roles);
-      toast.info(choiceKind === 'owner' ? 'పేరు, ఊరు, వాహనం, సరైన టన్నులు నింపండి' : choiceKind === 'employer' ? 'పేరు, ఊరు నింపండి' : 'పేరు, ఊరు, విభాగం నింపండి');
-      return;
-    }
+  /** After the bell tap (and Allow): save, then switch this phone's notifications on for the account. */
+  const saveAfterBell = async (granted: boolean) => {
+    if (!me) return;
     setBusy(true);
     try {
       dirty.current = true;
-      const ok = await persist(choice);
+      const ok = await persist();
       if (!ok) {
         toast.info('నెట్ నెమ్మదిగా ఉంది. నెట్ రాగానే మీ వివరాలు ఆటోమేటిక్‌గా భద్రపడతాయి.');
         return;
       }
-      if (roleKind(choice.role, roles) === 'service' && publicService) {
+      if (kind === 'service' && publicService) {
         await supabase.rpc('save_service_listing', {
           _name: '',
-          _service: choice.category.trim(),
+          _service: category.trim(),
           _town: location.trim(),
-          _category: choice.category.trim(),
+          _category: category.trim(),
           _published: true,
         });
       }
       toast.success('మీ వివరాలు భద్రపడ్డాయి · Profile saved');
+      if (granted) {
+        rememberBellStatus('granted');
+        await supabase.from('notification_preferences').upsert({ user_id: me.id, enabled: true });
+        try {
+          const push = await enablePush();
+          if (push.status === 'registered' && push.token) await registerPushDevice({ data: { id: pushDeviceId(), token: push.token, sound: deviceSound() } });
+        } catch (error) {
+          console.warn('profile bell: push registration incomplete', error);
+        }
+      }
       if (completionOnly || me.isAdmin) return;
       const paid = await supabase.rpc('has_paid_bell', { _user: me.id });
-      if (paid.data) {
-        await supabase.from('notification_preferences').upsert({ user_id: me.id, enabled: true });
-        await markAccountBellActivated(me.id);
-      } else {
-        setSubscribeOpen(true);
-      }
+      if (paid.data) await markAccountBellActivated(me.id);
+      else setSubscribeOpen(true);
     } finally {
       setBusy(false);
     }
+  };
+
+  // Step 3: the bell. Allow is asked only here, inside this tap (browsers show it only during a touch).
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (busy || !me) return;
+    playTapBell();
+    if (!roleChosen) {
+      toast.info('ముందుగా "మీరు ఎవరు?" టిక్ చేయండి');
+      document.getElementById('profile-who')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (blockProfanity(name, location, category)) return;
+    if (!hasValidMobile(me.profile?.phone)) {
+      toast.info('ముందుగా మీ 10 అంకెల మొబైల్ నంబర్ భద్రపరచండి');
+      return;
+    }
+    if (!buildPayload()) {
+      toast.info(kind === 'owner' ? 'వాహనం, సరైన టన్నులు ఎంచుకోండి' : 'మీరు చేసే పని కనీసం ఒకటి టిక్ చేయండి');
+      return;
+    }
+    if (browserPermission() === 'denied') { setBlockedGuide(true); return; }
+    const permission = await requestBrowserPermission();
+    if (permission === 'denied') { rememberBellStatus('denied'); setBlockedGuide(true); return; }
+    if (permission === 'default') { toast.info('Allow నొక్కిన తర్వాతే మీ వివరాలు భద్రపడతాయి. మళ్ళీ గంట కొట్టండి'); return; }
+    // Phones that cannot show notifications at all (e.g. iPhone Safari outside the home-screen app) still save.
+    await saveAfterBell(permission === 'granted');
   };
 
   const applyServicePriority = async () => {
@@ -327,13 +393,6 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
       setBusy(false);
     }
   };
-
-  const categoryHeading =
-    kind === 'employer'
-      ? { te: 'మీకు ఏ సేవ కావాలి? (ఐచ్ఛికం)', en: 'Which Service Do You Need? (optional)' }
-      : kind === 'business'
-        ? { te: 'మీ వ్యాపార విభాగం', en: 'Your Business Category' }
-        : { te: 'మీ పని విభాగం', en: 'Your Work Category' };
 
   return (
     <>
@@ -365,98 +424,44 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
         {me?.isAdmin && !completionOnly && <AdminProfileEditor />}
 
         <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-          <div className="profile-section flex flex-col gap-3 rounded-xl p-3">
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="account-name">మీ పేరు · Your name</Label>
-              <Input id="account-name" translate="no" value={name} onChange={event => edit(setName)(event.target.value)} required maxLength={80} />
-            </div>
-            {!completionOnly && <MyPhoneVerification />}
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="account-area">మీ ఊరు · Your place</Label>
-              <IndiaPlaceInput id="account-area" value={location} onChange={edit(setLocation)} maxLength={80} placeholder="మీ ఊరి పేరు రాయండి" />
-            </div>
-          </div>
+          <fieldset id="profile-who" className="profile-section flex flex-col gap-3 rounded-xl p-3">
+            <legend className="sr-only">మీరు ఎవరు? · Who are you?</legend>
+            <p className="text-lg font-extrabold" aria-hidden="true">1. మీరు ఎవరు? <span className="text-destructive">*</span></p>
+            <label className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border-2 p-3 text-base font-bold ${roleChosen && isCustomer ? 'border-primary bg-primary/10' : 'border-border'}`}>
+              <input type="radio" name="profile-who" className="size-5 accent-primary" checked={roleChosen && isCustomer} onChange={chooseCustomer} />
+              వినియోగదారుడు (Customer)
+            </label>
+            <label className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border-2 p-3 text-base font-bold ${roleChosen && !isCustomer ? 'border-primary bg-primary/10' : 'border-border'}`}>
+              <input type="radio" name="profile-who" className="size-5 accent-primary" checked={roleChosen && !isCustomer} onChange={chooseProvider} />
+              వ్యాపారస్తుడు / సర్వీస్ ప్రొవైడర్ (Business/Provider)
+            </label>
 
-          <div className="profile-section-secondary flex flex-col gap-3 rounded-xl p-3">
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="account-kind">
-                <BilingualLabel te="మీరు ఏం చేస్తారు? / మీ విభాగం" en="What Do You Do? / Your Role" />
-              </Label>
-              <select
-                id="account-kind"
-                name="account-kind"
-                className="h-12 w-full rounded-md border bg-card px-3"
-                value={role}
-                onChange={event => {
-                  const next = event.target.value;
-                  const nextKind = roleKind(next, roles);
-                  edit(setRole)(next);
-                  if (nextKind !== 'owner' && categoryGroupFor(nextKind) !== group) {
-                    setCategory('');
-                    setExtraCategories([]);
-                  }
-                }}
-              >
-                {roles.map(item => (
-                  <option translate="no" key={item.value} value={item.value}>
-                    {item.en && item.en !== item.te ? `${item.te} / ${item.en}` : item.te}
-                  </option>
-                ))}
-                {role !== 'driver' && role !== 'seeker' && !roles.some(item => item.value === role) && (
-                  <option translate="no" value={role}>
-                    {legacyOccupation || role}
-                  </option>
-                )}
-                {role === 'driver' && (
-                  <option translate="no" value="driver">
-                    డ్రైవర్ / Driver
-                  </option>
-                )}
-                {loadedAsSeeker.current && (
-                  <option translate="no" value={LEGACY_SEEKER_ROLE.value}>
-                    {LEGACY_SEEKER_ROLE.te} / {LEGACY_SEEKER_ROLE.en}
-                  </option>
-                )}
-              </select>
-            </div>
-
-            {!vehicleProfile && (
-              <div className="flex flex-col gap-1">
-                <Label htmlFor="account-category">
-                  <BilingualLabel te={categoryHeading.te} en={categoryHeading.en} />
-                </Label>
-                <div className="flex gap-2">
-                  <select
-                    id="account-category"
-                    name="account-category"
-                    value={category}
-                    onChange={event => {
-                      const next = event.target.value;
-                      edit(setCategory)(next);
-                      setExtraCategories(current => current.filter(item => normalizeCategory(item) !== normalizeCategory(next)));
-                    }}
-                    required={kind !== 'employer'}
-                    className="h-12 min-w-0 flex-1 rounded-md border bg-card px-3"
-                  >
-                    <option value="">{kind === 'employer' ? 'ఏదీ లేదు · None' : 'ఎంచుకోండి · Choose'}</option>
-                    {categoryOptions.map(item => (
-                      <option translate="no" key={item.value} value={item.value}>
-                        {item.te === item.en ? item.te : `${item.te} / ${item.en}`}
-                      </option>
-                    ))}
-                  </select>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    className="size-12"
-                    aria-label="కొత్త విభాగం జతచేయండి"
-                    aria-expanded={customCategoryOpen}
-                    onClick={() => setCustomCategoryOpen(value => !value)}
-                  >
-                    <Plus aria-hidden="true" />
-                  </Button>
+            {roleChosen && !isCustomer && !vehicleProfile && (
+              <fieldset className="flex flex-col gap-2">
+                <legend className="text-pretty pb-1 text-base font-bold leading-relaxed">
+                  మీరు చేసే పనులు టిక్ చేయండి (2-3 ఒకేసారి ఎంచుకోవచ్చు). వీటిలో ఏ పని అవసరం వచ్చినా మీకు గంట నోటిఫికేషన్ వస్తుంది.
+                </legend>
+                <label className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border-2 p-3 text-base font-extrabold ${isPicked(LOCAL_VEHICLE) ? 'border-primary bg-primary/10' : 'border-gold'}`}>
+                  <input type="checkbox" className="size-5 accent-primary" checked={isPicked(LOCAL_VEHICLE)} onChange={() => togglePick(LOCAL_VEHICLE)} />
+                  లోకల్ వెహికల్ (Local Vehicle)
+                </label>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {categoryOptions.filter(item => normalizeCategory(item.value) !== normalizeCategory(LOCAL_VEHICLE)).map(item => (
+                    <label key={item.value} translate="no" className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border p-2 text-sm ${isPicked(item.value) ? 'border-primary bg-primary/10 font-bold' : ''}`}>
+                      <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={isPicked(item.value)} onChange={() => togglePick(item.value)} />
+                      {item.te === item.en ? item.te : `${item.te} / ${item.en}`}
+                    </label>
+                  ))}
                 </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 self-start"
+                  aria-expanded={customCategoryOpen}
+                  onClick={() => setCustomCategoryOpen(value => !value)}
+                >
+                  <Plus aria-hidden="true" />లిస్ట్‌లో లేని పని జతచేయండి
+                </Button>
                 {customCategoryOpen && (
                   <div className="flex gap-2">
                     <Input
@@ -478,14 +483,28 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
                     </Button>
                   </div>
                 )}
-                <ExtraCategories
-                  options={categoryOptions}
-                  main={category}
-                  selected={extraCategories}
-                  onChange={edit(setExtraCategories)}
-                />
-              </div>
+                <p className="text-sm text-muted-foreground" aria-live="polite">టిక్ చేసినవి: {picked.length} / {MAX_PROFILE_CATEGORIES}</p>
+              </fieldset>
             )}
+          </fieldset>
+
+          <div className="profile-section flex flex-col gap-2 rounded-xl p-3">
+            <p className="text-lg font-extrabold">2. మొబైల్ నంబర్ <span className="text-destructive">*</span></p>
+            {completionOnly
+              ? <p className="text-sm leading-relaxed">కింద మీ 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి.</p>
+              : <MyPhoneVerification />}
+          </div>
+
+          <div className="profile-section-secondary flex flex-col gap-3 rounded-xl p-3">
+            <p className="text-sm font-bold text-muted-foreground">ఇవి ఐచ్ఛికం (ఖాళీగా వదిలేసినా పరవాలేదు) · Optional</p>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="account-name">మీ పేరు · Your name</Label>
+              <Input id="account-name" translate="no" value={name} onChange={event => edit(setName)(event.target.value)} maxLength={80} />
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="account-area">మీ ఊరు · Your place</Label>
+              <IndiaPlaceInput id="account-area" value={location} onChange={edit(setLocation)} maxLength={80} placeholder="మీ ఊరి పేరు రాయండి" />
+            </div>
           </div>
 
           {vehicleProfile && (
@@ -585,10 +604,25 @@ export function AccountProfile({ completionOnly = false }: { completionOnly?: bo
             </Button>
           )}
 
-          <Button type="submit" disabled={busy || isLoading} className="min-h-12 w-full">
-            వివరాలు భద్రపరచండి · Save profile
-          </Button>
+          <div className="profile-section flex flex-col items-center gap-3 rounded-xl border-2 border-gold p-4 text-center">
+            <p className="self-start text-lg font-extrabold">3. గంట కొట్టండి <span className="text-destructive">*</span></p>
+            <div className="flex items-center gap-3">
+              <p className="text-pretty text-base font-bold leading-relaxed">
+                మీరు బెల్ కొట్టండి. బెల్ కొట్టిన తర్వాత Allow ఆప్షన్ పై టచ్ చేసిన తర్వాత మీ వివరాలు భద్రపడతాయి
+              </p>
+              <Button
+                type="submit"
+                variant="ghost"
+                disabled={busy || isLoading}
+                aria-label="గంట కొట్టి వివరాలు భద్రపరచండి · Ring the bell to save"
+                className="home-bell size-20 shrink-0 rounded-full border-2 border-gold text-gold [&_svg]:size-12"
+              >
+                {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Bell aria-hidden="true" />}
+              </Button>
+            </div>
+          </div>
         </form>
+        <BlockedNotificationsGuide open={blockedGuide} onOpenChange={setBlockedGuide} onAllowed={() => void saveAfterBell(true)} />
 
         {(vehicleProfile || kind === 'business') && <SavedVehicleRoutes owner={vehicleProfile && role !== 'driver'} />}
         <AadhaarBox />

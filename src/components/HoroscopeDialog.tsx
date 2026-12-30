@@ -9,12 +9,10 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { PaymentBox } from '@/components/horoscope/PaymentBox';
 import { HoroscopeReportView } from '@/components/horoscope/HoroscopeReportView';
 import { MembershipCard } from '@/components/horoscope/MembershipCard';
-import { BellGate, needsBellGate } from '@/components/horoscope/BellGate';
-import { useMe } from '@/lib/session';
+import { ProfileRequired } from '@/components/ProfileRequiredNotice';
 import { DEFAULT_OFFER, indianMobile, reportPrice, useHoroscopeOffer } from '@/lib/horoscope-offer';
 import { checkHoroscopeCode, getHoroscopeReport, submitHoroscope, type HoroscopeView } from '@/lib/horoscope.functions';
-import { jathakamShareText, ownWhatsappLink } from '@/lib/rashi-search';
-import { EMPTY_PROFILE, OPEN_HOROSCOPE_EVENT, loadHoroscopeProfile, openWhatsapp, profileReady, saveHoroscopeProfile, savedReport, type HoroscopeProfile } from '@/lib/horoscope-profile';
+import { EMPTY_PROFILE, OPEN_HOROSCOPE_EVENT, jathakamRequestUrl, loadHoroscopeProfile, profileReady, saveHoroscopeProfile, savedReport, type HoroscopeProfile } from '@/lib/horoscope-profile';
 import { RASHI_NAMES } from '@/lib/panchang';
 import { useLanguage } from '@/lib/language';
 
@@ -49,10 +47,6 @@ function HoroscopeDialog({ onOpenChange }: { onOpenChange: (open: boolean) => vo
   const [access, setAccess] = useState<Access | null>(null);
   const [view, setView] = useState<HoroscopeView | null>(null);
   const price = reportPrice(offer);
-  const { data: me, isPending: meLoading } = useMe();
-  const [bellDone, setBellDone] = useState(false);
-  // Everyone who comes for jathakam rings the bell first (Allow + login), so notifications keep reaching them.
-  const gate = !bellDone && (meLoading || needsBellGate(!!me));
 
   const keep = (next: HoroscopeProfile) => { saveHoroscopeProfile(next); setProfile(next); };
   const showReport = (next: HoroscopeView) => { setView(next); setStep('report'); };
@@ -74,10 +68,8 @@ function HoroscopeDialog({ onOpenChange }: { onOpenChange: (open: boolean) => vo
       <p className="text-pretty rounded-md border border-gold/40 px-3 py-2 text-xs leading-relaxed text-foreground">
         గణనలు: దృక్ సిద్ధాంతం (Drik Siddhanta) · లాహిరి (చిత్రపక్ష) అయనాంశం · బృహత్ పరాశర హోరా శాస్త్రం (BPHS) ప్రకారం మాత్రమే.
       </p>
-      {gate && (meLoading
-        ? <p role="status" className="flex items-center justify-center gap-2 py-6"><Loader2 className="size-6 animate-spin text-gold" aria-hidden="true" />వస్తోంది…</p>
-        : <BellGate onDone={() => setBellDone(true)} />)}
-      {!gate && <>
+      {/* Full jathakam needs the simple 3-step profile (its last step is the bell + Allow). */}
+      <ProfileRequired what="పూర్తి జాతకం" onNavigate={() => onOpenChange(false)}>
       {step !== 'generating' && step !== 'saved' && <MembershipCard defaultPhone={profile.phone} />}
       {step === 'saved' && <SavedStep profile={profile} hasReport={!!savedReport(profile)} onOpenReport={() => void openSaved()}
         onEdit={() => { setForm(profile); setAccess(null); setStep('details'); }}
@@ -93,12 +85,12 @@ function HoroscopeDialog({ onOpenChange }: { onOpenChange: (open: boolean) => vo
       {step === 'report' && view && <>
         <HoroscopeReportView view={view} onChange={setView} />
         <Button asChild className="h-auto min-h-12 whitespace-normal bg-success font-extrabold text-success-foreground hover:bg-success/90">
-          <a href={ownWhatsappLink(jathakamShareText(view.name, view.report ?? ''))} target="_blank" rel="noopener noreferrer">
-            <MessageCircle aria-hidden="true" />పూర్తి జాతకం WhatsApp లో పంపండి / షేర్ చేయండి
+          <a href={jathakamRequestUrl(profile)} target="_blank" rel="noopener noreferrer">
+            <MessageCircle aria-hidden="true" />నా పూర్తి జాతకం WhatsApp లో పొందండి
           </a>
         </Button>
       </>}
-      </>}
+      </ProfileRequired>
     </DialogContent>
   </Dialog>;
 }
@@ -107,29 +99,15 @@ function HoroscopeDialog({ onOpenChange }: { onOpenChange: (open: boolean) => vo
 function SavedStep({ profile, hasReport, onOpenReport, onEdit, onSomeoneElse }: {
   profile: HoroscopeProfile; hasReport: boolean; onOpenReport: () => void; onEdit: () => void; onSomeoneElse: () => void;
 }) {
-  const [sharing, setSharing] = useState(false);
-  // Opened before the report loads, inside the tap, so phones do not block it as a pop-up.
-  const shareOnWhatsapp = async () => {
-    const saved = savedReport(profile);
-    if (!saved) return;
-    const pending = window.open('about:blank', '_blank');
-    setSharing(true);
-    try {
-      const report = await getHoroscopeReport({ data: saved });
-      openWhatsapp(ownWhatsappLink(jathakamShareText(report.name, report.report ?? '')), pending);
-    } catch (error) {
-      pending?.close();
-      toast.error(error instanceof Error ? error.message : 'జాతకం తెరవలేకపోయాం');
-    } finally { setSharing(false); }
-  };
   return <div className="flex flex-col gap-3">
     <MembershipCard defaultPhone={profile.phone} startJoin />
     {hasReport && <Button type="button" className="h-auto min-h-14 whitespace-normal text-base font-extrabold" onClick={onOpenReport}>
       <Sparkles aria-hidden="true" />నా 2027 జాతకం చూడండి
     </Button>}
-    {hasReport && <Button type="button" disabled={sharing} className="h-auto min-h-12 whitespace-normal bg-success text-base font-extrabold text-success-foreground hover:bg-success/90"
-      onClick={() => void shareOnWhatsapp()}>
-      {sharing ? <Loader2 className="animate-spin" aria-hidden="true" /> : <MessageCircle aria-hidden="true" />}నా జాతకం WhatsApp లో పంపండి / షేర్ చేయండి
+    {hasReport && <Button asChild className="h-auto min-h-12 whitespace-normal bg-success text-base font-extrabold text-success-foreground hover:bg-success/90">
+      <a href={jathakamRequestUrl(profile)} target="_blank" rel="noopener noreferrer">
+        <MessageCircle aria-hidden="true" />నా జాతకం WhatsApp లో పొందండి
+      </a>
     </Button>}
     <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal text-base font-bold" onClick={onEdit}>
       వివరాలు మార్చి కొత్త జాతకం (Edit)

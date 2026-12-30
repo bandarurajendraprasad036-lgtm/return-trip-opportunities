@@ -5,7 +5,7 @@ import { indianMobile, typedMobile, whatsappChatLink } from '@/lib/horoscope-off
 import { normalizeMobile } from '@/lib/phone-dedupe';
 import { cleanMobile } from '@/lib/viral-referral';
 import { toIndianMobile } from '../../api/send-whatsapp';
-import { GAYATRI_PROMO, jathakamShareText, ownWhatsappLink, withPromo } from '../../api/_rashi-names';
+import { GAYATRI_PROMO, gayatriWhatsappLink, jathakamShareText, ownWhatsappLink, withPromo } from '../../api/_rashi-names';
 
 /** A Supabase stand-in whose saved forecast is always there and whose log insert always works. */
 function fakeDb() {
@@ -69,16 +69,18 @@ describe('Rashi popup', () => {
   it('never calls Authkey and never locks', () => {
     expect(fn).not.toMatch(/sendRashiForecast|sendNotice|_whatsapp-config/);
     expect(dialog).not.toMatch(/sendRashiForecast|disabled=|Could not send/);
-    expect(dialog).toContain('ownWhatsappLink(text)');
+    // "My phalalu" opens Gayatri One's chat (917995799088); the webhook replies there and keeps the number.
+    expect(dialog).toContain('gayatriWhatsappLink(rashiRequestText(rashi))');
     expect(dialog).toContain('whatsappChatLink(mobile, text)');
     expect(dialog).not.toContain('variant="destructive"');
     expect(fn).toContain('withPromo(rashiForecastMessage(');
   });
-  it('the jathakam WhatsApp buttons open the visitor\'s own WhatsApp, never the 7995799088 chat', () => {
+  it('the jathakam WhatsApp buttons open the 917995799088 chat with "నా జాతకం పంపండి" and the details', () => {
     const horoscope = readFileSync('src/components/HoroscopeDialog.tsx', 'utf8');
-    expect(horoscope).not.toMatch(/horoscopeWhatsappUrl|మీ వివరాలు ఈ మొబైల్‌లో సేవ్ అయ్యాయి/);
-    expect(horoscope.match(/ownWhatsappLink\(jathakamShareText\(/g)).toHaveLength(2);
+    expect(horoscope).not.toContain('ownWhatsappLink');
+    expect(horoscope.match(/jathakamRequestUrl\(profile\)/g)).toHaveLength(2);
     expect(horoscope).toContain('<MembershipCard defaultPhone={profile.phone} startJoin />');
+    expect(gayatriWhatsappLink('Hi')).toBe('https://wa.me/917995799088?text=Hi');
   });
   it('shared text is the services first, then the line, then the forecast or jathakam', () => {
     const text = withPromo('🔔 ధనస్సు రాశి 2027');
