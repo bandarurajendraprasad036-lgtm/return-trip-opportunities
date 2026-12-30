@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { browserPermission, requestBrowserPermission, rememberBellStatus } from '@/lib/browser-notifications';
+import { browserPermission, rememberBellStatus } from '@/lib/browser-notifications';
 import { deviceSound, enablePush, pushDeviceId } from '@/lib/firebase-push';
 import { registerPushDevice } from '@/lib/push-client';
 
@@ -12,33 +12,19 @@ async function linkThisPhone() {
 }
 
 /**
- * Notifications belong to the account (its mobile number), not to one phone: once the member switched them on
- * with the home bell, every phone they log in on joins automatically. Already-allowed phones join silently; a
- * new phone asks once, on the member's next tap anywhere (browsers only allow asking during a tap).
+ * Notifications belong to the account, not to one phone: every phone that has allowed them adds its own token
+ * to the account (push_devices, one row per phone), silently on each visit, so a refreshed or new token is
+ * always saved. Allow itself is only ever asked by the temple bell tap, never on page load or another tap.
  */
 export function AccountPushLink({ userId }: { userId: string }) {
   useEffect(() => {
-    if (linked.has(userId)) return;
-    let active = true;
-    let askOnTap: (() => void) | undefined;
+    if (linked.has(userId) || browserPermission() !== 'granted') return;
+    linked.add(userId);
+    rememberBellStatus('granted');
     void (async () => {
-      const preferences = await supabase.from('notification_preferences').select('enabled').eq('user_id', userId).maybeSingle();
-      if (!active || preferences.error || preferences.data?.enabled !== true) return;
-      const permission = browserPermission();
-      if (permission === 'granted') { linked.add(userId); await linkThisPhone(); return; }
-      if (permission !== 'default') return;
-      askOnTap = () => {
-        document.removeEventListener('pointerdown', askOnTap!, true);
-        linked.add(userId);
-        void requestBrowserPermission().then(async result => {
-          if (result !== 'granted') return;
-          rememberBellStatus('granted');
-          await linkThisPhone();
-        }).catch(() => {});
-      };
-      document.addEventListener('pointerdown', askOnTap, { capture: true, once: true });
-    })().catch(() => {});
-    return () => { active = false; if (askOnTap) document.removeEventListener('pointerdown', askOnTap, true); };
+      await supabase.from('notification_preferences').upsert({ user_id: userId, enabled: true });
+      await linkThisPhone();
+    })().catch(error => console.warn('push token link failed', error));
   }, [userId]);
   return null;
 }

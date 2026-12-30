@@ -229,6 +229,7 @@ body { color-scheme: dark; letter-spacing: 0; }
 @keyframes bell-sway { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
 .horoscope-glow { box-shadow: 0 0 14px color-mix(in oklab, var(--destructive) 70%, transparent); }
 @media (prefers-reduced-motion: reduce) { .home-bell-swing { animation: none; } }
+.home-bell-swing.home-bell-still { animation: none; transform: none; }
 @media print {
   body * { visibility: hidden; }
   .biodata-print, .biodata-print * { visibility: visible; }

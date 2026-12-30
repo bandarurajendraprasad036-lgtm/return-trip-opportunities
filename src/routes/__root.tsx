@@ -27,7 +27,6 @@ import { useMe } from '@/lib/session';
 import { IncomingNotice } from '@/components/IncomingNotice';
 import { LiveShareKeeper } from '@/components/LiveTracking';
 import { AccountPushLink } from '@/components/AccountPushLink';
-import { BellAllowReminder } from '@/components/BellAllowReminder';
 import { installBellAudioUnlock } from '@/lib/bell';
 import { SubscriptionActionGate } from '@/components/SubscriptionActionGate';
 import { PageReturnControls } from '@/components/PageReturnControls';
@@ -306,7 +305,8 @@ function RootComponent() {
 
 function SignedInPushLink() {
   const { data: me } = useMe();
-  return me ? <><AccountPushLink userId={me.id} /><BellAllowReminder userId={me.id} /></> : null;
+  // Allow is asked only when the temple bell is tapped; no popup or reminder on opening the site.
+  return me ? <AccountPushLink userId={me.id} /> : null;
 }
 
 function AccountIncomingNotice() {

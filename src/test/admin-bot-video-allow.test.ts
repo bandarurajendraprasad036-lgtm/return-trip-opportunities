@@ -43,12 +43,45 @@ describe('bell list video call', () => {
   });
 });
 
-describe('notification bell Allow reminder', () => {
-  it('keeps asking until Allow, and is mounted for every signed-in member', () => {
-    const reminder = readFileSync('src/components/BellAllowReminder.tsx', 'utf8');
-    expect(reminder).toMatch(/setInterval\(show, REPEAT_MS\)/);
-    expect(reminder).toContain("permission === 'default' || permission === 'denied'");
-    expect(reminder).toContain('BlockedNotificationsGuide');
-    expect(readFileSync('src/routes/__root.tsx', 'utf8')).toContain('<BellAllowReminder userId={me.id} />');
+describe('notification Allow only from the temple bell', () => {
+  it('never pops an Allow reminder or asks on page load / any other tap', () => {
+    const root = readFileSync('src/routes/__root.tsx', 'utf8');
+    expect(root).not.toContain('BellAllowReminder');
+    expect(root).toContain('<AccountPushLink userId={me.id} />');
+    const link = readFileSync('src/components/AccountPushLink.tsx', 'utf8');
+    expect(link).not.toContain('requestBrowserPermission');
+    expect(link).not.toContain('pointerdown');
+    // An allowed phone adds its own token to the account on every visit (one push_devices row per phone).
+    expect(link).toContain("browserPermission() !== 'granted'");
+    expect(link).toContain('linkThisPhone()');
+  });
+  it('the home bell stops swinging once this phone has allowed', () => {
+    const home = readFileSync('src/routes/index.tsx', 'utf8');
+    expect(home).toContain('useNotificationsAllowed() ? "home-bell-swing home-bell-still" : "home-bell-swing"');
+    expect(readFileSync('src/styles.css', 'utf8')).toContain('.home-bell-swing.home-bell-still { animation: none;');
+  });
+});
+
+describe('Google login first, number later', () => {
+  it('puts Continue with Google above the WhatsApp number box', () => {
+    const login = readFileSync('src/components/LoginChoices.tsx', 'utf8');
+    expect(login.indexOf("'Continue with Google")).toBeLessThan(login.indexOf('<WhatsAppOtp'));
+  });
+  it('asks for the number only on the post-ad page, with a reminder 24 hours after joining', () => {
+    const gate = readFileSync('src/components/MobileNumberGate.tsx', 'utf8');
+    expect(gate).toContain('const required = missing && mustGive &&');
+    const dispatch = readFileSync('src/lib/push-dispatch.server.ts', 'utf8');
+    expect(dispatch).toContain('await sendProfileReminders(db)');
+  });
+});
+
+describe('Chat with Admin and video meetings', () => {
+  it('shows the AI Chat with Admin button on the home page again', () => {
+    expect(readFileSync('src/routes/index.tsx', 'utf8')).toContain('<AdminChatButton homeEntry />');
+  });
+  it('opens rooms on a server that needs no host login, and still recognises older links', () => {
+    expect(meetingUrl('GayatriOne-0123456789abcdef')).toBe('https://meet.ffmuc.net/GayatriOne-0123456789abcdef');
+    expect(meetingLinkIn('join: https://meet.ffmuc.net/GayatriOne-0123456789abcdef')).toBe('https://meet.ffmuc.net/GayatriOne-0123456789abcdef');
+    expect(meetingLinkIn('old: https://meet.jit.si/GayatriOne-0123456789abcdef')).toBe('https://meet.jit.si/GayatriOne-0123456789abcdef');
   });
 });

@@ -104,14 +104,15 @@ export function LoginChoices({ onDone, startWith = 'whatsapp' }: { purpose: OtpP
     <Button type="button" variant="ghost" className="min-h-11" onClick={() => { setSmsOpen(false); setNotice(''); setError(''); }}>ఇతర లాగిన్ పద్ధతులు · Other ways to log in</Button>
   </div>;
 
+  // Google first: one tap, no phone number asked. The number and profile are asked later (a reminder after 24 hours).
   return <div className="flex flex-col gap-4">
-    {login.enable_whatsapp_otp_login && <WhatsAppOtp onDone={() => { safeSession.removeItem(FALLBACK_PHONE_KEY); onDone('whatsapp'); }} onDeliveryFailed={phone => void autoGoogle(phone)} />}
-    {login.enable_whatsapp_otp_login && login.enable_google_login && <OrDivider />}
     {login.enable_google_login && <Button type="button" translate="no" onClick={() => void google()} disabled={busy}
       className="h-auto min-h-14 w-full whitespace-normal border-2 border-foreground bg-foreground text-lg font-bold text-background hover:bg-foreground">
       {busy ? 'Google కి వెళ్తోంది…' : 'Continue with Google · గూగుల్‌తో లాగిన్ అవ్వండి'}
     </Button>}
     {status}
+    {login.enable_whatsapp_otp_login && login.enable_google_login && <OrDivider />}
+    {login.enable_whatsapp_otp_login && <WhatsAppOtp onDone={() => { safeSession.removeItem(FALLBACK_PHONE_KEY); onDone('whatsapp'); }} onDeliveryFailed={phone => void autoGoogle(phone)} />}
     {login.enable_otp_login && <Button type="button" variant="ghost" className="min-h-11" onClick={() => setSmsOpen(true)}>SMS కోడ్‌తో లాగిన్ · Login with SMS code</Button>}
   </div>;
 }

@@ -173,3 +173,40 @@ export async function sendPhotoReminders(db: Db, now = new Date()) {
   }
   return { sent };
 }
+
+export const PROFILE_REMINDER = 'మీ మొబైల్ నంబర్ & ప్రొఫైల్ (పేరు, ఊరు) ఇంకా పూర్తి కాలేదు. ఒక్క నిమిషంలో పూర్తి చేయండి. మీ ఊరి పనులు, వాహనాలు, జాతకం అప్‌డేట్లు నేరుగా మీకే వస్తాయి.';
+const DAY_MS = 86_400_000;
+/** Accounts older than this are not chased; the reminder is for new members only. */
+const PROFILE_REMINDER_WINDOW_DAYS = 7;
+const validMobile = (phone: string | null | undefined) => /^[6-9]\d{9}$/.test(phone ?? '');
+
+/**
+ * One-tap Google login never asks for the number. 24 hours after joining, members still missing their mobile
+ * number, name or town get one notification (phone push included) asking them to finish; never repeated.
+ */
+export async function sendProfileReminders(db: Db, now = new Date()) {
+  const hour = indiaHour(now);
+  if (hour < 8 || hour >= 21) return { sent: 0 };
+  const members = await db.from('profiles').select('id,phone,full_name,location')
+    .lte('created_at', new Date(now.getTime() - DAY_MS).toISOString())
+    .gte('created_at', new Date(now.getTime() - PROFILE_REMINDER_WINDOW_DAYS * DAY_MS).toISOString())
+    .limit(5000);
+  if (members.error) throw members.error;
+  const ids = (members.data ?? [])
+    .filter(row => !validMobile(row.phone) || !row.full_name?.trim() || !row.location?.trim())
+    .map(row => row.id);
+  if (!ids.length) return { sent: 0 };
+  const history = await db.from('notifications').select('user_id').eq('message', PROFILE_REMINDER).in('user_id', ids);
+  if (history.error) throw history.error;
+  const reminded = new Set((history.data ?? []).map(row => row.user_id));
+  let sent = 0;
+  for (const id of ids) {
+    if (sent >= MAX_REMINDERS_PER_RUN) break;
+    if (reminded.has(id)) continue;
+    const allowed = await db.rpc('account_allowed', { _uid: id });
+    if (allowed.error || !allowed.data) continue;
+    const inserted = await db.from('notifications').insert({ user_id: id, message: PROFILE_REMINDER });
+    if (!inserted.error) sent += 1;
+  }
+  return { sent };
+}
