@@ -45,12 +45,15 @@ describe('Rashi phalalu message', () => {
     expect(panchangamLine(8)).toBe('💰 ఆదాయం - 8, వ్యయం - 11 | 👑 రాజపూజ్యం - 6, అవమానం - 3');
     expect(panchangamLine(11)).toBe('💰 ఆదాయం - 8, వ్యయం - 11 | 👑 రాజపూజ్యం - 1, అవమానం - 2');
   });
-  it('carries samvatsara, numbers, forecast, family line and ends with the ₹30 offer', () => {
+  it('carries samvatsara, numbers, forecast and ends with the family line (no ₹30 offer)', () => {
     const text = rashiForecastMessage(8, '• బాగుంటుంది');
     expect(text).toContain('శ్రీ పరాభవ నామ సంవత్సరం');
     expect(text).toContain(panchangamLine(8));
     expect(text).toContain(RASHI_SHARE_LINE);
-    expect(text.endsWith(JATHAKAM_OFFER)).toBe(true);
+    expect(text.endsWith(RASHI_SHARE_LINE)).toBe(true);
+    expect(text).not.toContain('₹30');
+    expect(text).not.toContain(JATHAKAM_OFFER);
+    // The ₹30 offer stays only in the jathakam messages.
     expect(JATHAKAM_OFFER).toContain('కేవలం ₹30 చెల్లించి');
     expect(JATHAKAM_OFFER.endsWith('https://gayatrione.com')).toBe(true);
   });

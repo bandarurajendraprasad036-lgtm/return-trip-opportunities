@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { indianMobile, typedMobile, whatsappChatLink } from '@/lib/horoscope-offer';
-import { GAYATRI_PROMO, JATHAKAM_OFFER, RASHI_LABELS, RASHI_YEAR, findRashi, ownWhatsappLink, panchangamLine, rashiLabel, withPromo } from '@/lib/rashi-search';
+import { GAYATRI_PROMO, RASHI_LABELS, RASHI_YEAR, findRashi, ownWhatsappLink, panchangamLine, rashiLabel, withPromo } from '@/lib/rashi-search';
 import { getRashiShareText } from '@/lib/rashi-forecast.functions';
 
 const GLOW_SEEN_KEY = 'gayatri-rashi-search-touched';
@@ -86,7 +86,7 @@ function RashiShareDialog({ rashi, onClose }: { rashi: number; onClose: () => vo
   const full = useQuery({ queryKey: ['rashi-share', rashi], queryFn: () => getRashiShareText({ data: { rashi } }), staleTime: Infinity, retry: 2 });
   // Until the saved forecast loads (or if it cannot), the exact numbers and the link still go.
   const text = full.data?.text
-    ?? withPromo(`🔔 గాయత్రి వన్ · ${label} ${RASHI_YEAR} రాశి ఫలాలు\n\n${panchangamLine(rashi)}\n\nపూర్తి ఫలాలు ఉచితంగా: https://gayatrione.com\n\n${JATHAKAM_OFFER}`);
+    ?? withPromo(`🔔 గాయత్రి వన్ · ${label} ${RASHI_YEAR} రాశి ఫలాలు\n\n${panchangamLine(rashi)}\n\nపూర్తి ఫలాలు ఉచితంగా: https://gayatrione.com`);
 
   const sendToNumber = () => {
     const mobile = indianMobile(phone);
