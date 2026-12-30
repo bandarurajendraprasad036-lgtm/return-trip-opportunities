@@ -86,9 +86,11 @@ describe('Rashi popup', () => {
   });
   it('shared text is the services first, then the line, then the forecast or jathakam', () => {
     const text = withPromo('🔔 ధనస్సు రాశి 2027');
-    expect(text.startsWith('🚗💥 Up to 70% డిస్కౌంట్‌తో రిటర్న్ వెహికల్స్')).toBe(true);
-    expect(text).toContain('🌐 వెబ్‌సైట్: www.gayatrione.com\n📲 WhatsApp: 7995799088\n\n-------------------------\n🔔 ధనస్సు రాశి 2027');
-    expect(jathakamShareText('Ravi', '• బాగుంటుంది')).toContain('-------------------------\n🔔 Ravi గారి 2027 AI జాతకం\n\n• బాగుంటుంది');
+    expect(text.startsWith('🚗💥 Up to 70% డిస్కౌంట్‌తో గూడ్స్ రిటర్న్ వెహికల్స్ — \n')).toBe(true);
+    expect(text).toContain("గంట క్రింద ఉన్న 'మా సంస్థతో చాట్ చేయండి' ఆప్షన్ టచ్ చేస్తే మొత్తం అర్థమవుతుంది.\n\n-----------------------------------\n🔔 ధనస్సు రాశి 2027");
+    expect(text).toContain('🌐 పూర్తి వివరాల కోసం ఇక్కడ క్లిక్ చేయండి: https://gayatrione.com');
+    expect(text).not.toContain('7995799088');
+    expect(jathakamShareText('Ravi', '• బాగుంటుంది')).toContain('-----------------------------------\n🔔 Ravi గారి 2027 AI జాతకం\n\n• బాగుంటుంది');
     expect(ownWhatsappLink('hi')).toBe('https://wa.me/?text=hi');
     expect(GAYATRI_PROMO).toContain('₹6,000 విలువచేసే 3 జాబ్ యాడ్స్ ఉచితం');
   });

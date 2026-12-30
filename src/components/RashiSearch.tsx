@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Loader2, Search, Send } from 'lucide-react';
+import { Copy, Loader2, Search, Send, Share2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { indianMobile, typedMobile, whatsappChatLink } from '@/lib/horoscope-offer';
-import { JATHAKAM_OFFER, RASHI_LABELS, RASHI_YEAR, findRashi, panchangamLine, rashiLabel, withPromo } from '@/lib/rashi-search';
+import { GAYATRI_PROMO, JATHAKAM_OFFER, RASHI_LABELS, RASHI_YEAR, findRashi, ownWhatsappLink, panchangamLine, rashiLabel, withPromo } from '@/lib/rashi-search';
 import { getRashiShareText } from '@/lib/rashi-forecast.functions';
 
 const GLOW_SEEN_KEY = 'gayatri-rashi-search-touched';
@@ -53,8 +54,25 @@ export function RashiSearch() {
   </div>;
 }
 
-/** The shared text starts with the services promo and a line; on screen only the phalalu after the line are shown. */
-const onScreenText = (text: string) => text.split('-------------------------\n').at(-1)?.trim() ?? text;
+/** The shared text starts with the services promo (ending in a line); on screen only the phalalu after it are shown. */
+const onScreenText = (text: string) => (text.startsWith(GAYATRI_PROMO) ? text.slice(GAYATRI_PROMO.length) : text).trim();
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    const copied = document.execCommand('copy');
+    area.remove();
+    if (!copied) throw new Error('copy failed');
+  }
+}
 
 /**
  * The phalalu are shown right here on screen (nothing sent through WhatsApp / Authkey). "For someone else" opens the
@@ -88,6 +106,18 @@ function RashiShareDialog({ rashi, onClose }: { rashi: number; onClose: () => vo
         : <article aria-label={`${label} ${RASHI_YEAR} రాశి ఫలాలు`} className="whitespace-pre-wrap break-words rounded-xl border-2 border-gold p-3 text-base leading-relaxed">
             {onScreenText(text)}
           </article>}
+      {/* The visitor's own WhatsApp (they pick the contact) with the promo + these phalalu: free, no Authkey. */}
+      <div className="grid grid-cols-2 gap-2">
+        <Button asChild className="h-auto min-h-12 whitespace-normal bg-success font-extrabold text-success-foreground hover:bg-success/90">
+          <a href={ownWhatsappLink(text)} target="_blank" rel="noopener noreferrer">
+            <Share2 aria-hidden="true" />WhatsApp లో షేర్ చేయండి
+          </a>
+        </Button>
+        <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal font-extrabold"
+          onClick={() => void copyText(text).then(() => toast.success('కాపీ అయింది. ఎక్కడైనా పేస్ట్ చేయండి'), () => toast.error('కాపీ కాలేదు, మళ్ళీ ప్రయత్నించండి'))}>
+          <Copy aria-hidden="true" />కాపీ చేయండి
+        </Button>
+      </div>
       <form className="flex flex-col gap-3 border-t pt-4" noValidate onSubmit={event => { event.preventDefault(); sendToNumber(); }}>
         <p className="text-pretty text-sm font-bold leading-relaxed text-foreground">వేరే వారి కోసం: వారి WhatsApp నంబర్ ఇవ్వండి. నేరుగా వారి WhatsApp చాట్ పూర్తి ఫలాలతో ఓపెన్ అవుతుంది.</p>
         <div className="flex flex-col gap-1.5">

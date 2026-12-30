@@ -228,6 +228,13 @@ body { color-scheme: dark; letter-spacing: 0; }
 .home-bell-swing { display: block; transform-origin: 50% 0; animation: bell-sway 3.2s ease-in-out infinite; }
 @keyframes bell-sway { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
 .horoscope-glow { box-shadow: 0 0 14px color-mix(in oklab, var(--destructive) 70%, transparent); }
+/* "AI తో జాతకం" until the jathakam is paid: a gentle glow that breathes in and out. */
+@keyframes horoscope-pulse {
+  0%, 100% { box-shadow: 0 0 6px 1px color-mix(in oklab, var(--destructive) 55%, transparent); filter: brightness(1); }
+  50% { box-shadow: 0 0 22px 7px color-mix(in oklab, var(--gold) 75%, transparent); filter: brightness(1.18); }
+}
+.horoscope-pulse { animation: horoscope-pulse 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .horoscope-pulse { animation: none; box-shadow: 0 0 16px 4px color-mix(in oklab, var(--gold) 70%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .home-bell-swing { animation: none; } }
 .home-bell-swing.home-bell-still { animation: none; transform: none; }
 @media print {

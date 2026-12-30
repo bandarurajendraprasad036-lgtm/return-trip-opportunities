@@ -44,9 +44,19 @@ export function loadHoroscopeProfile(): HoroscopeProfile {
   } catch { return EMPTY_PROFILE; }
 }
 
+/** Fired on window after the profile is saved, so the home jathakam buttons stop blinking at once. */
+export const HOROSCOPE_SAVED_EVENT = 'gayatri:horoscope-saved';
+
 export function saveHoroscopeProfile(profile: HoroscopeProfile) {
-  try { safeLocal.setItem(HOROSCOPE_PROFILE_KEY, JSON.stringify(profile)); return true; } catch { return false; }
+  try {
+    safeLocal.setItem(HOROSCOPE_PROFILE_KEY, JSON.stringify(profile));
+    window.dispatchEvent(new Event(HOROSCOPE_SAVED_EVENT));
+    return true;
+  } catch { return false; }
 }
+
+/** This phone already paid for (or got) a jathakam report: its private link is saved here. */
+export const hasJathakamReport = () => savedReport(loadHoroscopeProfile()) !== null;
 
 export const profileReady = (profile: HoroscopeProfile) => profile.unlocked && !!profile.name.trim() && !!profile.dob && !!profile.phone;
 
