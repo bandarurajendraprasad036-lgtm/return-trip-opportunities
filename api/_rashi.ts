@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { generateText } from 'ai';
 import { grahaSigns } from './_panchang.js';
-import { HOROSCOPE_MODEL, whatsappChunks } from './_horoscope.js';
+import { HOROSCOPE_OPTIONS, horoscopeModel, whatsappChunks } from './_horoscope.js';
 import { RASHI_PANCHANGAM, RASHI_YEAR, SAMVATSARA, panchangamLine, parseRashiRequest, rashiLabel } from './_rashi-names.js';
 
 export { JATHAKAM_OFFER, RASHI_LABELS, RASHI_PANCHANGAM, RASHI_YEAR, findRashi, panchangamLine, parseRashiRequest, rashiLabel, rashiRequestText } from './_rashi-names.js';
@@ -18,7 +18,8 @@ export async function rashiForecast(db: SupabaseClient, rashi: number, language:
   const name = language === 'te' ? 'Telugu' : 'English';
   const p = RASHI_PANCHANGAM[rashi]!;
   const result = await generateText({
-    model: HOROSCOPE_MODEL,
+    model: horoscopeModel(),
+    providerOptions: HOROSCOPE_OPTIONS,
     instructions: `You are a kind Vedic astrologer for "Gayatri One". Write the complete ${RASHI_YEAR} rashi phalalu for the ${RASHI_EN[rashi]} Moon sign in simple, everyday ${name} that a village elder can read.
 Follow Drik Siddhanta positions, Lahiri (Chitra Paksha) ayanamsa and Brihat Parashara Hora Shastra. Use the slow grahas given.
 This year's Telugu panchangam numbers for this rashi (shown to the reader separately, above your text): ఆదాయం ${p.aadayam}, వ్యయం ${p.vyayam}, రాజపూజ్యం ${p.rajapujyam}, అవమానం ${p.avamanam}. Your words must agree with them; do not print other numbers for these.
