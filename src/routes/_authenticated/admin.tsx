@@ -48,21 +48,25 @@ import { DashboardChat } from "@/components/DashboardChatView";
 import { CallManager } from "@/components/CallManager";
 import { AdminFold, AdminFoldSearch } from "@/components/AdminFold";
 import { AdminTestBell } from "@/components/AdminTestBell";
+import { AdminOrgChats } from "@/components/AdminOrgChats";
 import { z } from "zod";
 import { parseDashboardList, type DashboardList } from "@/lib/dashboard-counts";
 import { typedMobile } from "@/lib/horoscope-offer";
 
 export const Route = createFileRoute("/_authenticated/admin")({
-  validateSearch: (s: Record<string, unknown>): { view?: 'chat' | 'notifications' | undefined; peer?: string | undefined; list?: DashboardList | undefined } => ({
+  validateSearch: (s: Record<string, unknown>): { view?: 'chat' | 'notifications' | undefined; peer?: string | undefined; list?: DashboardList | undefined; chat?: string | undefined } => ({
     view: s['view'] === 'chat' || s['view'] === 'notifications' ? s['view'] : undefined,
     peer: z.string().uuid().safeParse(s['peer']).success ? String(s['peer']) : undefined,
     list: parseDashboardList(s['list']),
+    // A "మా సంస్థతో చాట్" bell opens /admin?chat=<member>: that member's thread.
+    chat: z.string().uuid().safeParse(s['chat']).success ? String(s['chat']) : undefined,
   }),
   component: Admin,
 });
 
 function Admin() {
-  const { view, peer } = Route.useSearch();
+  const { view, peer, chat } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const { data: me, isLoading } = useMe();
   const qc = useQueryClient();
 
@@ -232,6 +236,8 @@ function Admin() {
         </div>
       </div>
 
+
+      <AdminOrgChats openMember={chat} onOpenMember={member => void navigate({ search: previous => ({ ...previous, chat: member }) })} />
 
       <AdminTestBell />
 

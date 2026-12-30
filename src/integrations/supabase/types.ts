@@ -2084,9 +2084,35 @@ export type Database = {
           },
         ]
       }
+      org_chat_messages: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          member_id: string
+          sender: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          member_id: string
+          sender: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          member_id?: string
+          sender?: string
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           daily_panchang: boolean
+          org_chat_member: string | null
           live_trip: string | null
           number_request: string | null
           admin_bell: boolean
@@ -2111,6 +2137,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           daily_panchang?: boolean
+          org_chat_member?: string | null
           live_trip?: string | null
           admin_bell?: boolean
           return_route_post?: string | null
@@ -2133,6 +2160,7 @@ export type Database = {
         }
         Update: {
           daily_panchang?: boolean
+          org_chat_member?: string | null
           live_trip?: string | null
           admin_bell?: boolean
           return_route_post?: string | null
