@@ -79,6 +79,13 @@ export const withPromo = (body: string) => `${GAYATRI_PROMO}\n${body.trim()}`;
 /** The visitor's own WhatsApp (they pick the contact): free, unlimited, nothing to do with Authkey. */
 export const ownWhatsappLink = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
 
+export const GAYATRI_WHATSAPP_NUMBER = '917995799088';
+/**
+ * Gayatri One's own WhatsApp chat with the text typed. When the member presses Send, the Authkey webhook
+ * (/api/whatsapp/webhook) keeps their number and name and replies automatically, opening the free 24-hour window.
+ */
+export const gayatriWhatsappLink = (text: string) => `https://wa.me/${GAYATRI_WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+
 export const jathakamShareText = (name: string, report: string) => withPromo(`🔔 ${name} గారి 2027 AI జాతకం\n\n${report}`);
 
 /** Closes every free rashi phalalu and free jathakam message. */

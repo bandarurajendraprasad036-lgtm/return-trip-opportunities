@@ -12,6 +12,8 @@ import { PROFILE_ACCESS_MESSAGE } from '@/lib/profile-access';
 import { Prime99Payment } from '@/components/Prime99Payment';
 import { HomeHelpVideoBox } from '@/components/HomeHelpVideoBox';
 import { OPEN_PROFILE_DETAILS, focusFirstEmptyField } from '@/lib/focus-empty-field';
+import { useProfileComplete } from '@/lib/use-profile-complete';
+import { ProfileRequiredNotice } from '@/components/ProfileRequiredNotice';
 
 export function useProfileAccess() {
   const { data: me } = useMe();
@@ -63,11 +65,18 @@ export function GuestCategories() {
   return <section className="space-y-3 px-4 py-4" aria-label="బయటి వర్గాలు"><HomeHelpVideoBox /><div className="grid grid-cols-2 gap-3">{['వాహనాలు', 'ఉద్యోగాలు', 'షాప్', 'వ్యాపారం', 'సేవలు'].map(label => <Button key={label} variant="outline" className="min-h-16 whitespace-normal text-lg" onClick={() => { setRequested(true); document.getElementById('top-profile-box')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{label}</Button>)}</div>{requested && <p role="alert" className="text-lg">పైన ఉన్న ప్రొఫైల్ బాక్స్ ఫిలప్ చేయండి</p>}</section>;
 }
 
+/**
+ * Services (plumber, electrician and other works, vehicle booking, biodata, posting) open only after the simple
+ * 3-step profile is saved; until then "మీ వివరాలు పూర్తిగా నింపండి" opens the details page. Everything else stays
+ * open, including the home page, 2027 rashi phalalu, shared jathakam reports, login and the details page itself.
+ */
+const PROFILE_REQUIRED_PATHS = ['/services', '/categories', '/work', '/vehicles', '/vehicle-demands', '/post/new', '/biodata', '/ai-match', '/track'];
+
 export function ProfileAccessGate({ children }: { children: React.ReactNode }) {
-  const { ready, loading } = useProfileAccess();
+  const { loading, complete } = useProfileComplete();
   const pathname = useRouterState({ select: state => state.location.pathname });
-  const excluded = ['/', '/admin-login', '/admin', '/reset-password', '/auth', '/auth/callback', '/~oauth/initiate'];
-  if (excluded.includes(pathname) || ready) return children;
+  const required = PROFILE_REQUIRED_PATHS.some(path => pathname === path || pathname.startsWith(`${path}/`));
+  if (!required || complete) return children;
   if (loading) return <main className="p-6" role="status">మీ వివరాలు చూస్తున్నాం…</main>;
-  return <main className="mx-auto min-h-screen max-w-md bg-background"><TopProfileBox /><GuestCategories /></main>;
-    }
+  return <main className="mx-auto flex min-h-screen max-w-md flex-col gap-4 bg-background p-4"><ProfileRequiredNotice /></main>;
+}

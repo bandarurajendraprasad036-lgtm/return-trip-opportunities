@@ -18,21 +18,18 @@ describe('Jathakam bell gate', () => {
     withPermission('denied');
     expect(needsBellGate(true)).toBe(false);
   });
-  it('asks Allow inside the tap, before login, and registers push after login', () => {
-    const gate = readFileSync('src/components/horoscope/BellGate.tsx', 'utf8');
-    const ring = gate.slice(gate.indexOf('const ring = () => {'));
-    expect(ring.indexOf('requestBrowserPermission()')).toBeLessThan(ring.indexOf("setStage('login')"));
-    expect(gate).toContain('<LoginChoices purpose="register" onDone={() => void subscribe()} />');
-    const subscribe = readFileSync('src/lib/bell-subscribe.ts', 'utf8');
-    expect(subscribe).toContain("supabase.rpc('record_my_bell'");
-    expect(subscribe).toContain('registerPushDevice(');
+  it('full jathakam needs the 3-step profile ("మీ వివరాలు పూర్తిగా నింపండి" opens the details page)', () => {
     const dialog = readFileSync('src/components/HoroscopeDialog.tsx', 'utf8');
-    expect(dialog).toContain('const gate = !bellDone && (meLoading || needsBellGate(!!me));');
+    expect(dialog).toContain('<ProfileRequired what="పూర్తి జాతకం" onNavigate={() => onOpenChange(false)}>');
+    expect(dialog).not.toContain('BellGate');
+    const notice = readFileSync('src/components/ProfileRequiredNotice.tsx', 'utf8');
+    expect(notice).toContain("export const FILL_DETAILS_TITLE = 'మీ వివరాలు పూర్తిగా నింపండి';");
+    expect(notice).toContain('<Link to="/my-details" hash="account-profile"');
   });
-  it('the rashi phalalu popup rings the same bell before the WhatsApp buttons', () => {
+  it('2027 rashi phalalu stay fully open: no profile, bell or login', () => {
     const rashi = readFileSync('src/components/RashiSearch.tsx', 'utf8');
-    expect(rashi).toContain('const gate = !bellDone && (meLoading || needsBellGate(!!me));');
-    expect(rashi).toContain('<BellGate what="రాశి ఫలాలు" onDone={() => setBellDone(true)} />');
-    expect(rashi.indexOf('{!gate && <>')).toBeLessThan(rashi.indexOf('ownWhatsappLink(text)'));
+    expect(rashi).not.toMatch(/BellGate|useMe|ProfileRequired/);
+    const gate = readFileSync('src/components/TopProfileBox.tsx', 'utf8');
+    expect(gate).toContain("const PROFILE_REQUIRED_PATHS = ['/services', '/categories', '/work', '/vehicles', '/vehicle-demands', '/post/new', '/biodata', '/ai-match', '/track'];");
   });
 });

@@ -82,9 +82,9 @@ describe('2027 rashi phalalu on WhatsApp', () => {
 });
 
 describe('profile: a customer saves without a sub-category', () => {
-  it('the sub-category is optional for customers only', () => {
+  it('a customer is never asked for a sub-category; a provider ticks works', () => {
     const profile = readFileSync('src/components/AccountProfile.tsx', 'utf8');
-    expect(profile).toContain("required={kind !== 'employer'}");
-    expect(profile).toContain("const customerFallback = choiceKind === 'employer' ? CUSTOMER_CATEGORY : '';");
+    expect(profile).toContain(": choiceKind === 'employer' ? CUSTOMER_CATEGORY : choice.category.trim();");
+    expect(profile).toContain('{roleChosen && !isCustomer && !vehicleProfile && (');
   });
 });
