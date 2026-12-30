@@ -29,6 +29,8 @@ import { SetupGuide } from '@/components/SetupGuide';
 import { ReferralTop3Ticker } from '@/components/ReferralTop3Ticker';
 import { Dec31OfferBanner, JobsOfferBanner } from '@/components/OfferBanners';
 import { scheduleKeepAlive } from '@/lib/keep-alive';
+import { useNotificationsAllowed } from '@/lib/use-notifications-allowed';
+import { AdminChatButton } from '@/components/AdminChatButton';
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -49,6 +51,8 @@ function Index() {
   const { data: homeSettings = DEFAULT_HOME_SETTINGS } = useHomeSettings();
   const [devotional, setDevotional] = useState(0);
   const [day, setDay] = useState("");
+  // The bell swings to invite the tap; once this phone has pressed Allow it stays still.
+  const swing = useNotificationsAllowed() ? "home-bell-swing home-bell-still" : "home-bell-swing";
   useEffect(() => scheduleKeepAlive(), []);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -82,15 +86,16 @@ function Index() {
               </Button>
             )}
           </div>
-          {/* One chat button only: "మాతో చాట్ చేయండి" under the bell (BellJoin). */}
+          {/* "మాతో చాట్ చేయండి" (WhatsApp) stays under the bell; "Chat with Admin" here is the AI auto-bot. */}
           <div className="absolute right-0 top-14 z-10 flex max-w-[36%] flex-col items-end gap-2">
             <SafeSection name="horoscope"><HoroscopeButton /></SafeSection>
+            <SafeSection name="admin-chat"><AdminChatButton homeEntry /></SafeSection>
           </div>
           <div className="relative z-20 flex justify-center"><LanguageButton className="rounded-xl px-4 text-sm font-bold" /></div>
           {profileReady ? <BellJoin voiceSignup={homeSettings.showVoiceAvatar}
             belowTitle={homeSettings.showVoiceAvatar ? <SafeSection name="home-ask"><HomeAsk /></SafeSection> : undefined}>
-            <span className="home-bell-swing"><img key={day} src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత చెక్కిన బంగారు గుడి గంట · Gayatri Mata engraved gold temple bell" className="home-engraved-bell" width={768} height={768} onError={event => { const el = event.currentTarget; const tried = (el.dataset["tried"] ?? "").split("|").filter(Boolean); const next = devotionalFallback(el.src, [mata, mataGreen, mataIvory], devotional, tried); if (next) { el.dataset["tried"] = [...tried, el.src].join("|"); el.src = next; } else el.style.visibility = "hidden"; }} /></span>
-          </BellJoin> : <span className="home-bell-swing"><img src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత బంగారు గంట" className="home-engraved-bell" width={768} height={768} /></span>}
+            <span className={swing}><img key={day} src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత చెక్కిన బంగారు గుడి గంట · Gayatri Mata engraved gold temple bell" className="home-engraved-bell" width={768} height={768} onError={event => { const el = event.currentTarget; const tried = (el.dataset["tried"] ?? "").split("|").filter(Boolean); const next = devotionalFallback(el.src, [mata, mataGreen, mataIvory], devotional, tried); if (next) { el.dataset["tried"] = [...tried, el.src].join("|"); el.src = next; } else el.style.visibility = "hidden"; }} /></span>
+          </BellJoin> : <span className={swing}><img src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత బంగారు గంట" className="home-engraved-bell" width={768} height={768} /></span>}
         </div>
 
         <div className="pt-3"><SafeSection name="rashi-search"><RashiSearch /></SafeSection></div>

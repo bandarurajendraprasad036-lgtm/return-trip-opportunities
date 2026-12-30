@@ -19,7 +19,7 @@ export function AdminChatButton({ compact = false, labeled = false, homeEntry = 
     : labeled
     ? "support-action flex min-h-11 items-center gap-1.5 rounded-full border-2 px-3 text-xs font-bold"
     : compact ? 'gold-ring' : "support-action flex w-full items-center gap-3 rounded-xl border-2 p-4 font-bold";
-  const body = (<><Headset className="size-5 shrink-0" />{homeEntry || labeled || !compact ? 'నిర్వాహకుడితో మాట్లాడండి' : null}</>);
+  const body = (<><Headset className="size-5 shrink-0" />{homeEntry ? 'Chat with Admin' : labeled || !compact ? 'నిర్వాహకుడితో మాట్లాడండి' : null}</>);
   if (homeEntry ? location.pathname !== '/' : !me || !['/dashboard', '/admin'].includes(location.pathname)) return null;
   return <>
     <Button data-subscription-exempt type="button" variant="outline" className={`${cls} h-auto whitespace-normal`} aria-label="నిర్వాహకుడితో మాట్లాడండి" title="నిర్వాహకుడితో మాట్లాడండి"

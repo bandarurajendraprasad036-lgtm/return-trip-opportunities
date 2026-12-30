@@ -3,8 +3,10 @@ export type PermissionStatus = NotificationPermission | 'unsupported' | 'open-in
 const PERMISSION_KEY = 'gayatri-notification-permission';
 const DENIED_NOTICE_KEY = 'gayatri-notification-denied-notice';
 let permissionRequest: Promise<PermissionStatus> | undefined;
+export const PERMISSION_CHANGED_EVENT = 'gayatri-notification-permission-changed';
 function rememberPermission(permission: PermissionStatus) {
   try { safeLocal.setItem(PERMISSION_KEY, permission); } catch { /* Browser permission remains authoritative. */ }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(PERMISSION_CHANGED_EVENT));
   return permission;
 }
 export const BELL_STATUS_KEY = 'gayatri-bell-status';

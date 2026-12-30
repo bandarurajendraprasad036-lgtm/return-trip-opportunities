@@ -32,8 +32,9 @@ export async function dispatchPush() {
   if (approximate.error) throw approximate.error;
   const availability = await db.rpc('dispatch_vehicle_availability');
   if (availability.error) throw availability.error;
-  const { sendAreaAlerts, sendPaymentReminders, sendPhotoReminders } = await import('./conversion-notices.server');
+  const { sendAreaAlerts, sendPaymentReminders, sendPhotoReminders, sendProfileReminders } = await import('./conversion-notices.server');
   await sendPhotoReminders(db).catch(error => console.error('photo reminders failed', error instanceof Error ? error.message : error));
+  await sendProfileReminders(db).catch(error => console.error('profile reminders failed', error instanceof Error ? error.message : error));
   await sendAreaAlerts(db).catch(error => console.error('area alerts failed', error instanceof Error ? error.message : error));
   const { sendLiveTripNotices } = await import('./live-notices.server');
   await sendLiveTripNotices(db).catch(error => console.error('live trip notices failed', error instanceof Error ? error.message : error));
