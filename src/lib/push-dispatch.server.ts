@@ -53,21 +53,26 @@ export async function dispatchPush() {
   if (claimed.error) throw claimed.error;
   const rows = claimed.data ?? [];
   for (const row of rows) {
-    const [device, prefs, notice, eligibility, sound] = await Promise.all([
+    const [device, prefs, notice, eligibility, sound, urgent] = await Promise.all([
       db.from('push_devices').select('token,sound_enabled').eq('id', row.device_id).maybeSingle(),
       db.from('notification_preferences').select('*').eq('user_id', row.user_id).maybeSingle(),
       db.from('notifications').select('id,is_read,message,vehicle_bell,post_id,community_ask,community_ready,daily_panchang,live_trip,admin_bell,org_chat_member').eq('id', row.notification_id).maybeSingle(),
       db.rpc('notification_delivery_allowed', { _user: row.user_id, _notice: row.notification_id }),
       db.rpc('notice_sound', { _notice: row.notification_id }),
+      db.rpc('notice_urgent', { _notice: row.notification_id }),
     ]);
-    if (device.error || prefs.error || notice.error || eligibility.error || sound.error) throw device.error ?? prefs.error ?? notice.error ?? eligibility.error ?? sound.error;
+    if (device.error || prefs.error || notice.error || eligibility.error || sound.error || urgent.error) throw device.error ?? prefs.error ?? notice.error ?? eligibility.error ?? sound.error ?? urgent.error;
     // ₹749 owners always hear vehicle bells; ₹349 and others get a silent screen notice unless they chose sound.
     // "Your 3 numbers arrived" rings at any hour (no daytime window / quiet hours) unless the member switched alerts off.
     // Trip departed / stopped / arrived notices are time-critical for a booked customer, so they ring at any hour too.
     const numbersReady = Boolean(notice.data?.community_ready || notice.data?.live_trip);
     // The 5 AM tithi notice was asked for at that hour, so it skips the daytime window; sound follows the phone's choice.
+    // A booking, a bell rung on the member's own post or work, a reply or a chat is pushed at once at any hour (only
+    // "alerts off" stops it); reminders and promotions keep the daytime window and quiet hours.
     const policy = numbersReady
       ? { allowed: prefs.data?.enabled !== false, silent: false }
+      : urgent.data === true
+      ? { allowed: prefs.data?.enabled !== false, silent: !noticeSoundOn(sound.data, device.data?.sound_enabled ?? false) }
       : notice.data?.daily_panchang
       ? { allowed: prefs.data?.enabled !== false && prefs.data?.daily_panchang === true, silent: !(device.data?.sound_enabled ?? false) }
       : pushPolicy(new Date(), prefs.data, noticeSoundOn(sound.data, device.data?.sound_enabled ?? false));
