@@ -30,10 +30,11 @@ describe('one-tap WhatsApp member login', () => {
     expect(incomingMessages(body)).toEqual([{ id: 'wamid.1', mobile: '9876543210', text: 'Hi GayatriOne Member_K7Q2XD', image: false, name: 'Ravi Kumar' }]);
   });
 
-  it('hides the LIVE ON badge under the bell and shows the WhatsApp button to signed-out visitors', () => {
+  it('hides the LIVE ON badge under the bell and shows the in-app chat button instead of WhatsApp', () => {
     const bell = readFileSync('src/components/BellJoin.tsx', 'utf8');
     expect(bell).not.toContain('<BellLiveBadge />');
-    expect(bell).toContain("{!meLoading && <WhatsAppMemberLogin mode={!me && loginConfig.enable_whatsapp_member_login ? 'login' : 'chat'} />}");
+    expect(bell).not.toContain('WhatsAppMemberLogin');
+    expect(bell).toContain('<OrgChatButton />');
   });
 
   it('the home page has one chat button: no separate Chat with Admin or WhatsApp pills', () => {

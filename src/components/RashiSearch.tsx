@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { MessageCircle, Search, Send } from 'lucide-react';
+import { Loader2, Search, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { indianMobile, typedMobile, whatsappChatLink } from '@/lib/horoscope-offer';
-import { JATHAKAM_OFFER, RASHI_LABELS, RASHI_YEAR, findRashi, gayatriWhatsappLink, panchangamLine, rashiLabel, rashiRequestText, withPromo } from '@/lib/rashi-search';
+import { JATHAKAM_OFFER, RASHI_LABELS, RASHI_YEAR, findRashi, panchangamLine, rashiLabel, withPromo } from '@/lib/rashi-search';
 import { getRashiShareText } from '@/lib/rashi-forecast.functions';
 
 const GLOW_SEEN_KEY = 'gayatri-rashi-search-touched';
@@ -53,9 +53,12 @@ export function RashiSearch() {
   </div>;
 }
 
+/** The shared text starts with the services promo and a line; on screen only the phalalu after the line are shown. */
+const onScreenText = (text: string) => text.split('-------------------------\n').at(-1)?.trim() ?? text;
+
 /**
- * Nothing is sent by the app and the forecast is not shown on the site: both buttons open the visitor's own WhatsApp
- * with the full phalalu typed, so it is free, needs no Authkey balance and works any number of times, for any rashi.
+ * The phalalu are shown right here on screen (nothing sent through WhatsApp / Authkey). "For someone else" opens the
+ * visitor's own WhatsApp with them typed, so it is free and works any number of times, for any rashi.
  */
 function RashiShareDialog({ rashi, onClose }: { rashi: number; onClose: () => void }) {
   const [phone, setPhone] = useState('');
@@ -78,13 +81,13 @@ function RashiShareDialog({ rashi, onClose }: { rashi: number; onClose: () => vo
     <DialogContent className="flex max-h-[92svh] max-w-[calc(100%-1.5rem)] flex-col gap-4 overflow-y-auto overscroll-contain p-4 sm:max-w-md">
       <DialogTitle className="text-xl text-gold">{label} · {RASHI_YEAR}</DialogTitle>
       <DialogDescription className="text-pretty text-[15px] leading-relaxed text-foreground">
-        కింది బటన్ నొక్కితే గాయత్రి వన్ WhatsApp (79957 99088) చాట్ ఓపెన్ అవుతుంది. Send నొక్కగానే {label} {RASHI_YEAR} పూర్తి ఫలాలు (ఆదాయం-వ్యయం అంకెలు, పని, కుటుంబం, మంచి నెలలు) వెంటనే మీ WhatsApp కు ఉచితంగా వస్తాయి.
+        {label} {RASHI_YEAR} పూర్తి ఫలాలు (ఆదాయం-వ్యయం అంకెలు, పని, కుటుంబం, మంచి నెలలు) ఇక్కడే ఉచితంగా చదవండి.
       </DialogDescription>
-      <Button asChild className="h-auto min-h-14 whitespace-normal bg-success text-base font-extrabold text-success-foreground hover:bg-success/90">
-        <a href={gayatriWhatsappLink(rashiRequestText(rashi))} target="_blank" rel="noopener noreferrer">
-          <MessageCircle aria-hidden="true" />నా {RASHI_YEAR} రాశి ఫలాలు WhatsApp లో పొందండి
-        </a>
-      </Button>
+      {full.isPending
+        ? <p role="status" className="flex items-center gap-2 py-4"><Loader2 className="size-5 animate-spin text-gold" aria-hidden="true" />ఫలాలు వస్తున్నాయి…</p>
+        : <article aria-label={`${label} ${RASHI_YEAR} రాశి ఫలాలు`} className="whitespace-pre-wrap break-words rounded-xl border-2 border-gold p-3 text-base leading-relaxed">
+            {onScreenText(text)}
+          </article>}
       <form className="flex flex-col gap-3 border-t pt-4" noValidate onSubmit={event => { event.preventDefault(); sendToNumber(); }}>
         <p className="text-pretty text-sm font-bold leading-relaxed text-foreground">వేరే వారి కోసం: వారి WhatsApp నంబర్ ఇవ్వండి. నేరుగా వారి WhatsApp చాట్ పూర్తి ఫలాలతో ఓపెన్ అవుతుంది.</p>
         <div className="flex flex-col gap-1.5">

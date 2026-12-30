@@ -69,17 +69,19 @@ describe('Rashi popup', () => {
   it('never calls Authkey and never locks', () => {
     expect(fn).not.toMatch(/sendRashiForecast|sendNotice|_whatsapp-config/);
     expect(dialog).not.toMatch(/sendRashiForecast|disabled=|Could not send/);
-    // "My phalalu" opens Gayatri One's chat (917995799088); the webhook replies there and keeps the number.
-    expect(dialog).toContain('gayatriWhatsappLink(rashiRequestText(rashi))');
+    // The phalalu are shown on screen; only "for someone else" opens the visitor's own WhatsApp.
+    expect(dialog).toContain('{onScreenText(text)}');
+    expect(dialog).not.toContain('gayatriWhatsappLink');
     expect(dialog).toContain('whatsappChatLink(mobile, text)');
     expect(dialog).not.toContain('variant="destructive"');
     expect(fn).toContain('withPromo(rashiForecastMessage(');
   });
-  it('the jathakam WhatsApp buttons open the 917995799088 chat with "నా జాతకం పంపండి" and the details', () => {
+  it('the jathakam is shown on screen with no WhatsApp button, and the site never sends an Authkey notice', () => {
     const horoscope = readFileSync('src/components/HoroscopeDialog.tsx', 'utf8');
-    expect(horoscope).not.toContain('ownWhatsappLink');
-    expect(horoscope.match(/jathakamRequestUrl\(profile\)/g)).toHaveLength(2);
+    expect(horoscope).not.toMatch(/ownWhatsappLink|jathakamRequestUrl|wa\.me/);
+    expect(horoscope).toContain('<HoroscopeReportView view={view} onChange={setView} />');
     expect(horoscope).toContain('<MembershipCard defaultPhone={profile.phone} startJoin />');
+    expect(readFileSync('src/lib/horoscope.functions.ts', 'utf8')).not.toMatch(/sendNotice|_whatsapp-config/);
     expect(gayatriWhatsappLink('Hi')).toBe('https://wa.me/917995799088?text=Hi');
   });
   it('shared text is the services first, then the line, then the forecast or jathakam', () => {
@@ -92,6 +94,5 @@ describe('Rashi popup', () => {
   });
   it('the free jathakam messages end with the ₹30 offer', () => {
     expect(readFileSync('api/_horoscope.ts', 'utf8')).toContain('questionsOffer(prices.questions), JATHAKAM_OFFER]');
-    expect(readFileSync('src/lib/horoscope.functions.ts', 'utf8')).toContain('JATHAKAM_OFFER');
   });
 });

@@ -15,7 +15,7 @@ Facts:
 - Local Cars: 4+1, 6+1, 11+1 and 20+1 seaters for local hire.
 - Post a vehicle or service: tap "Post" (పోస్ట్), choose the type, fill the details (route/area, vehicle, date, contact) and submit. Abusive words are blocked. Manage or close posts from "My posts".
 - Voting (awards): one vote per category, after confirming your mobile number with the SMS code. Leaderboards show top 20; referrals add points.
-- Contact: WhatsApp +91 7995799088 (button "మాతో వాట్సప్ చాట్ చేయండి" on the home page). Never give any other phone number.`;
+- Contact: this in-app chat (button "మా సంస్థతో చాట్ చేయండి" under the home bell); money or urgent matters typed here reach the Admin. 2027 rashi phalalu and the AI jathakam are shown on screen in the app. Never give any phone number.`;
 
 const input = z.object({
   messages: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().trim().min(1).max(1000) }).strict()).min(1).max(12),

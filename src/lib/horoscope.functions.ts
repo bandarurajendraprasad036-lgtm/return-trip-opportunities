@@ -120,7 +120,7 @@ export const submitHoroscope = createServerFn({ method: 'POST' })
     if (saved.error) throw new Error('వివరాలు నమోదు కాలేదు · Details not saved');
     const row = saved.data as Row;
 
-    const { writeHoroscope, istDay, reportLink, HOROSCOPE_YEAR } = await engine();
+    const { writeHoroscope, istDay } = await engine();
     let report: { body: string; influence: string | null };
     try {
       report = await writeHoroscope(row as any, istDay(new Date()));
@@ -128,23 +128,13 @@ export const submitHoroscope = createServerFn({ method: 'POST' })
       console.error('[horoscope] site report failed', error instanceof Error ? error.message : error);
       // Left waiting: the member's next WhatsApp message writes and sends it instead.
       await db.from('horoscope_requests').update({ status: 'waiting_hi' }).eq('id', row['id']);
-      throw new Error('జాతకం తయారు కావడంలో ఆలస్యం. WhatsApp లో "Hi" పంపితే అక్కడికే వస్తుంది · Report delayed, send Hi on WhatsApp');
+      throw new Error('జాతకం తయారు కావడంలో ఆలస్యం. కొద్దిసేపు ఆగి మళ్ళీ "జాతకం చూడండి" నొక్కండి · Report delayed, please try again shortly');
     }
     const done = await db.from('horoscope_requests').update({
       status: 'sent', report: report.body, influence: report.influence, sent_at: new Date().toISOString(), remedies_status: 'offered', remedies_price: offer.remedies,
     }).eq('id', row['id']).select(VIEW_FIELDS).single();
     if (done.error) throw new Error('జాతకం సేవ్ కాలేదు · Report not saved');
-
-    // A message the app starts must be an approved template, so this is a one-line notice with the report link.
-    try {
-      const { sendNotice } = await import('../../api/_whatsapp-config');
-      const link = reportLink(row['id'], row['access_key']);
-      const { JATHAKAM_OFFER } = await import('../../api/_rashi-names');
-      const sent = await sendNotice(db, phone, `🙏 ${data.name} గారి ${HOROSCOPE_YEAR} AI జాతకం సిద్ధంగా ఉంది. పూర్తి రిపోర్ట్ & PDF: ${link} | పూర్తి రిపోర్ట్ ఈ WhatsApp చాట్‌లోనే కావాలంటే "Hi" అని పంపండి.\n${JATHAKAM_OFFER.replace(/^---\n/, '')}`);
-      if (!sent.ok) console.error('[horoscope] WhatsApp notice not sent', sent.error);
-    } catch (error) {
-      console.error('[horoscope] WhatsApp notice failed', error instanceof Error ? error.message : error);
-    }
+    // The report is shown on screen (and its page / PDF); no WhatsApp notice is sent, so it costs no Authkey balance.
     return toView(done.data as Row, offer);
   });
 

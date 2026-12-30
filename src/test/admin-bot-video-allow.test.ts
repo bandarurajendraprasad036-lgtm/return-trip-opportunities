@@ -76,8 +76,13 @@ describe('Google login first, number later', () => {
 });
 
 describe('Chat with Admin and video meetings', () => {
-  it('shows the AI Chat with Admin button on the home page again', () => {
-    expect(readFileSync('src/routes/index.tsx', 'utf8')).toContain('<AdminChatButton homeEntry />');
+  it('home has no top-right Chat with Admin; the in-app "మా సంస్థతో చాట్" sits under the bell', () => {
+    expect(readFileSync('src/routes/index.tsx', 'utf8')).not.toContain('<AdminChatButton');
+    expect(readFileSync('src/components/BellJoin.tsx', 'utf8')).toContain('<OrgChatButton />');
+    const button = readFileSync('src/components/OrgChatButton.tsx', 'utf8');
+    expect(button).toContain("'మీకు గాయత్రి వన్ గురించి ఏ డౌట్ ఉన్నా మా సంస్థతో చాట్ చేయండి'");
+    expect(button).toContain('<AssistantDialog open={open} onOpenChange={setOpen} welcome />');
+    expect(button).not.toMatch(/wa\.me|href=/);
   });
   it('opens rooms on a server that needs no host login, and still recognises older links', () => {
     expect(meetingUrl('GayatriOne-0123456789abcdef')).toBe('https://meet.ffmuc.net/GayatriOne-0123456789abcdef');
