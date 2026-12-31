@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ScanLine, Plus, UserRound, LayoutDashboard } from 'lucide-react';
+import { ScanLine, Plus, LayoutDashboard } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
 import { useMe } from '@/lib/session';
 import { supabase } from '@/integrations/supabase/client';
@@ -42,9 +42,9 @@ export function TopProfileBox({ compact = false }: { compact?: boolean }) {
 
   const open = selected;
   return <section id="top-profile-box" className="space-y-3 border-y bg-background px-3 py-3 text-foreground" aria-label="చెల్లింపు మరియు ప్రొఫైల్">
-    <div className="grid grid-cols-3 gap-2">
+    {/* "మీ వివరాలు నింపండి" moved under the bell (BellJoin profileRow); it opens this same form via OPEN_PROFILE_DETAILS. */}
+    <div className="grid grid-cols-2 gap-2">
       <Button type="button" variant={open === 'payment' ? 'default' : 'outline'} className="h-auto min-h-24 flex-col gap-1 whitespace-normal px-1 py-3 text-base" aria-expanded={open === 'payment'} aria-controls="home-payment-details" onClick={() => setSelected(open === 'payment' ? null : 'payment')}><ScanLine className="size-6" /><span>స్కానర్</span></Button>
-      <Button type="button" variant={open === 'profile' ? 'default' : 'outline'} className="h-auto min-h-24 flex-col gap-1 whitespace-normal px-1 py-3 text-base" aria-expanded={open === 'profile'} aria-controls="home-profile-details" onClick={() => { if (open === 'profile') { setSelected(null); return; } openProfileDetails(); }}><UserRound className="size-6" /><span>మీ వివరాలు నింపండి</span></Button>
       <Button asChild variant="outline" className="h-auto min-h-24 flex-col gap-1 whitespace-normal px-1 py-3 text-base"><Link to="/dashboard"><LayoutDashboard className="size-6" /><span>నా పేజీ తెరవండి</span></Link></Button>
     </div>
     {open !== 'payment' && <Button type="button" variant="ghost" className="h-auto min-h-11 w-full justify-center gap-2 whitespace-normal px-2 py-2 text-sm" aria-controls="home-payment-details" onClick={() => setSelected('payment')}><Plus className="size-4 shrink-0" />మీ పేమెంట్ స్కానర్ అటాచ్ చేయండి</Button>}

@@ -97,7 +97,7 @@ function Index() {
             <LanguageButton className="rounded-xl px-4 text-sm font-bold" />
             <SafeSection name="org-chat"><OrgChatButton compact /></SafeSection>
           </div>
-          {profileReady ? <BellJoin voiceSignup={homeSettings.showVoiceAvatar} chatBanner={false}
+          {profileReady ? <BellJoin voiceSignup={homeSettings.showVoiceAvatar} chatBanner={false} profileRow
             belowTitle={homeSettings.showVoiceAvatar ? <SafeSection name="home-ask"><HomeAsk /></SafeSection> : undefined}>
             <span className={swing}><img key={day} src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత చెక్కిన బంగారు గుడి గంట · Gayatri Mata engraved gold temple bell" className="home-engraved-bell" width={768} height={768} onError={event => { const el = event.currentTarget; const tried = (el.dataset["tried"] ?? "").split("|").filter(Boolean); const next = devotionalFallback(el.src, [mata, mataGreen, mataIvory], devotional, tried); if (next) { el.dataset["tried"] = [...tried, el.src].join("|"); el.src = next; } else el.style.visibility = "hidden"; }} /></span>
           </BellJoin> : <span className={swing}><img src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత బంగారు గంట" className="home-engraved-bell" width={768} height={768} /></span>}
