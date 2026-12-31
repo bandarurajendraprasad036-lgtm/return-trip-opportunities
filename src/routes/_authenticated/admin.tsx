@@ -18,6 +18,7 @@ import { AdminContactSearch } from "@/components/AdminContactSearch";
 import { AdminGrowthOffers, AdminJobSeekerAlert, AdminJobSeekerAnniversaries } from "@/components/AdminGrowthOffers";
 import { AdminHomeAnnouncements } from "@/components/AdminHomeAnnouncements";
 import { AdminMemberContacts } from "@/components/AdminMemberContacts";
+import { AdminRashiShares } from "@/components/AdminRashiShares";
 import { AdminNewMembers } from "@/components/AdminNewMembers";
 import { AdminCompanyAddress, AdminCustomAnswers } from "@/components/AdminCustomAnswers";
 import { AdminBellNotifications } from "@/components/AdminBellNotifications";
@@ -245,6 +246,7 @@ function Admin() {
       <AdminJobSeekerAlert />
 
       <AdminFoldSearch>
+      <AdminFold title="📊 2027 రాశి ఫలాలు షేర్ రిపోర్ట్ · Rashi share report" keywords="rashi రాశి share షేర్ 2027 counter కౌంటర్ report రిపోర్ట్ phalalu ఫలాలు"><AdminRashiShares /></AdminFold>
       <AdminFold title="Custom AI Answers (ప్రశ్నలు - సమాధానాలు)" keywords="ai bot బాట్ question ప్రశ్న answer సమాధానం faq custom owner founder ఓనర్"><AdminCustomAnswers /></AdminFold>
       <AdminFold title="కంపెనీ అడ్రస్ (Footer) · Company address" keywords="address అడ్రస్ footer ఫుటర్ office ఆఫీస్ చిరునామా"><AdminCompanyAddress /></AdminFold>
       <AdminFold title="వాట్సాప్ వెల్‌కమ్ మెనూ ('Hi' ఆటో-రిప్లై) · WhatsApp Welcome Menu" keywords="whatsapp వాట్సాప్ hi హాయ్ welcome వెల్కమ్ వేణు menu మెనూ otp ఓటీపీ auto reply ఆటో రిప్లై"><AdminWhatsAppWelcomeMenu /></AdminFold>
