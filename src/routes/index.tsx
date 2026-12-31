@@ -12,7 +12,8 @@ import { SharingImage } from "@/components/SharingImage";
 import { BiodataPill } from "@/components/HeroSideButtons";
 import { HoroscopeButton } from "@/components/HoroscopeDialog";
 import { HomeQuickTiles } from "@/components/HomeQuickTiles";
-import { RashiSearch } from "@/components/RashiSearch";
+import { RashiButton } from "@/components/RashiSearch";
+import { OrgChatButton } from "@/components/OrgChatButton";
 import { BellJoin } from "@/components/BellJoin";
 import { HomeAsk } from "@/components/HomeAsk";
 import { DailyWelcome } from "@/components/DailyWelcome";
@@ -78,20 +79,25 @@ function Index() {
         </div>
         <div className="pt-3 empty:hidden"><SafeSection name="setup-guide"><SetupGuide /></SafeSection></div>
         <div className="relative pt-1">
-          <div className="absolute left-0 top-14 z-10 flex max-w-[34%] flex-col items-start gap-2">
+          {/* Left of the bell: AI horoscope (the small admin link above it shows only for admins). */}
+          <div className="absolute left-0 top-14 z-10 flex max-w-[36%] flex-col items-start gap-2">
             {me?.isAdmin === true && (
-              <Button asChild variant="outline" className="h-auto min-h-11 bg-royal px-3">
+              <Button asChild variant="outline" size="sm" className="h-8 bg-royal px-2 text-xs">
                 <Link to="/admin">నిర్వాహకులు</Link>
               </Button>
             )}
-          </div>
-          {/* The only chat entry on home is "మా సంస్థతో చాట్ చేయండి" under the bell (in-app, no WhatsApp). */}
-          <div className="absolute right-0 top-14 z-10 flex max-w-[36%] flex-col items-end gap-2">
             <SafeSection name="horoscope"><HoroscopeButton /></SafeSection>
           </div>
-          <div className="relative z-20 flex justify-center"><LanguageButton className="rounded-xl px-4 text-sm font-bold" /></div>
-          {profileReady ? <BellJoin voiceSignup={homeSettings.showVoiceAvatar}
-            underChat={<SafeSection name="rashi-search"><RashiSearch /></SafeSection>}
+          {/* Right of the bell: free 2027 rashi phalalu (search + WhatsApp share). */}
+          <div className="absolute right-0 top-14 z-10 flex max-w-[36%] flex-col items-end gap-2">
+            <SafeSection name="rashi-search"><RashiButton /></SafeSection>
+          </div>
+          {/* Top: language and Help (the in-app "మా సంస్థతో చాట్" popup, no WhatsApp). */}
+          <div className="relative z-20 flex flex-wrap items-center justify-center gap-2">
+            <LanguageButton className="rounded-xl px-4 text-sm font-bold" />
+            <SafeSection name="org-chat"><OrgChatButton compact /></SafeSection>
+          </div>
+          {profileReady ? <BellJoin voiceSignup={homeSettings.showVoiceAvatar} chatBanner={false}
             belowTitle={homeSettings.showVoiceAvatar ? <SafeSection name="home-ask"><HomeAsk /></SafeSection> : undefined}>
             <span className={swing}><img key={day} src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత చెక్కిన బంగారు గుడి గంట · Gayatri Mata engraved gold temple bell" className="home-engraved-bell" width={768} height={768} onError={event => { const el = event.currentTarget; const tried = (el.dataset["tried"] ?? "").split("|").filter(Boolean); const next = devotionalFallback(el.src, [mata, mataGreen, mataIvory], devotional, tried); if (next) { el.dataset["tried"] = [...tried, el.src].join("|"); el.src = next; } else el.style.visibility = "hidden"; }} /></span>
           </BellJoin> : <span className={swing}><img src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత బంగారు గంట" className="home-engraved-bell" width={768} height={768} /></span>}
