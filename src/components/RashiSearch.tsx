@@ -55,10 +55,10 @@ export function RashiSearch() {
   </div>;
 }
 
-/** Live total of 2027 rashi shares (only the number). Hidden while loading, on error, or when the admin switched it OFF. */
+/** Live total of 2027 rashi shares (only the number), shown even at 0. Hidden while loading, on error, or when the admin switched it OFF. */
 export function RashiShareBadge({ className = '' }: { className?: string }) {
   const count = useRashiShareCount().data;
-  if (count === null || count === undefined || count < 1) return null;
+  if (count === null || count === undefined) return null;
   return <p role="status" aria-live="polite" className={`text-pretty rounded-full border border-gold bg-card px-3 py-1 text-center text-xs font-bold leading-snug text-gold ${className}`}>
     {rashiShareBadgeText(count)}
   </p>;
