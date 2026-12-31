@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Bell } from 'lucide-react';
+import { Bell, UserRound } from 'lucide-react';
+import { OPEN_PROFILE_DETAILS } from '@/lib/focus-empty-field';
 import { InstallButton } from '@/components/AppHelpers';
 import { promptInstall, useInstallPrompt } from '@/lib/install-prompt';
 import { toast } from 'sonner';
@@ -45,8 +46,10 @@ async function recordBell(mobile?: string): Promise<BellRecord> {
  * Bell → sign in (Gmail or WhatsApp OTP) → ring saved → mobile number (typed number counts straight away,
  * no waiting for an OTP) → voting popup with every competition box.
  */
-export function BellJoin({ children, redirectTo, voiceSignup = false, autoRing = false, belowTitle, underChat, actionRow = true, foundingOffer = true, chatBanner = true }: {
+export function BellJoin({ children, redirectTo, voiceSignup = false, autoRing = false, belowTitle, underChat, actionRow = true, foundingOffer = true, chatBanner = true, profileRow = false }: {
   children?: React.ReactNode;
+  /** Home: the row under the bell is "ఫోన్లో పెట్టుకోండి" (left) | gold "మీ వివరాలు నింపండి" (right) instead of the ring button. */
+  profileRow?: boolean;
   /** The big "మా సంస్థతో చాట్ చేయండి" banner under the bell; home shows a small Help button at the top instead. */
   chatBanner?: boolean;
   /** Home: the 2027 rashi phalalu box, right under "మా సంస్థతో చాట్ చేయండి" and above "ఏది కావాలన్నా గంట కొట్టు". */
@@ -251,7 +254,17 @@ export function BellJoin({ children, redirectTo, voiceSignup = false, autoRing =
       ? <h2 className="bell-title text-balance px-3 py-1 text-center font-extrabold text-gold">ఏది కావాలన్నా నన్ను అడుగు</h2>
       : <p className="text-center text-2xl font-extrabold text-gold">ఏది కావాలన్నా గంట కొట్టు</p>}
     {belowTitle ?? (competitionOn && <p className="text-pretty px-2 text-center text-base font-bold leading-relaxed">{BELL_VOTE_NOTICE}</p>)}
-    {actionRow && <div className="home-action-row" aria-label="గంట కింద ఎంపికలు">
+    {actionRow && profileRow && <div className="home-action-row" aria-label="గంట కింద ఎంపికలు">
+      <InstallButton homeRow remind />
+      {/* Opens the same "మీ వివరాలు నింపండి" form in the profile box below (TopProfileBox), unchanged. */}
+      <Button variant="outline" className="home-action border-2 border-gold text-gold shadow-md" aria-controls="home-profile-details"
+        onClick={() => window.dispatchEvent(new Event(OPEN_PROFILE_DETAILS))}>
+        <UserRound className="size-5" aria-hidden="true" />
+        <span className="font-extrabold">మీ వివరాలు నింపండి</span>
+        <span className="text-pretty text-[11px] font-normal leading-tight text-foreground">మీ పూర్తి వివరాలు నింపితేనే ఏ ఆప్షన్ అయినా పనిచేస్తుంది</span>
+      </Button>
+    </div>}
+    {actionRow && !profileRow && <div className="home-action-row" aria-label="గంట కింద ఎంపికలు">
       <Button variant="outline" className={`home-action ${touched || homeRung ? '' : 'homeRow-reminder'}`} onClick={() => void click()}><Bell className="size-5" /><span>గంట కొట్టండి</span></Button>
       {!voiceSignup && <InstallButton homeRow remind />}
     </div>}
