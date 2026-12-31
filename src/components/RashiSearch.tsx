@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { rashiShareBadgeText, recordRashiShare, useRashiShareCount } from '@/lib/rashi-shares';
 import { Copy, Loader2, Search, Send, Share2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -54,6 +55,15 @@ export function RashiSearch() {
   </div>;
 }
 
+/** Live total of 2027 rashi shares (only the number). Hidden while loading, on error, or when the admin switched it OFF. */
+export function RashiShareBadge({ className = '' }: { className?: string }) {
+  const count = useRashiShareCount().data;
+  if (count === null || count === undefined || count < 1) return null;
+  return <p role="status" aria-live="polite" className={`text-pretty rounded-full border border-gold bg-card px-3 py-1 text-center text-xs font-bold leading-snug text-gold ${className}`}>
+    {rashiShareBadgeText(count)}
+  </p>;
+}
+
 /** Home, right of the bell: a gold "ఉచిత 2027 రాశి ఫలాలు" button that opens the same search + WhatsApp share. */
 export function RashiButton() {
   const [open, setOpen] = useState(false);
@@ -67,6 +77,7 @@ export function RashiButton() {
       <DialogContent className="flex max-w-[calc(100%-1.5rem)] flex-col gap-3 p-4 sm:max-w-md">
         <DialogTitle className="text-xl text-gold">ఉచిత {RASHI_YEAR} రాశి ఫలాలు</DialogTitle>
         <DialogDescription className="text-pretty text-sm leading-relaxed text-foreground">మీ రాశి పేరు రాసి వెతకండి. పూర్తి ఫలాలు నేరుగా WhatsApp లో షేర్ అవుతాయి.</DialogDescription>
+        <RashiShareBadge />
         <RashiSearch />
       </DialogContent>
     </Dialog>
@@ -97,6 +108,7 @@ async function copyText(text: string) {
 function RashiShareDialog({ rashi, onClose }: { rashi: number; onClose: () => void }) {
   const [phone, setPhone] = useState('');
   const [error, setError] = useState('');
+  const qc = useQueryClient();
   const label = rashiLabel(rashi);
   // 2027 rashi phalalu stay fully open: no login, no profile and no bell / Allow are asked.
   const full = useQuery({ queryKey: ['rashi-share', rashi], queryFn: () => getRashiShareText({ data: { rashi } }), staleTime: Infinity, retry: 2 });
@@ -108,6 +120,7 @@ function RashiShareDialog({ rashi, onClose }: { rashi: number; onClose: () => vo
     const mobile = indianMobile(phone);
     if (!mobile) { setError('6, 7, 8 లేదా 9 తో మొదలయ్యే WhatsApp నంబర్ ఇవ్వండి (0, +91, 91 తో అయినా సరే)'); return; }
     setError('');
+    recordRashiShare(qc, rashi);
     window.open(whatsappChatLink(mobile, text), '_blank', 'noopener,noreferrer');
   };
 
@@ -124,7 +137,7 @@ function RashiShareDialog({ rashi, onClose }: { rashi: number; onClose: () => vo
       */}
       <Button asChild className="h-auto min-h-14 whitespace-normal bg-success text-lg font-extrabold text-success-foreground hover:bg-success/90">
         <a href={ownWhatsappLink(text)} target="_blank" rel="noopener noreferrer" aria-busy={full.isPending}
-          onClick={event => { if (full.isPending) event.preventDefault(); }}>
+          onClick={event => { if (full.isPending) { event.preventDefault(); return; } recordRashiShare(qc, rashi); }}>
           {full.isPending
             ? <><Loader2 className="animate-spin" aria-hidden="true" />ఫలాలు సిద్ధమవుతున్నాయి…</>
             : <><Share2 aria-hidden="true" />WhatsApp లో షేర్ చేయండి</>}

@@ -12,7 +12,7 @@ import { SharingImage } from "@/components/SharingImage";
 import { BiodataPill } from "@/components/HeroSideButtons";
 import { HoroscopeButton } from "@/components/HoroscopeDialog";
 import { HomeQuickTiles } from "@/components/HomeQuickTiles";
-import { RashiButton } from "@/components/RashiSearch";
+import { RashiButton, RashiShareBadge } from "@/components/RashiSearch";
 import { OrgChatButton } from "@/components/OrgChatButton";
 import { BellJoin } from "@/components/BellJoin";
 import { HomeAsk } from "@/components/HomeAsk";
@@ -102,6 +102,8 @@ function Index() {
             <span className={swing}><img key={day} src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత చెక్కిన బంగారు గుడి గంట · Gayatri Mata engraved gold temple bell" className="home-engraved-bell" width={768} height={768} onError={event => { const el = event.currentTarget; const tried = (el.dataset["tried"] ?? "").split("|").filter(Boolean); const next = devotionalFallback(el.src, [mata, mataGreen, mataIvory], devotional, tried); if (next) { el.dataset["tried"] = [...tried, el.src].join("|"); el.src = next; } else el.style.visibility = "hidden"; }} /></span>
           </BellJoin> : <span className={swing}><img src={[mata, mataGreen, mataIvory][devotional]} alt="గాయత్రి మాత బంగారు గంట" className="home-engraved-bell" width={768} height={768} /></span>}
         </div>
+
+        <SafeSection name="rashi-share-badge"><div className="flex justify-center px-3 pt-3 empty:hidden"><RashiShareBadge /></div></SafeSection>
 
         <div className="pt-3"><SafeSection name="panchang-referral"><HomeQuickTiles /></SafeSection></div>
 
