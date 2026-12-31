@@ -1,3 +1,4 @@
+import { ADMIN_DISPLAY_NAME, isAdminNumber } from '@/lib/phone';
 import { useQuery } from '@tanstack/react-query';
 import { Phone, Truck } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -45,7 +46,9 @@ export function AvailableVehicles({ rows, loading, meId, gaps, searchFrom = '', 
           <span className="min-w-0 flex-1 break-words" translate="no">
             <span className="block font-bold leading-tight">{name}</span>
             <span className="block text-sm">{post.vehicle_name || vehicleTypeLabel(post.vehicle_type) || 'వాహనం'}</span>
-            {owner?.phone
+            {owner?.phone && isAdminNumber(owner.phone)
+              ? <span className="font-semibold">{ADMIN_DISPLAY_NAME}</span>
+              : owner?.phone
               ? <a href={`tel:+91${owner.phone}`} className="flex items-center gap-1 font-semibold underline"><Phone className="size-4" aria-hidden="true" />{owner.phone}</a>
               : <span className="block text-xs text-muted-foreground">మొబైల్ నంబర్ ఓనర్ దాచారు · ₹749 ప్లాన్‌లో కనిపిస్తుంది</span>}
           </span>

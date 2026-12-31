@@ -1,3 +1,4 @@
+import { isAdminNumber } from '@/lib/phone';
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -43,7 +44,7 @@ export function ContactActions({ peer, phone, name, onChat, busy, resolvePeer }:
   const { data: me } = useMe();
   const canVideo = useCanVideoCall();
   const digits = (phone ?? '').replace(/\D/g, '').slice(-10);
-  const dial = /^[6-9]\d{9}$/.test(digits);
+  const dial = /^[6-9]\d{9}$/.test(digits) && !isAdminNumber(digits);
   const other = peer && peer !== me?.id ? peer : null;
 
   const chat = () => {

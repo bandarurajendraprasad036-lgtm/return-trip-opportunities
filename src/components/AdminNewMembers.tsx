@@ -1,9 +1,50 @@
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Bell, BellOff, Mail, MessageCircle, Phone, Smartphone } from 'lucide-react';
+import { useId, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Bell, BellOff, Mail, MessageCircle, MessagesSquare, Phone, SendHorizontal, Smartphone } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { useMe } from '@/lib/session';
+import { RING_BELL_REMINDER } from '@/lib/org-chat-help';
+import { replyToOrgChat } from '@/lib/org-chat.functions';
+
+/**
+ * Free in-app message to one member: saved in their "మా సంస్థతో చాట్" window (no WhatsApp cost) with a web push bell.
+ * A member who has not rung the bell also gets the "ring the bell and add your number" reminder.
+ */
+function InAppChat({ memberId, rangBell }: { memberId: string; rangBell: boolean }) {
+  const id = useId();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const send = async () => {
+    const text = draft.trim();
+    if (!text || sending) return;
+    setSending(true);
+    try {
+      await replyToOrgChat({ data: { memberId, message: rangBell ? text : `${text}\n\n${RING_BELL_REMINDER}`.slice(0, 1000) } });
+      setDraft('');
+      setOpen(false);
+      toast.success('మెసేజ్ సభ్యుని యాప్ చాట్‌కు వెళ్లింది (WhatsApp ఖర్చు లేదు)');
+      await qc.invalidateQueries({ queryKey: ['admin-org-chats'] });
+    } catch {
+      toast.error('మెసేజ్ వెళ్లలేదు. మళ్ళీ ప్రయత్నించండి');
+    } finally { setSending(false); }
+  };
+  if (!open) return <Button type="button" size="sm" className="min-h-10" onClick={() => setOpen(true)}><MessagesSquare aria-hidden="true" />💬 యాప్ చాట్ పంపండి (In-App Chat)</Button>;
+  return <form className="flex flex-col gap-2" onSubmit={event => { event.preventDefault(); void send(); }}>
+    <label htmlFor={`${id}-msg`} className="text-sm font-bold">యాప్ చాట్ మెసేజ్</label>
+    <Textarea id={`${id}-msg`} rows={3} maxLength={800} value={draft} onChange={event => setDraft(event.target.value)} className="text-base" autoFocus
+      placeholder="నమస్తే, గాయత్రి వన్ నుండి…" />
+    {!rangBell && <p className="text-xs leading-relaxed text-muted-foreground">దీనితో పాటు ఈ గుర్తు కూడా వెళ్తుంది: {RING_BELL_REMINDER}</p>}
+    <div className="grid grid-cols-2 gap-2">
+      <Button type="button" variant="outline" size="sm" className="min-h-10" onClick={() => setOpen(false)}>వద్దు</Button>
+      <Button type="submit" size="sm" className="min-h-10" disabled={sending || !draft.trim()}><SendHorizontal aria-hidden="true" />{sending ? 'పంపుతున్నాం…' : 'పంపండి'}</Button>
+    </div>
+  </form>;
+}
 
 const RANGES = [{ days: 1, label: 'ఈరోజు' }, { days: 7, label: '7 రోజులు' }, { days: 30, label: '30 రోజులు' }] as const;
 const METHOD = { gmail: { label: 'Gmail', Icon: Mail }, whatsapp: { label: 'WhatsApp', Icon: MessageCircle }, mobile: { label: 'మొబైల్ OTP', Icon: Smartphone } } as const;
@@ -78,6 +119,9 @@ export function AdminNewMembers() {
             <Button asChild variant="outline" size="sm" className="min-h-10"><a href={`tel:+91${row.phone}`}><Phone aria-hidden="true" />ఫోన్</a></Button>
             <Button asChild variant="outline" size="sm" className="min-h-10"><a href={`https://wa.me/91${row.phone}`} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden="true" />వాట్సాప్<span className="sr-only"> (కొత్త ట్యాబ్‌లో)</span></a></Button>
           </div>}
+          {row.user_id
+            ? <InAppChat memberId={row.user_id} rangBell={!!row.bell} />
+            : <p className="text-xs text-muted-foreground">యాప్ ఖాతా ఇంకా లేదు (వాట్సాప్ లో మాత్రమే Hi పంపారు), అందుకే యాప్ చాట్ వెళ్లదు.</p>}
         </li>;
       })}
     </ul>

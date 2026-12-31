@@ -35,6 +35,13 @@ export const LOGIN_FOR_ADMIN = 'అడ్మిన్ నేరుగా రి�
 export const ORG_CHAT_BELL_KEY = 'org_chat_bell';
 export const orgChatBellOn = (value: string | null | undefined) => value?.trim().toLowerCase() !== 'off';
 
+/** Money / payment / refund or urgent words: such a member chat is pinned on top in the admin panel with a MONEY badge. */
+const IMPORTANT = /(money|payment|paid|pay\b|refund|upi|phonepe|gpay|google ?pay|paytm|₹|rs\.?\s?\d|\b(749|29|30) ?(rs|rupees|రూ)|డబ్బు|డబ్బులు|పేమెంట్|చెల్లింపు|చెల్లించ|రీఫండ్|రిఫండ్|రూపాయ|urgent|important|emergency|అత్యవసర|ముఖ్యమైన|అర్జెంట్)/i;
+export const isImportantMessage = (body: string) => IMPORTANT.test(body);
+
+/** Added to the admin's in-app message for a member who has not rung the bell yet. */
+export const RING_BELL_REMINDER = '🔔 గుర్తు: గంట కొట్టి మీ నంబర్ జత చేయండి, అప్పుడు మీ ప్రాంతంలోని పనులు & వాహనాల బెల్ మీకు వెంటనే వస్తుంది.';
+
 /** Where a chat bell opens: the admin goes straight to that member's chat, the member back to their chat window. */
 export const adminChatPath = (memberId: string) => `/admin?chat=${memberId}`;
 export const MEMBER_CHAT_PATH = '/?orgchat=1';

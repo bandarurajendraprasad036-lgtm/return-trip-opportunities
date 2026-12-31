@@ -19,6 +19,7 @@ import { AdminGrowthOffers, AdminJobSeekerAlert, AdminJobSeekerAnniversaries } f
 import { AdminHomeAnnouncements } from "@/components/AdminHomeAnnouncements";
 import { AdminMemberContacts } from "@/components/AdminMemberContacts";
 import { AdminNewMembers } from "@/components/AdminNewMembers";
+import { AdminCompanyAddress, AdminCustomAnswers } from "@/components/AdminCustomAnswers";
 import { AdminBellNotifications } from "@/components/AdminBellNotifications";
 import { AdminInbox } from "@/components/AdminInbox";
 import { AdminAboutVideos } from "@/components/AdminAboutVideos";
@@ -244,6 +245,8 @@ function Admin() {
       <AdminJobSeekerAlert />
 
       <AdminFoldSearch>
+      <AdminFold title="Custom AI Answers (ప్రశ్నలు - సమాధానాలు)" keywords="ai bot బాట్ question ప్రశ్న answer సమాధానం faq custom owner founder ఓనర్"><AdminCustomAnswers /></AdminFold>
+      <AdminFold title="కంపెనీ అడ్రస్ (Footer) · Company address" keywords="address అడ్రస్ footer ఫుటర్ office ఆఫీస్ చిరునామా"><AdminCompanyAddress /></AdminFold>
       <AdminFold title="వాట్సాప్ వెల్‌కమ్ మెనూ ('Hi' ఆటో-రిప్లై) · WhatsApp Welcome Menu" keywords="whatsapp వాట్సాప్ hi హాయ్ welcome వెల్కమ్ వేణు menu మెనూ otp ఓటీపీ auto reply ఆటో రిప్లై"><AdminWhatsAppWelcomeMenu /></AdminFold>
       <AdminFold title="3 సర్వీస్ నంబర్లు ON/OFF · Show 3 numbers to free users" keywords="free ఫ్రీ paid పేడ్ service సర్వీస్ numbers నంబర్లు blur share షేర్ switch"><AdminServiceNumbersSwitch /></AdminFold>
       <AdminFold title="బల్క్ కాంటాక్ట్స్ ON/OFF · Bulk contacts" keywords="numbers నంబర్లు switch"><AdminBulkContactsSwitch /></AdminFold>

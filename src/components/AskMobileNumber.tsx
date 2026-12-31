@@ -38,7 +38,7 @@ const reasonCode = (error: unknown) => {
  * Shown after Google / SMS login when the profile has no mobile number yet: mobile, name and gender are saved
  * straight to the profile — no WhatsApp code needed (the database still keeps one number per account).
  */
-export function AskMobileNumber() {
+export function AskMobileNumber({ optional = false, onDone }: { optional?: boolean; onDone?: () => void } = {}) {
   const { data: me } = useMe();
   const qc = useQueryClient();
   const id = useId();
@@ -52,6 +52,23 @@ export function AskMobileNumber() {
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
+    if (optional) {
+      // After Gmail login: empty, duplicate or new number — always OK, never an error.
+      setBusy(true);
+      try {
+        const { data } = await supabase.auth.getUser();
+        const usable = hasValidMobile(phone) && !isFakeMobile(phone);
+        const details = { ...(name.trim().length >= 2 ? { full_name: name.trim().slice(0, 80) } : {}), ...(gender ? { gender } : {}) };
+        const changes = usable ? { ...details, phone } : details;
+        if (data.user && Object.keys(changes).length) {
+          const saved = await supabase.from('profiles').update(changes).eq('id', data.user.id);
+          if (saved.error && usable && Object.keys(details).length) await supabase.from('profiles').update(details).eq('id', data.user.id);
+          if (usable && !saved.error) rememberMobile(phone);
+        }
+        await qc.invalidateQueries();
+      } catch { /* never block entry */ } finally { setBusy(false); onDone?.(); }
+      return;
+    }
     if (!hasValidMobile(phone)) { setMsg('సరైన 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి'); return; }
     if (isFakeMobile(phone)) { setMsg('ఈ నంబర్ నిజమైన మొబైల్ నంబర్‌లా లేదు. మీ సొంత నంబర్ ఇవ్వండి'); return; }
     if (name.trim().length < 2) { setMsg('మీ పేరు రాయండి'); return; }
@@ -79,7 +96,7 @@ export function AskMobileNumber() {
 
   return <form onSubmit={save} className="flex flex-col gap-3 rounded-lg border-2 border-primary p-3">
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor={`${id}-mobile`} className="text-lg font-bold">మీ మొబైల్ నంబర్ ఇవ్వండి</Label>
+      <Label htmlFor={`${id}-mobile`} className="text-lg font-bold">{optional ? 'మీ WhatsApp మొబైల్ నంబర్ ఇవ్వండి (ఐచ్ఛికం)' : 'మీ మొబైల్ నంబర్ ఇవ్వండి'}</Label>
       <Input id={`${id}-mobile`} type="tel" inputMode="tel" autoComplete="tel-national" maxLength={18} value={phone}
         onChange={e => { setPhone(typedMobile(e.target.value)); setMsg(''); }}
         onFocus={e => { const form = e.currentTarget.form; setTimeout(() => form?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 300); }}
@@ -96,7 +113,7 @@ export function AskMobileNumber() {
           className={`min-h-11 rounded-full border-2 px-4 text-base font-bold ${gender === option.value ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-card-foreground'}`}>{option.label}</button>)}
       </div>
     </fieldset>
-    <Button type="submit" className="min-h-12 w-full text-lg" disabled={busy}>{busy ? 'వేచి ఉండండి…' : 'సేవ్ చేయండి'}</Button>
+    <Button type="submit" className="min-h-12 w-full text-lg" disabled={busy}>{busy ? 'వేచి ఉండండి…' : optional ? 'OK' : 'సేవ్ చేయండి'}</Button>
     {msg && <p role="status" className="text-base leading-relaxed">{msg}</p>}
   </form>;
 }
