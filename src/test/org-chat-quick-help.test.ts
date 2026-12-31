@@ -37,7 +37,9 @@ describe('మా సంస్థతో చాట్ · quick help, admin bell an
     const server = readFileSync('src/lib/org-chat.server.ts', 'utf8');
     expect(server).toContain('orgChatBellOn(setting.data?.value)');
     expect(server).toContain("admin_bell: true, org_chat_member: memberId");
-    expect(server).toMatch(/saveAdminReply[\s\S]*eq\('role', 'admin'\)[\s\S]*ADMIN_ONLY/);
+    expect(server).toMatch(/requireAdmin[\s\S]*eq\('role', 'admin'\)[\s\S]*ADMIN_ONLY/);
+    expect(server).toMatch(/deleteOrgChat[\s\S]*await requireAdmin\(db, adminId\)/);
+    expect(server).toMatch(/saveAdminReply[\s\S]*await requireAdmin\(db, adminId\)/);
     const migration = readFileSync('drizzle/migrations/0248_org_chat_admin_thread.sql', 'utf8');
     expect(migration).toContain("member_id = auth.uid() OR public.has_role(auth.uid(), 'admin')");
     expect(migration).toContain('REVOKE ALL ON public.org_chat_messages FROM anon, authenticated');

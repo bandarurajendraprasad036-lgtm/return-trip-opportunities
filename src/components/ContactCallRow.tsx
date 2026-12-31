@@ -1,3 +1,4 @@
+import { ADMIN_DISPLAY_NAME, isAdminNumber } from '@/lib/phone';
 import { Link } from '@tanstack/react-router';
 import { LockKeyhole, MessageCircle, Phone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -6,6 +7,7 @@ import type { ContactEntry } from '@/lib/village-contacts';
 
 /** One person with direct Call and WhatsApp, shown even when their name is missing. */
 export function ContactCallRow({ contact }: { contact: ContactEntry }) {
+  if (isAdminNumber(contact.phone)) return <li className="rounded-lg border bg-background p-2 font-bold">{ADMIN_DISPLAY_NAME}</li>;
   const name = displayContactName(contact);
   return <li className="flex flex-col gap-2 rounded-lg border bg-background p-2 sm:flex-row sm:items-center sm:justify-between">
     <span className="min-w-0" translate="no">

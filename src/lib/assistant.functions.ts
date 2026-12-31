@@ -22,6 +22,32 @@ Facts:
 - Voting (awards): one vote per category, after confirming your mobile number with the SMS code. Leaderboards show top 20; referrals add points.
 - Contact: this in-app chat (button "మా సంస్థతో చాట్ చేయండి" under the home bell); money or urgent matters typed here reach the Admin. 2027 rashi phalalu and the AI jathakam are shown on screen in the app. Never give any phone number.`;
 
+/** Admin's Custom AI Answers + company address (server read; 60 s cache per instance). */
+let customCache: { at: number; value: { entries: import('./custom-answers').CustomAnswer[]; address: string } } | undefined;
+async function customAnswers() {
+  if (customCache && Date.now() - customCache.at < 60_000) return customCache.value;
+  const { COMPANY_ADDRESS_KEY, CUSTOM_ANSWERS_KEY, DEFAULT_COMPANY_ADDRESS, parseCustomAnswers } = await import('./custom-answers');
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { data, error } = await supabaseAdmin.from('app_settings').select('key,value').in('key', [CUSTOM_ANSWERS_KEY, COMPANY_ADDRESS_KEY]);
+  if (error) throw error;
+  const read = (key: string) => data?.find(row => row.key === key)?.value;
+  const value = { entries: parseCustomAnswers(read(CUSTOM_ANSWERS_KEY)), address: read(COMPANY_ADDRESS_KEY)?.trim() || DEFAULT_COMPANY_ADDRESS };
+  customCache = { at: Date.now(), value };
+  return value;
+}
+
+/** The admin's exact answer when the question matches, and the AI instructions with those answers as fixed facts. */
+async function withCustomAnswers(question: string) {
+  const { customAnswerFacts, matchCustomAnswer } = await import('./custom-answers');
+  try {
+    const { entries, address } = await customAnswers();
+    return { fixed: matchCustomAnswer(question, entries, address), instructions: INSTRUCTIONS + customAnswerFacts(entries, address) };
+  } catch (error) {
+    console.error('[assistant] custom answers unavailable', error instanceof Error ? error.message : error);
+    return { fixed: null, instructions: INSTRUCTIONS };
+  }
+}
+
 const input = z.object({
   messages: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().trim().min(1).max(1000) }).strict()).min(1).max(12),
 }).strict();
@@ -65,9 +91,14 @@ export const askOrgChat = createServerFn({ method: 'POST' })
     const { saveAiReply, saveMemberMessage } = await import('./org-chat.server');
     await saveMemberMessage(context.userId, question.content);
     if (data.answered) return { reply: null as string | null };
+    const custom = await withCustomAnswers(question.content);
+    if (custom.fixed) {
+      await saveAiReply(context.userId, custom.fixed).catch(error => console.error('[org-chat] AI reply not saved', error instanceof Error ? error.message : error));
+      return { reply: custom.fixed as string | null };
+    }
     try {
       const { generateText } = await import('ai');
-      const result = await generateText({ ...(await assistantModel()), instructions: INSTRUCTIONS, messages: data.messages, maxOutputTokens: 700 });
+      const result = await generateText({ ...(await assistantModel()), instructions: custom.instructions, messages: data.messages, maxOutputTokens: 700 });
       const reply = result.text.trim().slice(0, 2500);
       if (!reply) return { reply: null };
       await saveAiReply(context.userId, reply).catch(error => console.error('[org-chat] AI reply not saved', error instanceof Error ? error.message : error));
@@ -86,9 +117,11 @@ export const askAssistant = createServerFn({ method: 'POST' })
     const { getRequestHeader } = await import('@tanstack/react-start/server');
     const visitor = (getRequestHeader('x-real-ip') ?? getRequestHeader('x-forwarded-for')?.split(',')[0] ?? 'unknown').trim().slice(0, 64);
     if (!allow(visitor)) throw new Error('ASSISTANT_BUSY');
+    const custom = await withCustomAnswers(data.messages.at(-1)?.content ?? '');
+    if (custom.fixed) return { reply: custom.fixed };
     const { generateText } = await import('ai');
     try {
-      const result = await generateText({ ...(await assistantModel()), instructions: INSTRUCTIONS, messages: data.messages, maxOutputTokens: 700 });
+      const result = await generateText({ ...(await assistantModel()), instructions: custom.instructions, messages: data.messages, maxOutputTokens: 700 });
       const reply = result.text.trim().slice(0, 2500);
       if (!reply) throw new Error('EMPTY_REPLY');
       return { reply };

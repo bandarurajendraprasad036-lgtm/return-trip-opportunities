@@ -1,3 +1,4 @@
+import { isAdminNumber } from '@/lib/phone';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Phone, Star, Truck, Wrench } from 'lucide-react';
@@ -39,7 +40,7 @@ function Group({ title, icon, people }: { title: string; icon: React.ReactNode; 
           {p.pioneer && <span className="mt-0.5 inline-flex items-center gap-1 rounded-full border border-gold px-2 text-xs font-bold text-gold"><Star className="size-3 fill-current" aria-hidden="true" />{'⭐ Top 10 Pioneer (3 Months Free)'}</span>}
           <span className="block truncate text-sm">{[p.category, p.vehicle_type].filter(Boolean).join(' · ')}</span>
         </span>
-        {p.source === 'listing' && p.phone
+        {p.source === 'listing' && p.phone && !isAdminNumber(p.phone)
           ? <Button asChild size="sm" className="shrink-0 gap-1"><a href={`tel:+91${p.phone}`} aria-label={`${p.name} కు కాల్ చేయండి`}><Phone className="size-4" aria-hidden="true" />కాల్</a></Button>
           : <Button asChild size="sm" variant="outline" className="shrink-0"><Link to="/profile/$userId" params={{ userId: p.id }}>చూడండి</Link></Button>}
       </li>)}

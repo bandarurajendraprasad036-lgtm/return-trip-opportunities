@@ -39,11 +39,29 @@ export async function saveAiReply(memberId: string, body: string) {
   await save(await admin(), memberId, 'ai', body);
 }
 
+async function requireAdmin(db: SupabaseClient, adminId: string) {
+  const role = await db.from('user_roles').select('user_id').eq('user_id', adminId).eq('role', 'admin').maybeSingle();
+  if (role.error || !role.data) throw new Error('ADMIN_ONLY');
+}
+
+export type OrgChatDeleteTarget = { messageId: string } | { memberId: string } | { all: true };
+
+/** Admin-only delete: one message, one member's whole thread, or every chat. */
+export async function deleteOrgChat(adminId: string, target: OrgChatDeleteTarget) {
+  const db = await admin();
+  await requireAdmin(db, adminId);
+  const remove = db.from('org_chat_messages').delete({ count: 'exact' });
+  const result = 'messageId' in target ? await remove.eq('id', target.messageId)
+    : 'memberId' in target ? await remove.eq('member_id', target.memberId)
+    : await remove.not('id', 'is', null);
+  if (result.error) throw new Error(`ORG_CHAT_DELETE_FAILED: ${result.error.message}`);
+  return result.count ?? 0;
+}
+
 /** Only an admin (checked here from user_roles, never from the browser) can reply; the member gets a notice. */
 export async function saveAdminReply(adminId: string, memberId: string, body: string) {
   const db = await admin();
-  const role = await db.from('user_roles').select('user_id').eq('user_id', adminId).eq('role', 'admin').maybeSingle();
-  if (role.error || !role.data) throw new Error('ADMIN_ONLY');
+  await requireAdmin(db, adminId);
   const member = await db.from('profiles').select('id').eq('id', memberId).maybeSingle();
   if (member.error || !member.data) throw new Error('MEMBER_NOT_FOUND');
   await save(db, memberId, 'admin', body);
