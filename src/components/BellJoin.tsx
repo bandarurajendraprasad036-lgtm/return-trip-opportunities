@@ -45,8 +45,10 @@ async function recordBell(mobile?: string): Promise<BellRecord> {
  * Bell → sign in (Gmail or WhatsApp OTP) → ring saved → mobile number (typed number counts straight away,
  * no waiting for an OTP) → voting popup with every competition box.
  */
-export function BellJoin({ children, redirectTo, voiceSignup = false, autoRing = false, belowTitle, underChat, actionRow = true, foundingOffer = true }: {
+export function BellJoin({ children, redirectTo, voiceSignup = false, autoRing = false, belowTitle, underChat, actionRow = true, foundingOffer = true, chatBanner = true }: {
   children?: React.ReactNode;
+  /** The big "మా సంస్థతో చాట్ చేయండి" banner under the bell; home shows a small Help button at the top instead. */
+  chatBanner?: boolean;
   /** Home: the 2027 rashi phalalu box, right under "మా సంస్థతో చాట్ చేయండి" and above "ఏది కావాలన్నా గంట కొట్టు". */
   underChat?: React.ReactNode;
   /**
@@ -243,7 +245,7 @@ export function BellJoin({ children, redirectTo, voiceSignup = false, autoRing =
     <BlockedNotificationsGuide open={blockedGuide} onOpenChange={closeGuide} onAllowed={() => void activate()} />
     {/* The "LIVE ON · 9:00 AM – 8:30 PM" badge is hidden; the bell's sound hours still apply (lib/bell). */}
     {/* In-app chat instead of WhatsApp 917995799088: no Authkey cost, works for everyone. */}
-    <OrgChatButton />
+    {chatBanner && <OrgChatButton />}
     {underChat && <div className="w-full px-3">{underChat}</div>}
     {voiceSignup
       ? <h2 className="bell-title text-balance px-3 py-1 text-center font-extrabold text-gold">ఏది కావాలన్నా నన్ను అడుగు</h2>

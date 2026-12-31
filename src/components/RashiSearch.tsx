@@ -54,6 +54,25 @@ export function RashiSearch() {
   </div>;
 }
 
+/** Home, right of the bell: a gold "ఉచిత 2027 రాశి ఫలాలు" button that opens the same search + WhatsApp share. */
+export function RashiButton() {
+  const [open, setOpen] = useState(false);
+  return <>
+    <Button type="button" onClick={() => setOpen(true)}
+      className="h-auto min-h-12 max-w-full gap-1.5 whitespace-normal rounded-full border-2 border-gold bg-gold px-3 py-1.5 text-left text-xs font-extrabold leading-tight text-royal shadow-md hover:bg-gold/90">
+      <Search className="size-4 shrink-0" aria-hidden="true" />
+      <span className="flex flex-col" translate="no"><span>ఉచిత 2027</span><span>రాశి ఫలాలు</span></span>
+    </Button>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="flex max-w-[calc(100%-1.5rem)] flex-col gap-3 p-4 sm:max-w-md">
+        <DialogTitle className="text-xl text-gold">ఉచిత {RASHI_YEAR} రాశి ఫలాలు</DialogTitle>
+        <DialogDescription className="text-pretty text-sm leading-relaxed text-foreground">మీ రాశి పేరు రాసి వెతకండి. పూర్తి ఫలాలు నేరుగా WhatsApp లో షేర్ అవుతాయి.</DialogDescription>
+        <RashiSearch />
+      </DialogContent>
+    </Dialog>
+  </>;
+}
+
 async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text);
