@@ -1,6 +1,8 @@
 // The `.js` extension is required: Vercel runs these functions as plain ES modules.
 import { Astronomy } from './_astronomy.js';
 
+type Body = Parameters<typeof Astronomy.GeoVector>[0];
+
 /** Mancherial, Telangana: the reference town for sunrise (tithi and nakshatra are read at local sunrise). */
 export const MANCHERIAL = { latitude: 18.8679, longitude: 79.4639 } as const;
 
@@ -16,23 +18,68 @@ const IST_OFFSET_MS = 5.5 * 3_600_000;
 
 const julianCenturies = (date: Date) => (date.getTime() / 86_400_000 + 2440587.5 - 2451545.0) / 36525;
 
-/** Lahiri (Chitrapaksha) ayanamsa in degrees; linear form, accurate to well under a minute of arc this century. */
+/** IAU 2006 general precession in longitude (arcseconds) since J2000, for T in Julian centuries of TT. */
+const precession = (T: number) => 5028.796195 * T + 1.1054348 * T ** 2 + 0.00007964 * T ** 3 - 0.000023857 * T ** 4;
+const ttCenturies = (date: Date) => Astronomy.MakeTime(date).tt / 36525;
+/** Indian Calendar Reform Committee definition: 23°15'00.658" on 21 March 1956, 0h TT. */
+const LAHIRI_EPOCH_DEGREES = 23 + 15 / 60 + 0.658 / 3600;
+const LAHIRI_EPOCH_T = ttCenturies(new Date('1956-03-21T00:00:00Z'));
+
+/**
+ * Mean Lahiri (Chitrapaksha) ayanamsa in degrees: the official 1956 value carried by the IAU 2006 precession, in TT
+ * (ΔT included). 23°30'35" on 22 Oct 1974, 23°51'42" at J2000, 24°14'20" on 1 Jan 2027.
+ */
 export function lahiriAyanamsa(date: Date) {
-  return 23.85306 + 1.39722 * julianCenturies(date);
+  return LAHIRI_EPOCH_DEGREES + (precession(ttCenturies(date)) - precession(LAHIRI_EPOCH_T)) / 3600;
 }
 
 const wrap = (degrees: number) => ((degrees % 360) + 360) % 360;
+
+/**
+ * Sidereal (Lahiri) longitude from a TRUE ecliptic longitude of date. The true position carries nutation, so the
+ * ayanamsa it is measured from must carry it too (as in the Rashtriya Panchang and Swiss Ephemeris).
+ */
+export function siderealFromTrue(trueLongitude: number, date: Date) {
+  const nutation = Astronomy.e_tilt(Astronomy.MakeTime(date)).dpsi / 3600;
+  return wrap(trueLongitude - lahiriAyanamsa(date) - nutation);
+}
+
+/** A body's geocentric longitude on the true ecliptic and equinox of date (aberration and light time corrected). */
+function trueLongitude(body: Body, date: Date) {
+  if (body === Astronomy.Body.Moon) return Astronomy.EclipticGeoMoon(date).lon;
+  const ofDate = Astronomy.RotateVector(Astronomy.Rotation_EQJ_ECT(Astronomy.MakeTime(date)), Astronomy.GeoVector(body, date, true));
+  return wrap(Math.atan2(ofDate.y, ofDate.x) * 180 / Math.PI);
+}
 
 /** Moon minus Sun ecliptic longitude: one tithi per 12 degrees (ayanamsa cancels out). */
 export const elongation = (date: Date) => Astronomy.MoonPhase(date);
 
 export function siderealMoon(date: Date) {
-  return wrap(Astronomy.EclipticGeoMoon(date).lon - lahiriAyanamsa(date));
+  return siderealFromTrue(Astronomy.EclipticGeoMoon(date).lon, date);
 }
 
+const PADA_SPAN = NAKSHATRA_SPAN / 4;
 export const tithiIndex = (date: Date) => Math.min(29, Math.floor(elongation(date) / 12));
 export const nakshatraIndex = (date: Date) => Math.min(26, Math.floor(siderealMoon(date) / NAKSHATRA_SPAN));
+/** 1-4: which quarter (3°20') of its nakshatra the Moon is in. */
+export const nakshatraPada = (date: Date) => Math.min(3, Math.floor((siderealMoon(date) % NAKSHATRA_SPAN) / PADA_SPAN)) + 1;
 export const rashiIndex = (date: Date) => Math.min(11, Math.floor(siderealMoon(date) / 30));
+
+/**
+ * A birth date ("YYYY-MM-DD") and clock time ("HH:MM", optional) read strictly as Indian Standard Time (UTC+05:30),
+ * never as UTC or as the server's zone. Without a time, noon IST. Returns null for anything that is not a real date
+ * and time, so a bad value can never become a silently shifted chart.
+ */
+export function istMoment(date: string, time?: string | null) {
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  const clock = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time || '12:00');
+  if (!day || !clock) return null;
+  const [year, month, dayOfMonth] = [Number(day[1]), Number(day[2]), Number(day[3])];
+  const utc = Date.UTC(year, month - 1, dayOfMonth, Number(clock[1]), Number(clock[2])) - IST_OFFSET_MS;
+  const check = new Date(utc + IST_OFFSET_MS);
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== dayOfMonth) return null;
+  return new Date(utc);
+}
 
 export function tithiLabel(index: number) {
   const shukla = index < 15;
@@ -104,13 +151,11 @@ const GRAHAS = [
 
 /** Sidereal (Lahiri) sign of each graha, Rahu and Ketu (mean node) at a moment. */
 export function grahaSigns(date: Date) {
-  const ayanamsa = lahiriAyanamsa(date);
   const sign = (name: string, en: string, index: number) => ({ name, en, rashi: RASHI_NAMES[index]!, rashiEn: RASHI_NAMES_EN[index]! });
-  const signs = GRAHAS.map(g => {
-    const tropical = g.body === Astronomy.Body.Moon ? Astronomy.EclipticGeoMoon(date).lon : Astronomy.Ecliptic(Astronomy.GeoVector(g.body, date, true)).elon;
-    return sign(g.name, g.en, Math.floor(wrap(tropical - ayanamsa) / 30));
-  });
-  const rahu = Math.floor(wrap(125.04452 - 1934.136261 * julianCenturies(date) - ayanamsa) / 30);
+  // Every graha on the ecliptic of date (Astronomy.Ecliptic alone gives J2000, ~0.4° off for these years).
+  const signs = GRAHAS.map(g => sign(g.name, g.en, Math.floor(siderealFromTrue(trueLongitude(g.body, date), date) / 30)));
+  // The mean node is measured from the mean equinox of date, so it takes the mean ayanamsa.
+  const rahu = Math.floor(wrap(125.04452 - 1934.136261 * julianCenturies(date) - lahiriAyanamsa(date)) / 30);
   signs.push(sign('రాహువు', 'Rahu', rahu), sign('కేతువు', 'Ketu', (rahu + 6) % 12));
   return signs;
 }

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { generateText } from 'ai';
-import { NAKSHATRA_NAMES_EN, RASHI_NAMES_EN, grahaSigns, nakshatraIndex, panchangFor, rashiIndex, tithiIndex, tithiLabel } from './_panchang.js';
+import { NAKSHATRA_NAMES_EN, RASHI_NAMES_EN, grahaSigns, istMoment, nakshatraIndex, nakshatraPada, panchangFor, rashiIndex, tithiIndex, tithiLabel } from './_panchang.js';
 import { JATHAKAM_OFFER } from './_rashi-names.js';
 import { GEMINI_HOROSCOPE, geminiModel } from './_gemini.js';
 
@@ -57,11 +57,14 @@ const GANA_MATCH: Record<(typeof GANA)[number], string> = {
 
 /** Computed facts the report is written from, so the AI interprets a real chart instead of guessing one. */
 export function chartFacts(request: HoroscopeRequest, today: string) {
-  const birth = new Date(`${request.birth_date}T${request.birth_time ?? '12:00'}:00+05:30`);
+  // Birth date and time are always Indian Standard Time (UTC+05:30); never read as UTC or the server's zone.
+  const birth = istMoment(request.birth_date, request.birth_time);
+  if (!birth) throw new Error('INVALID_BIRTH_DETAILS');
   const nakshatra = nakshatraIndex(birth);
+  const pada = nakshatraPada(birth);
   // Without a birth time the Moon may change nakshatra during that day.
-  const dayStart = nakshatraIndex(new Date(`${request.birth_date}T00:00:00+05:30`));
-  const dayEnd = nakshatraIndex(new Date(`${request.birth_date}T23:59:00+05:30`));
+  const dayStart = nakshatraIndex(istMoment(request.birth_date, '00:00')!);
+  const dayEnd = nakshatraIndex(istMoment(request.birth_date, '23:59')!);
   const unsure = !request.birth_time && dayStart !== dayEnd;
   const gana = ganaOf(nakshatra);
   const birthTithi = tithiLabel(tithiIndex(birth));
@@ -73,7 +76,7 @@ export function chartFacts(request: HoroscopeRequest, today: string) {
     `Birth: ${request.birth_date} ${request.birth_time ? `${request.birth_time} IST` : '(time not given)'}${request.birth_place ? `, ${request.birth_place}` : ''}`,
     request.rashi ? `Rashi the member says they have: ${request.rashi} (prefer this over the computed Moon sign if they differ)` : '',
     `Computed Janma Rashi (Moon sign, Lahiri sidereal): ${RASHI_NAMES_EN[rashiIndex(birth)]}`,
-    `Computed Janma Nakshatra: ${NAKSHATRA_NAMES_EN[nakshatra]}${unsure ? ` (birth time unknown: it is ${NAKSHATRA_NAMES_EN[dayStart]} or ${NAKSHATRA_NAMES_EN[dayEnd]} that day; say so gently and ask for the birth time for certainty)` : ''}`,
+    `Computed Janma Nakshatra: ${NAKSHATRA_NAMES_EN[nakshatra]}, pada ${pada}${unsure ? ' (the pada needs the birth time)' : ''}${unsure ? ` (birth time unknown: it is ${NAKSHATRA_NAMES_EN[dayStart]} or ${NAKSHATRA_NAMES_EN[dayEnd]} that day; say so gently and ask for the birth time for certainty)` : ''}`,
     `Gana (from nakshatra): ${gana}. Marriage Gana matching: ${GANA_MATCH[gana]}.`,
     `Nadi (from nakshatra): ${nadiOf(nakshatra)}. Same Nadi in both partners is traditionally Nadi dosha; different Nadis are good.`,
     `Birth tithi: ${birthTithi.pakshaEn} ${birthTithi.en}`,

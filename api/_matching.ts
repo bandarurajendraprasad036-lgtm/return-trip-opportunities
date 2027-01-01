@@ -1,5 +1,5 @@
 import { Astronomy } from './_astronomy.js';
-import { NAKSHATRA_NAMES, RASHI_NAMES, lahiriAyanamsa, nakshatraIndex, rashiIndex, siderealMoon, tithiIndex, tithiLabel } from './_panchang.js';
+import { NAKSHATRA_NAMES, RASHI_NAMES, istMoment, nakshatraIndex, rashiIndex, siderealFromTrue, siderealMoon, tithiIndex, tithiLabel } from './_panchang.js';
 
 /**
  * Lagna, Janma rashi, nakshatra-pada and the Ashtakoota (36 guna) marriage match. Positions are Drik (modern
@@ -22,10 +22,12 @@ export function lagnaIndex(date: Date, place: Place) {
   const obliquity = Astronomy.e_tilt(time).tobl * DEG;
   const latitude = place.latitude * DEG;
   const tropical = wrap(Math.atan2(Math.cos(localSidereal), -(Math.sin(localSidereal) * Math.cos(obliquity) + Math.tan(latitude) * Math.sin(obliquity))) / DEG);
-  return Math.floor(wrap(tropical - lahiriAyanamsa(date)) / 30);
+  // Apparent sidereal time and true obliquity give the ascendant on the true equinox of date.
+  return Math.floor(siderealFromTrue(tropical, date) / 30);
 }
 
-export const birthMoment = (birth: Pick<BirthInput, 'date' | 'time'>) => new Date(`${birth.date}T${birth.time}:00+05:30`);
+/** Birth date and time read strictly as IST (UTC+05:30); an invalid value stays an Invalid Date, never a shifted one. */
+export const birthMoment = (birth: Pick<BirthInput, 'date' | 'time'>) => istMoment(birth.date, birth.time) ?? new Date(Number.NaN);
 
 /** The three things a marriage match starts from, for one person. */
 export function chartOf(birth: BirthInput) {
