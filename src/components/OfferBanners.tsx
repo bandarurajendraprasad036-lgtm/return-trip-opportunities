@@ -40,7 +40,7 @@ export function JobsOfferBanner({ withActions = false }: { withActions?: boolean
   return <aside aria-label="జాబ్స్ ఉచిత ఆఫర్" className="flex flex-col gap-2 rounded-xl border-2 border-gold bg-card p-3 text-card-foreground">
     <div className="flex items-start gap-2">
       <BriefcaseBusiness aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-gold" />
-      <p className="text-pretty text-sm font-bold leading-relaxed">{offer.text}</p>
+      <p className="whitespace-pre-line text-pretty text-sm font-bold leading-relaxed">{offer.text}</p>
     </div>
     {withActions && <div className="grid grid-cols-2 gap-2">
       <Button asChild className="h-auto min-h-11 whitespace-normal"><Link to="/post/new" search={{ kind: 'employer' }}>జాబ్ యాడ్ ఇవ్వండి (ఉచితం)</Link></Button>

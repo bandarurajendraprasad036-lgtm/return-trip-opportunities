@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlarmClock, Copy, Plus, RotateCcw, Send, Trash2 } from 'lucide-react';
+import { AlarmClock, Check, Copy, Plus, RotateCcw, Send, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -91,7 +91,9 @@ export function AdminGrowthOffers() {
 
     <div className="flex flex-wrap gap-2">
       <Button type="button" className="min-h-11" disabled={busy || !changed}
-        onClick={() => void persist({ ...form, referral: { ...form.referral, prizes: form.referral.prizes.map(p => p.trim()).filter(Boolean) }, dec31: { ...dec31, lines: dec31.lines.map(l => l.trim()).filter(Boolean) } })}>మ్యాటర్ సేవ్ (Save)</Button>
+        onClick={() => void persist({ ...form, referral: { ...form.referral, prizes: form.referral.prizes.map(p => p.trim()).filter(Boolean) }, dec31: { ...dec31, lines: dec31.lines.map(l => l.trim()).filter(Boolean) } })}>
+        {busy ? 'సేవ్ చేస్తున్నాం…' : changed ? 'మ్యాటర్ సేవ్ (Save)' : <><Check aria-hidden="true" />సేవ్ అయింది (Saved)</>}
+      </Button>
       <Button type="button" variant="ghost" className="min-h-11 gap-1" disabled={busy}
         onClick={() => void persist({ ...form, referral: { ...DEFAULT_GROWTH.referral, enabled: form.referral.enabled }, voterLifetime: { ...DEFAULT_GROWTH.voterLifetime, enabled: form.voterLifetime.enabled }, jobs: { ...DEFAULT_GROWTH.jobs, enabled: form.jobs.enabled }, dec31: { ...DEFAULT_DEC31, enabled: dec31.enabled } }, 'అసలు మ్యాటర్ తిరిగి పెట్టాం')}>
         <RotateCcw aria-hidden="true" />అసలు మ్యాటర్
