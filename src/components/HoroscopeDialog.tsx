@@ -10,10 +10,11 @@ import { PaymentBox } from '@/components/horoscope/PaymentBox';
 import { HoroscopeReportView } from '@/components/horoscope/HoroscopeReportView';
 import { MembershipCard } from '@/components/horoscope/MembershipCard';
 import { ProfileRequired } from '@/components/ProfileRequiredNotice';
+import { GurujiHeader } from '@/components/horoscope/GurujiHeader';
+import { useGurujiText } from '@/components/horoscope/guruji-text';
 import { DEFAULT_OFFER, indianMobile, reportPrice, useHoroscopeOffer } from '@/lib/horoscope-offer';
 import { checkHoroscopeCode, getHoroscopeReport, submitHoroscope, type HoroscopeView } from '@/lib/horoscope.functions';
 import { EMPTY_PROFILE, OPEN_HOROSCOPE_EVENT, loadHoroscopeProfile, profileReady, saveHoroscopeProfile, savedReport, type HoroscopeProfile } from '@/lib/horoscope-profile';
-import { RASHI_NAMES } from '@/lib/panchang';
 import { useJathakamDone } from '@/lib/use-jathakam-done';
 import { useLanguage } from '@/lib/language';
 
@@ -52,6 +53,7 @@ function HoroscopeDialog({ onOpenChange }: { onOpenChange: (open: boolean) => vo
   const [access, setAccess] = useState<Access | null>(null);
   const [view, setView] = useState<HoroscopeView | null>(null);
   const price = reportPrice(offer);
+  const text = useGurujiText();
 
   const keep = (next: HoroscopeProfile) => { saveHoroscopeProfile(next); setProfile(next); };
   const showReport = (next: HoroscopeView) => { setView(next); setStep('report'); };
@@ -66,16 +68,15 @@ function HoroscopeDialog({ onOpenChange }: { onOpenChange: (open: boolean) => vo
 
   return <Dialog open onOpenChange={onOpenChange}>
     <DialogContent className="flex max-h-[92svh] max-w-[calc(100%-1.5rem)] flex-col gap-4 overflow-y-auto overscroll-contain p-4 sm:max-w-lg">
-      <DialogTitle className="text-xl text-gold">AI తో జాతకం చెప్పించుకోండి</DialogTitle>
-      <DialogDescription className="text-pretty text-sm leading-relaxed">
-        {price > 0 ? `2027 సాధారణ జాతకం ₹${price}` : '2027 సాధారణ జాతకం అందరికీ 100% ఉచితం'} · మీ వివరాలు ఇవ్వగానే ఇక్కడే మరియు మీ WhatsApp కు వస్తుంది.
-      </DialogDescription>
-      <p className="text-pretty rounded-md border border-gold/40 px-3 py-2 text-xs leading-relaxed text-foreground">
-        గణనలు: దృక్ సిద్ధాంతం (Drik Siddhanta) · లాహిరి (చిత్రపక్ష) అయనాంశం · బృహత్ పరాశర హోరా శాస్త్రం (BPHS) ప్రకారం మాత్రమే.
+      <DialogTitle className="sr-only">{text.title}</DialogTitle>
+      <DialogDescription className="sr-only">{text.subtitle}</DialogDescription>
+      <GurujiHeader />
+      <p className="text-pretty rounded-md border border-gold/40 px-3 py-2 text-center text-xs leading-relaxed text-foreground">
+        దృక్ సిద్ధాంతం (Drik Siddhanta) · లాహిరి అయనాంశం · బృహత్ పరాశర హోరా శాస్త్రం (BPHS)
       </p>
       {/* Full jathakam needs the simple 3-step profile (its last step is the bell + Allow). */}
       <ProfileRequired what="పూర్తి జాతకం" onNavigate={() => onOpenChange(false)}>
-      {step !== 'generating' && step !== 'saved' && <MembershipCard defaultPhone={profile.phone} />}
+      {/* Free first: no ₹ box before the reading; the ₹30 unlock comes right under the free answer. */}
       {step === 'saved' && <SavedStep profile={profile} hasReport={!!savedReport(profile)} onOpenReport={() => void openSaved()}
         onEdit={() => { setForm(profile); setAccess(null); setStep('details'); }}
         onSomeoneElse={() => { setForm({ ...EMPTY_PROFILE, phone: profile.phone }); setAccess(null); setStep('details'); }} />}
@@ -85,7 +86,7 @@ function HoroscopeDialog({ onOpenChange }: { onOpenChange: (open: boolean) => vo
         onDone={(next, report) => { keep({ ...next, reportId: report.id, reportKey: report.key }); setAccess(null); showReport(report); }} />}
       {step === 'generating' && <div role="status" className="flex flex-col items-center gap-3 py-8 text-center">
         <Loader2 className="size-10 animate-spin text-gold" aria-hidden="true" />
-        <p className="text-pretty text-lg font-bold leading-relaxed">మీ 2027 జాతకం తయారవుతోంది… (సుమారు 20 సెకన్లు)</p>
+        <p className="text-pretty text-lg font-bold leading-relaxed">{text.generating}</p>
       </div>}
       {step === 'report' && view && <>
         {/* The full report is shown right here on screen; nothing is sent through WhatsApp / Authkey. */}
@@ -152,6 +153,7 @@ function DetailsStep({ initial, access, price, onStart, onError, onDone }: {
   onStart: () => void; onError: () => void; onDone: (profile: HoroscopeProfile, report: HoroscopeView) => void;
 }) {
   const language = useLanguage();
+  const text = useGurujiText();
   const [form, setForm] = useState<HoroscopeProfile>({ ...EMPTY_PROFILE, ...initial });
   const [error, setError] = useState('');
   const set = (key: keyof Omit<HoroscopeProfile, 'unlocked' | 'reportId' | 'reportKey'>) =>
@@ -159,10 +161,11 @@ function DetailsStep({ initial, access, price, onStart, onError, onDone }: {
   const today = new Date().toISOString().slice(0, 10);
 
   const send = async () => {
-    if (!form.name.trim()) { setError('మీ పేరు రాయండి'); return; }
-    if (!form.dob) { setError('పుట్టిన తేదీ ఇవ్వండి'); return; }
+    if (!form.name.trim()) { setError(text.needName); return; }
+    if (!form.dob) { setError(text.needDob); return; }
     const phone = indianMobile(form.phone);
-    if (!phone) { setError('6, 7, 8 లేదా 9 తో మొదలయ్యే 10 అంకెల వాట్సాప్ నంబర్ ఇవ్వండి'); return; }
+    if (!phone) { setError(text.needPhone); return; }
+    if (form.question.trim().length < 4) { setError(text.needQuestion); return; }
     setError('');
     const next: HoroscopeProfile = { ...form, phone, name: form.name.trim(), place: form.place.trim(), question: form.question.trim(), unlocked: true, reportId: undefined, reportKey: undefined };
     onStart();
@@ -182,28 +185,23 @@ function DetailsStep({ initial, access, price, onStart, onError, onDone }: {
     {access && <p className="rounded-md bg-muted px-3 py-2 text-center text-sm font-bold">
       {access.kind === 'free' ? <><s className="text-muted-foreground">₹{price}</s> ₹0 ఉచితం</> : <>₹{price} · స్క్రీన్‌షాట్ ఓకే అయింది</>}
     </p>}
-    <div className="flex flex-col gap-1.5"><Label htmlFor="h-name">మీ పేరు</Label><Input id="h-name" value={form.name} onChange={set('name')} maxLength={80} autoComplete="name" className="min-h-11" required /></div>
-    <div className="grid grid-cols-2 gap-2">
-      <div className="flex flex-col gap-1.5"><Label htmlFor="h-date">పుట్టిన తేదీ</Label><Input id="h-date" type="date" value={form.dob} onChange={set('dob')} min="1900-01-01" max={today} className="min-h-11" required /></div>
-      <div className="flex flex-col gap-1.5"><Label htmlFor="h-time">పుట్టిన సమయం (తెలిస్తే)</Label><Input id="h-time" type="time" value={form.time} onChange={set('time')} className="min-h-11" /></div>
-    </div>
-    <div className="grid grid-cols-2 gap-2">
-      <div className="flex flex-col gap-1.5"><Label htmlFor="h-place">పుట్టిన ఊరు</Label><Input id="h-place" value={form.place} onChange={set('place')} maxLength={80} className="min-h-11" /></div>
-      <div className="flex flex-col gap-1.5"><Label htmlFor="h-rashi">రాశి (తెలిస్తే)</Label>
-        <select id="h-rashi" value={form.rashi} onChange={set('rashi')} className="min-h-11 rounded-md border border-input bg-background px-2 text-sm">
-          <option value="">తెలియదు</option>
-          {RASHI_NAMES.map(name => <option key={name} value={name}>{name}</option>)}
-        </select>
+    <div className="flex flex-col gap-1.5"><Label htmlFor="h-name">{text.name}</Label><Input id="h-name" value={form.name} onChange={set('name')} maxLength={80} autoComplete="name" className="min-h-11" required /></div>
+    <div className="flex flex-col gap-1.5"><Label htmlFor="h-date">{text.dob}</Label><Input id="h-date" type="date" value={form.dob} onChange={set('dob')} min="1900-01-01" max={today} className="min-h-11" required /></div>
+    <fieldset className="flex flex-col gap-1.5">
+      <legend className="mb-1.5 text-sm font-medium">{text.timePlace}</legend>
+      <div className="grid grid-cols-2 gap-2">
+        <Input id="h-time" type="time" aria-label={text.time} value={form.time} onChange={set('time')} className="min-h-11" />
+        <Input id="h-place" aria-label={text.place} placeholder={text.place} value={form.place} onChange={set('place')} maxLength={80} className="min-h-11" />
       </div>
-    </div>
-    <div className="flex flex-col gap-1.5"><Label htmlFor="h-phone">10 అంకెల వాట్సాప్ మొబైల్ నంబర్</Label><Input id="h-phone" type="tel" inputMode="numeric" value={form.phone} onChange={set('phone')} maxLength={14} autoComplete="tel-national" className="min-h-11" required /></div>
+    </fieldset>
+    <div className="flex flex-col gap-1.5"><Label htmlFor="h-phone">{text.whatsapp}</Label><Input id="h-phone" type="tel" inputMode="numeric" value={form.phone} onChange={set('phone')} maxLength={14} autoComplete="tel-national" placeholder="98765 43210" className="min-h-11" required /></div>
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor="h-question" className="text-pretty leading-relaxed">మీ ప్రత్యేక ప్రశ్న (ఐచ్ఛికం · ప్రశ్నల ప్యాక్‌తో సమాధానం)</Label>
-      <Textarea id="h-question" value={form.question} onChange={set('question')} maxLength={500} rows={2} placeholder="ఉదా: పెళ్లి, ఉద్యోగం, వ్యాపారం గురించి" className="leading-relaxed" />
+      <Label htmlFor="h-question" className="text-pretty leading-relaxed">{text.question}</Label>
+      <Textarea id="h-question" value={form.question} onChange={set('question')} maxLength={500} rows={3} placeholder={text.questionPlaceholder} className="leading-relaxed" required />
     </div>
     {error && <p role="alert" className="text-sm font-bold text-destructive">{error}</p>}
-    <Button type="submit" className="h-auto min-h-14 whitespace-normal text-base font-extrabold">
-      <Sparkles aria-hidden="true" />నా 2027 జాతకం చూపించండి
+    <Button type="submit" className="h-auto min-h-14 whitespace-normal bg-gold text-base font-extrabold text-royal hover:bg-gold/90">
+      {text.submit}
     </Button>
   </form>;
 }
