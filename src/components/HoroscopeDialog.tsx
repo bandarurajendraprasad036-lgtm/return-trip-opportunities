@@ -67,7 +67,7 @@ function HoroscopeDialog({ onOpenChange }: { onOpenChange: (open: boolean) => vo
   };
 
   return <Dialog open onOpenChange={onOpenChange}>
-    <DialogContent className="flex max-h-[92svh] max-w-[calc(100%-1.5rem)] flex-col gap-4 overflow-y-auto overscroll-contain p-4 sm:max-w-lg">
+    <DialogContent className="flex max-h-[92svh] max-w-[calc(100%-1.5rem)] flex-col gap-4 overflow-y-auto overscroll-contain p-4 pb-48 sm:max-w-lg">
       <DialogTitle className="sr-only">{text.title}</DialogTitle>
       <DialogDescription className="sr-only">{text.subtitle}</DialogDescription>
       <GurujiHeader />
@@ -179,7 +179,13 @@ function DetailsStep({ initial, access, price, onStart, onError, onDone }: {
     <div className="flex flex-col gap-1.5"><Label htmlFor="h-phone">{text.whatsapp}</Label><Input id="h-phone" type="tel" inputMode="numeric" value={form.phone} onChange={set('phone')} maxLength={14} autoComplete="tel-national" placeholder="98765 43210" className="min-h-11" required /></div>
     <div className="flex flex-col gap-1.5">
       <Label htmlFor="h-question" className="text-pretty leading-relaxed">{text.question}</Label>
-      <Textarea id="h-question" value={form.question} onChange={set('question')} maxLength={500} rows={3} placeholder={text.questionPlaceholder} className="leading-relaxed" required />
+      <Textarea id="h-question" value={form.question} onChange={set('question')} maxLength={500} rows={3} placeholder={text.questionPlaceholder} className="leading-relaxed" required
+        onFocus={event => {
+          const box = event.currentTarget;
+          // Centre it now, and again once the phone keyboard has finished opening and shrunk the screen.
+          box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          window.setTimeout(() => box.scrollIntoView({ behavior: 'smooth', block: 'center' }), 350);
+        }} />
     </div>
     {error && <p role="alert" className="text-sm font-bold text-destructive">{error}</p>}
     <Button type="submit" className="h-auto min-h-14 whitespace-normal bg-gold text-base font-extrabold text-royal hover:bg-gold/90">
