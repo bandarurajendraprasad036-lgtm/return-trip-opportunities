@@ -25,7 +25,7 @@ const MAX_ATTEMPTS = 3;
 const DAILY_LIMIT_PER_PHONE = 3;
 const WHATSAPP_CHUNK = 3500;
 export const SITE = 'https://gayatrione.com';
-export const PAYMENT_UPI = 'bandarurajendraprasad036@oksbi';
+export const PAYMENT_UPI = 'paytm.s58h7ik@pty';
 const OFFER_KEY = 'horoscope_offer';
 const REPORT_HEADER = 'AI జాతకం రిపోర్ట్ కావాలి';
 
@@ -89,21 +89,22 @@ Be warm and hopeful; never frighten; never predict death, illness, accidents, di
 Plain text only: no markdown symbols like * or #. Write numbers and dates with ordinary digits 0-9, never script numerals.`;
 
 /**
- * The free general report. It may name that a mild graha influence exists, but never its remedies and never answers
- * personal questions: both are paid (₹ remedies, ₹ per 5 questions) and the owner was firm that they are never free.
+ * The free general report. It may name that a mild graha influence exists, but never its remedies. The owner now
+ * wants the one question typed on the form answered here as a short, comforting first reading (the free preview);
+ * remedies and any further questions stay paid.
  */
-export function horoscopeInstructions(language: string) {
+export function horoscopeInstructions(language: string, withQuestion = false) {
   const name = LANGUAGE_NAMES[language] ?? 'Telugu';
-  return `${JYOTISH_STANDARD}You are a kind, experienced Vedic astrologer writing a personal ${HOROSCOPE_YEAR} horoscope for "Gayatri One".
+  return `${JYOTISH_STANDARD}You are "Sri Gayatri AI Vedic Guruji", a kind, experienced Vedic astrologer writing a personal ${HOROSCOPE_YEAR} horoscope for "Gayatri One".
 ${plainRules(name)}
 Use only the computed chart facts given to you; do not invent birth details.
-Start with a greeting using their name. Then these sections, each with a heading in ${name} and short bullet lines starting with "•":
+Start with a greeting using their name.${withQuestion ? ` Right after the greeting, add a section headed in ${name} as "Guruji's answer to your question": answer the member's question from their chart in 4-6 warm, comforting "•" lines, naming a hopeful general time window (months or seasons) from the transits. Give no remedies there; you may say in one gentle line that the complete graha dosha remedies are available separately.` : ''} Then these sections, each with a heading in ${name} and short bullet lines starting with "•":
 1) Janma nakshatra, rashi, gana and nadi: state them, explain Gana matching for marriage (which ganas match well) and what their Nadi means for matching.
 2) ${HOROSCOPE_YEAR} at a glance for their Moon sign from the slow grahas: work or job, business, money, family, marriage and children, education, travel. Name the 2 or 3 best months of ${HOROSCOPE_YEAR} and 1 month to go carefully.
 3) Today's and this week's rashi phalalu from today's transits.
 4) Graha dosha: in 2 or 3 lines, gently say which single mild graha influence the facts most support (for example Shani's transit counted from the Moon sign, the Rahu-Ketu axis, or Kuja's placement from the Moon). Call it mild and passing, common and nothing to fear.
-Never give ANY remedy, pooja, temple, mantra, fasting, daana or gemstone advice anywhere. Never answer personal questions. Do not mention prices or payments; those offers are added after your text.
-Keep everything under 3,000 characters.
+Never give ANY remedy, pooja, temple, mantra, fasting, daana or gemstone advice anywhere. ${withQuestion ? 'Answer only the one question given; no other personal questions.' : 'Never answer personal questions.'} Do not mention prices or payments; those offers are added after your text.
+Keep everything under ${withQuestion ? '3,600' : '3,000'} characters.
 After the message, on the very last line, write exactly: INFLUENCE: <one short English phrase naming that mild influence, under 120 characters>`;
 }
 
@@ -157,10 +158,37 @@ export function splitInfluence(text: string) {
 }
 
 export async function writeHoroscope(request: HoroscopeRequest, today: string) {
-  const result = await generateText({ model: horoscopeModel(), providerOptions: HOROSCOPE_OPTIONS, instructions: horoscopeInstructions(request.language), prompt: chartFacts(request, today) });
+  const question = request.question?.trim();
+  const prompt = `${chartFacts(request, today)}${question ? `\n\nThe member's question (answer it as instructed): ${question}` : ''}`;
+  const result = await generateText({ model: horoscopeModel(), providerOptions: HOROSCOPE_OPTIONS, instructions: horoscopeInstructions(request.language, !!question), prompt });
   const { body, influence } = splitInfluence(result.text.trim());
   if (!body) throw new Error('EMPTY_HOROSCOPE');
   return { body, influence };
+}
+
+/** The ₹199 detailed life report is written in three parts at once, so it is long yet arrives in one wait. */
+const LIFE_REPORT_PARTS = [
+  'Part 1 — Personality and the birth chart: Janma rashi, nakshatra, gana, nadi and birth tithi explained; nature, strengths, habits to watch; each graha at birth and what it gives them; health tendencies in gentle, general words.',
+  'Part 2 — Life areas: education and knowledge; career, job and business (which fields suit them); money, savings and property; marriage, spouse and family life; children; friends and travel; good and careful periods for each.',
+  `Part 3 — Time ahead: ${HOROSCOPE_YEAR} month by month (all 12 months, 2-3 lines each); the next 5 years in brief from the slow grahas (Shani, Guru, Rahu-Ketu); lucky days, colours and numbers; a short closing blessing.`,
+] as const;
+
+function lifeReportInstructions(language: string, part: string) {
+  const name = LANGUAGE_NAMES[language] ?? 'Telugu';
+  return `${JYOTISH_STANDARD}You are "Sri Gayatri AI Vedic Guruji" writing one part of a paid, detailed personal life report for "Gayatri One".
+${plainRules(name)}
+Use only the computed chart facts given to you; do not invent birth details. Write ONLY this part, with a heading in ${name} for each topic and "•" lines:
+${part}
+Be detailed and personal, about 4,500 characters. No greeting or closing except where the part asks for it. Do not mention prices or payments. Do not give gemstone or costly pooja advice.`;
+}
+
+export async function writeLifeReport(request: HoroscopeRequest, today: string) {
+  const facts = chartFacts(request, today);
+  const parts = await Promise.all(LIFE_REPORT_PARTS.map(part =>
+    generateText({ model: horoscopeModel(), providerOptions: HOROSCOPE_OPTIONS, instructions: lifeReportInstructions(request.language, part), prompt: facts })));
+  const text = parts.map(part => part.text.trim()).filter(Boolean).join('\n\n');
+  if (parts.some(part => !part.text.trim())) throw new Error('EMPTY_LIFE_REPORT');
+  return text;
 }
 
 export async function writeRemedies(request: HoroscopeRequest, influence: string | null, today: string) {

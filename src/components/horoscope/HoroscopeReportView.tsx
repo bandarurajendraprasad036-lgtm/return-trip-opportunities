@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { BadgeCheck, FileDown, Loader2, Lock, MessageCircleQuestion, Share2 } from 'lucide-react';
+import { BadgeCheck, FileDown, Loader2, MessageCircleQuestion, Share2 } from 'lucide-react';
+import { LifeReportPart, YearlyUnlockBox } from '@/components/horoscope/GurujiUnlocks';
+import { useGurujiText } from '@/components/horoscope/guruji-text';
 import { loadMembership, saveMembership } from '@/lib/horoscope-member';
 import { GAYATRI_PROMO, ownWhatsappLink } from '@/lib/rashi-search';
 import { Button } from '@/components/ui/button';
@@ -30,14 +32,16 @@ async function shareSite() {
  */
 export function HoroscopeReportView({ view, onChange, fullPage = false }: { view: HoroscopeView; onChange: (next: HoroscopeView) => void; fullPage?: boolean }) {
   const questions = useRef<HTMLDivElement>(null);
+  const text = useGurujiText();
   const reportHref = `/jatakam/${view.id}?k=${view.key}`;
+  const member = !!view.memberUntil;
   // A report on a member's number brings the membership to this phone too (the report key proves the number).
   useEffect(() => {
     if (view.memberUntil && !loadMembership()) saveMembership({ phone: view.phone, key: view.key, until: view.memberUntil });
   }, [view.memberUntil, view.phone, view.key]);
   return <div className="flex flex-col gap-4">
     <article aria-label={`${view.name} గారి 2027 జాతకం`} className="rounded-xl border border-gold bg-card p-3 print:border-0 print:p-0">
-      <h3 className="text-pretty text-lg font-extrabold text-gold">{view.name} గారి 2027 AI జాతకం</h3>
+      <h3 className="text-pretty text-lg font-extrabold text-gold">{text.readingTitle(view.name)}</h3>
       <div className={`mt-2 whitespace-pre-line break-words text-[15px] leading-relaxed ${fullPage ? '' : 'max-h-[45svh] overflow-y-auto overscroll-contain pr-1'}`}>{view.report}</div>
     </article>
 
@@ -52,8 +56,12 @@ export function HoroscopeReportView({ view, onChange, fullPage = false }: { view
       <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal font-bold" onClick={() => void shareSite()}><Share2 aria-hidden="true" />షేర్ చేయండి</Button>
     </div>
 
+    {/* Free answer → ₹30 unlock (remedies + 365 days) → after unlocking, the optional ₹199 life report. */}
     <RemediesPart view={view} onChange={onChange} />
-    <div ref={questions} className="scroll-mt-4"><QuestionsPart view={view} onChange={onChange} /></div>
+    {member && <LifeReportPart view={view} onChange={onChange} />}
+    <div ref={questions} className="scroll-mt-4">
+      {(member || view.questionCredits > 0 || view.qa.length > 0) && <QuestionsPart view={view} onChange={onChange} />}
+    </div>
   </div>;
 }
 
@@ -82,13 +90,7 @@ function RemediesPart({ view, onChange }: { view: HoroscopeView; onChange: (next
       </Button>
     </section>;
   }
-  return <section aria-label="గ్రహ దోషాలు & పరిహారాలు" className="flex flex-col gap-2 print:hidden">
-    <p className="flex items-start gap-2 text-pretty text-sm font-bold leading-relaxed">
-      <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-      మీ జాతకంలో ఒక తేలికపాటి గ్రహ దోషం కనిపిస్తోంది. పూర్తి గ్రహ దోషాలు & A-to-Z నివారణ పరిహారాలు (ఏ రోజు, ఏ గుడిలో, ఏ పూజ/అభిషేకం) కావాలంటే మాత్రమే చెల్లించండి — ఎలాంటి ఒత్తిడి లేదు.
-    </p>
-    <PaymentBox amount={view.prices.remedies} title="గ్రహ దోషాలు & నివారణ పరిహారాలు" busy={busy} onScreenshot={unlock} />
-  </section>;
+  return <YearlyUnlockBox view={view} onChange={onChange} />;
 }
 
 function QuestionsPart({ view, onChange }: { view: HoroscopeView; onChange: (next: HoroscopeView) => void }) {

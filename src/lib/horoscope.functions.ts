@@ -10,7 +10,7 @@ const adminDb = async () => (await import('@/integrations/supabase/client.server
 
 const DAILY_LIMIT_PER_PHONE = 3;
 const HOURLY_LIMIT_SITE = 200;
-const VIEW_FIELDS = 'id,access_key,phone,full_name,birth_date,birth_time,birth_place,rashi,language,question,report,influence,remedies,remedies_status,remedies_price,question_credits,question_packs,qa,followups,sent_at,status';
+const VIEW_FIELDS = 'id,access_key,phone,full_name,birth_date,birth_time,birth_place,rashi,language,question,report,influence,remedies,remedies_status,remedies_price,question_credits,question_packs,qa,followups,sent_at,status,life_report,life_report_status';
 
 const requestInput = z.object({
   name: z.string().trim().min(1).max(80),
@@ -29,7 +29,9 @@ const keyInput = { id: z.string().uuid(), key: z.string().regex(/^[0-9a-f]{32}$/
 export type HoroscopeQA = { q: string; a: string; at: string };
 export type HoroscopeView = {
   id: string; key: string; name: string; birthDate: string; report: string | null; remedies: string | null; remediesStatus: string;
-  question: string | null; questionCredits: number; qa: HoroscopeQA[]; prices: { remedies: number; questions: number }; status: string;
+  question: string | null; questionCredits: number; qa: HoroscopeQA[]; prices: { remedies: number; questions: number; yearly: number; lifeReport: number }; status: string;
+  /** The ₹ detailed life report, only once paid and written. */
+  lifeReport: string | null; lifeReportStatus: string;
   /** This report's number has a yearly membership running until then (ISO): remedies and questions need no payment. */
   memberUntil: string | null; phone: string;
 };
@@ -46,14 +48,16 @@ async function prices(db: SupabaseClient) {
   return parseOffer(setting.data?.value);
 }
 
-function toView(row: Row, offer: { remedies: number; questions: number }, memberUntilAt: string | null = null): HoroscopeView {
+function toView(row: Row, offer: { remedies: number; questions: number; yearly: number; lifeReport: number }, memberUntilAt: string | null = null): HoroscopeView {
   const paid = row['remedies_status'] === 'sent';
+  const lifeReportStatus = row['life_report_status'] ?? 'none';
   return {
+    lifeReport: lifeReportStatus === 'sent' ? row['life_report'] ?? null : null, lifeReportStatus,
     id: row['id'], key: row['access_key'], name: row['full_name'], birthDate: row['birth_date'], report: row['report'] ?? null,
     // Remedies are only ever returned once they were paid for.
     remedies: paid ? row['remedies'] ?? null : null,
     remediesStatus: row['remedies_status'], question: row['question'] ?? null, questionCredits: row['question_credits'] ?? 0,
-    qa: Array.isArray(row['qa']) ? row['qa'] : [], prices: { remedies: row['remedies_price'] ?? offer.remedies, questions: offer.questions }, status: row['status'],
+    qa: Array.isArray(row['qa']) ? row['qa'] : [], prices: { remedies: row['remedies_price'] ?? offer.remedies, questions: offer.questions, yearly: offer.yearly, lifeReport: offer.lifeReport }, status: row['status'],
     memberUntil: memberUntilAt, phone: row['phone'],
   };
 }
@@ -174,6 +178,41 @@ export const unlockHoroscopeRemedies = createServerFn({ method: 'POST' })
       console.error('[horoscope] site remedies failed', error instanceof Error ? error.message : error);
       await db.from('horoscope_requests').update({ remedies_status: 'failed' }).eq('id', row['id']);
       throw new Error('పరిహారాలు తయారు కావడంలో ఆలస్యం. మళ్ళీ ప్రయత్నించండి (మళ్ళీ చెల్లించవద్దు) · Delayed, try again without paying again');
+    }
+  });
+
+/**
+ * ₹ detailed life report: always needs its own payment screenshot (not included in the yearly membership, never the
+ * password). The status claim in the update stops a double tap from writing it twice.
+ */
+export const unlockHoroscopeLifeReport = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => z.object({ ...keyInput, screenshot: z.string().min(20).max(6_000_000).optional() }).parse(input))
+  .handler(async ({ data }) => {
+    const db = await adminDb();
+    const row = await loadOwned(db, data.id, data.key);
+    const offer = await prices(db);
+    const until = await memberUntil(db, row['phone']);
+    if (row['life_report_status'] === 'sent') return toView(row, offer, until);
+    if (!row['report']) throw new Error('ముందు జాతకం రిపోర్ట్ రావాలి · Get the report first');
+    // A report that failed while being written was already paid for, so retrying needs no new screenshot.
+    const retry = row['life_report_status'] === 'failed';
+    if (!retry && !data.screenshot) throw new Error(`₹${offer.lifeReport} చెల్లించి స్క్రీన్‌షాట్ జత చేయండి · Attach the ₹${offer.lifeReport} payment screenshot`);
+    const path = !retry && data.screenshot ? await storeScreenshot(db, row['phone'], data.screenshot, 'life-report') : null;
+    const claimed = await db.from('horoscope_requests')
+      .update({ life_report_status: 'sending', ...(retry ? {} : { life_report_paid_at: new Date().toISOString(), life_report_screenshot_path: path }) })
+      .eq('id', row['id']).in('life_report_status', retry ? ['failed'] : ['none']).select('id');
+    if (claimed.error) throw new Error('ఇప్పుడు కాలేదు · Please try again');
+    if (!claimed.data?.length) throw new Error('నివేదిక తయారవుతోంది, కొద్దిసేపట్లో మళ్ళీ తెరవండి · Already being prepared');
+    const { writeLifeReport, istDay } = await engine();
+    try {
+      const lifeReport = await writeLifeReport(row as any, istDay(new Date()));
+      const done = await db.from('horoscope_requests').update({ life_report_status: 'sent', life_report: lifeReport }).eq('id', row['id']).select(VIEW_FIELDS).single();
+      if (done.error) throw done.error;
+      return toView(done.data as Row, offer, until);
+    } catch (error) {
+      console.error('[horoscope] life report failed', error instanceof Error ? error.message : error);
+      await db.from('horoscope_requests').update({ life_report_status: 'failed' }).eq('id', row['id']);
+      throw new Error('నివేదిక తయారు కావడంలో ఆలస్యం. మళ్ళీ నొక్కండి (మళ్ళీ చెల్లించవద్దు) · Delayed, try again without paying again');
     }
   });
 
