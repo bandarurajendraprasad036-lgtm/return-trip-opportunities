@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { toast } from 'sonner';
-import { Loader2, Sparkles, UserPlus } from 'lucide-react';
+import { Loader2, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -8,17 +8,16 @@ import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { PaymentBox } from '@/components/horoscope/PaymentBox';
 import { HoroscopeReportView } from '@/components/horoscope/HoroscopeReportView';
-import { MembershipCard } from '@/components/horoscope/MembershipCard';
 import { ProfileRequired } from '@/components/ProfileRequiredNotice';
 import { GurujiHeader } from '@/components/horoscope/GurujiHeader';
 import { useGurujiText } from '@/components/horoscope/guruji-text';
 import { DEFAULT_OFFER, indianMobile, reportPrice, useHoroscopeOffer } from '@/lib/horoscope-offer';
 import { checkHoroscopeCode, getHoroscopeReport, submitHoroscope, type HoroscopeView } from '@/lib/horoscope.functions';
-import { EMPTY_PROFILE, OPEN_HOROSCOPE_EVENT, loadHoroscopeProfile, profileReady, saveHoroscopeProfile, savedReport, type HoroscopeProfile } from '@/lib/horoscope-profile';
+import { EMPTY_PROFILE, OPEN_HOROSCOPE_EVENT, loadHoroscopeProfile, saveHoroscopeProfile, savedReport, type HoroscopeProfile } from '@/lib/horoscope-profile';
 import { useJathakamDone } from '@/lib/use-jathakam-done';
 import { useLanguage } from '@/lib/language';
 
-type Step = 'saved' | 'details' | 'generating' | 'report';
+type Step = 'details' | 'generating' | 'report';
 type Access = { kind: 'free'; code: string } | { kind: 'screenshot'; image: string };
 
 /**
@@ -48,8 +47,9 @@ export function HoroscopeButton() {
 function HoroscopeDialog({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
   const { data: offer = DEFAULT_OFFER } = useHoroscopeOffer();
   const [profile, setProfile] = useState<HoroscopeProfile>(() => loadHoroscopeProfile());
-  const [step, setStep] = useState<Step>(() => (profileReady(loadHoroscopeProfile()) ? 'saved' : 'details'));
-  const [form, setForm] = useState<HoroscopeProfile>(profile);
+  // Always the form first (saved details filled in, a fresh question box); the ₹30 box comes only after the free answer.
+  const [step, setStep] = useState<Step>('details');
+  const [form] = useState<HoroscopeProfile>(() => ({ ...profile, question: '' }));
   const [access, setAccess] = useState<Access | null>(null);
   const [view, setView] = useState<HoroscopeView | null>(null);
   const price = reportPrice(offer);
@@ -63,7 +63,7 @@ function HoroscopeDialog({ onOpenChange }: { onOpenChange: (open: boolean) => vo
     if (!saved) return;
     setStep('generating');
     try { showReport(await getHoroscopeReport({ data: saved })); }
-    catch (error) { toast.error(error instanceof Error ? error.message : 'జాతకం తెరవలేకపోయాం'); setStep('saved'); }
+    catch (error) { toast.error(error instanceof Error ? error.message : 'జాతకం తెరవలేకపోయాం'); setStep('details'); }
   };
 
   return <Dialog open onOpenChange={onOpenChange}>
@@ -77,13 +77,12 @@ function HoroscopeDialog({ onOpenChange }: { onOpenChange: (open: boolean) => vo
       {/* Full jathakam needs the simple 3-step profile (its last step is the bell + Allow). */}
       <ProfileRequired what="పూర్తి జాతకం" onNavigate={() => onOpenChange(false)}>
       {/* Free first: no ₹ box before the reading; the ₹30 unlock comes right under the free answer. */}
-      {step === 'saved' && <SavedStep profile={profile} hasReport={!!savedReport(profile)} onOpenReport={() => void openSaved()}
-        onEdit={() => { setForm(profile); setAccess(null); setStep('details'); }}
-        onSomeoneElse={() => { setForm({ ...EMPTY_PROFILE, phone: profile.phone }); setAccess(null); setStep('details'); }} />}
       {step === 'details' && price > 0 && !access && <PayStep price={price} onDone={setAccess} />}
       {step === 'details' && (price === 0 || access) && <DetailsStep initial={form} access={access} price={price}
         onStart={() => setStep('generating')} onError={() => setStep('details')}
         onDone={(next, report) => { keep({ ...next, reportId: report.id, reportKey: report.key }); setAccess(null); showReport(report); }} />}
+      {step === 'details' && savedReport(profile) && <Button type="button" variant="ghost" className="h-auto min-h-11 whitespace-normal text-sm font-bold underline-offset-4 hover:underline"
+        onClick={() => void openSaved()}>{text.previousReading}</Button>}
       {step === 'generating' && <div role="status" className="flex flex-col items-center gap-3 py-8 text-center">
         <Loader2 className="size-10 animate-spin text-gold" aria-hidden="true" />
         <p className="text-pretty text-lg font-bold leading-relaxed">{text.generating}</p>
@@ -97,23 +96,6 @@ function HoroscopeDialog({ onOpenChange }: { onOpenChange: (open: boolean) => vo
   </Dialog>;
 }
 
-/** A returning member: the ₹ yearly membership QR guide (+ screenshot unlocks at once), then their report's buttons. */
-function SavedStep({ profile, hasReport, onOpenReport, onEdit, onSomeoneElse }: {
-  profile: HoroscopeProfile; hasReport: boolean; onOpenReport: () => void; onEdit: () => void; onSomeoneElse: () => void;
-}) {
-  return <div className="flex flex-col gap-3">
-    <MembershipCard defaultPhone={profile.phone} startJoin />
-    {hasReport && <Button type="button" className="h-auto min-h-14 whitespace-normal text-base font-extrabold" onClick={onOpenReport}>
-      <Sparkles aria-hidden="true" />నా 2027 జాతకం చూడండి
-    </Button>}
-    <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal text-base font-bold" onClick={onEdit}>
-      వివరాలు మార్చి కొత్త జాతకం (Edit)
-    </Button>
-    <Button type="button" variant="outline" className="h-auto min-h-12 whitespace-normal text-base font-bold" onClick={onSomeoneElse}>
-      <UserPlus aria-hidden="true" />వేరే వారి జాతకం
-    </Button>
-  </div>;
-}
 
 /** Only while the admin's Payment Mode is ON: the ₹ report (dynamic QR) or the secret password. */
 function PayStep({ price, onDone }: { price: number; onDone: (access: Access) => void }) {
