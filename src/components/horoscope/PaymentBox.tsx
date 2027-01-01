@@ -60,7 +60,8 @@ export function PaymentBox({ amount, title, onScreenshot, busy = false, note = P
       </Button>
       {payHint && <p className="text-pretty text-center text-xs leading-relaxed text-muted-foreground">{payHint}</p>}
     </>}
-    <div className={`w-full rounded-xl border bg-scanner-paper p-2 ${qrImage ? 'max-w-60' : 'max-w-48'}`}>
+    <div className={`flex w-full flex-col items-center gap-1 rounded-xl border bg-scanner-paper p-2 ${qrImage ? 'max-w-60' : 'max-w-48'}`}>
+      {qrImage && <p translate="no" className="pt-1 text-lg font-extrabold tracking-wide text-paper-ink">{PAYMENT_NAME}</p>}
       {shownQr ? <img src={shownQr} alt={qrAlt ?? `₹${amount} చెల్లింపు UPI QR`} className="h-auto w-full object-contain" />
         : <div className="aspect-square w-full" role="status" aria-label="స్కానర్ వస్తోంది" />}
     </div>

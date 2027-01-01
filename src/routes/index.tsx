@@ -79,18 +79,18 @@ function Index() {
         </div>
         <div className="pt-3 empty:hidden"><SafeSection name="setup-guide"><SetupGuide /></SafeSection></div>
         <div className="relative pt-1">
-          {/* Left of the bell: AI horoscope (the small admin link above it shows only for admins). */}
+          {/* Left of the bell: free 2027 rashi phalalu (the small admin link above it shows only for admins). */}
           <div className="absolute left-0 top-14 z-10 flex max-w-[36%] flex-col items-start gap-2">
             {me?.isAdmin === true && (
               <Button asChild variant="outline" size="sm" className="h-8 bg-royal px-2 text-xs">
                 <Link to="/admin">నిర్వాహకులు</Link>
               </Button>
             )}
-            <SafeSection name="horoscope"><HoroscopeButton /></SafeSection>
-          </div>
-          {/* Right of the bell: free 2027 rashi phalalu (search + WhatsApp share). */}
-          <div className="absolute right-0 top-14 z-10 flex max-w-[36%] flex-col items-end gap-2">
             <SafeSection name="rashi-search"><RashiButton /></SafeSection>
+          </div>
+          {/* Right of the bell: AI horoscope. */}
+          <div className="absolute right-0 top-14 z-10 flex max-w-[36%] flex-col items-end gap-2">
+            <SafeSection name="horoscope"><HoroscopeButton /></SafeSection>
           </div>
           {/* Top: language and Help (the in-app "మా సంస్థతో చాట్" popup, no WhatsApp). */}
           <div className="relative z-20 flex flex-wrap items-center justify-center gap-2">
