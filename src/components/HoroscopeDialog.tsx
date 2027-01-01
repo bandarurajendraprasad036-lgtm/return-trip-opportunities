@@ -20,6 +20,14 @@ import { useLanguage } from '@/lib/language';
 type Step = 'details' | 'generating' | 'report';
 type Access = { kind: 'free'; code: string } | { kind: 'screenshot'; image: string };
 
+/** The server answers within ~10 s even when the AI is slow; this only guards a stalled network so it never spins forever. */
+const SUBMIT_TIMEOUT_MS = 20_000;
+function withTimeout<T>(work: Promise<T>, ms: number, message: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(message)), ms); });
+  return Promise.race([work, expired]).finally(() => clearTimeout(timer));
+}
+
 /**
  * The red "AI తో జాతకం చెప్పించుకోండి" box on the bell's right shoulder, the only one on home. It blinks until
  * this phone has a paid jathakam report.
@@ -152,10 +160,10 @@ function DetailsStep({ initial, access, price, onStart, onError, onDone }: {
     const next: HoroscopeProfile = { ...form, phone, name: form.name.trim(), place: form.place.trim(), question: form.question.trim(), unlocked: true, reportId: undefined, reportKey: undefined };
     onStart();
     try {
-      const report = await submitHoroscope({ data: {
+      const report = await withTimeout(submitHoroscope({ data: {
         name: next.name, birthDate: next.dob, birthTime: next.time, birthPlace: next.place, rashi: next.rashi, phone, question: next.question, language,
         ...(access?.kind === 'free' ? { code: access.code } : access?.kind === 'screenshot' ? { screenshot: access.image } : {}),
-      } });
+      } }), SUBMIT_TIMEOUT_MS, text.slow);
       onDone(next, report);
     } catch (failure) {
       toast.error(failure instanceof Error ? failure.message : 'వివరాలు నమోదు కాలేదు. మళ్ళీ ప్రయత్నించండి');
