@@ -8,8 +8,7 @@ const freeCode = async (code: string) => (await import('@/lib/horoscope-code.ser
 const engine = () => import('../../api/_horoscope');
 const adminDb = async () => (await import('@/integrations/supabase/client.server')).supabaseAdmin as unknown as SupabaseClient;
 
-const DAILY_LIMIT_PER_PHONE = 3;
-const HOURLY_LIMIT_SITE = 200;
+const HOURLY_AI_LIMIT_SITE = 400;
 const VIEW_FIELDS = 'id,access_key,phone,full_name,birth_date,birth_time,birth_place,rashi,language,question,report,influence,remedies,remedies_status,remedies_price,question_credits,question_packs,qa,followups,sent_at,status,life_report,life_report_status';
 
 const requestInput = z.object({
@@ -99,19 +98,19 @@ export const submitHoroscope = createServerFn({ method: 'POST' })
     if (!Number.isFinite(birth) || birth > Date.now() || data.birthDate < '1900-01-01') throw new Error('సరైన పుట్టిన తేదీ ఇవ్వండి · Enter a valid birth date');
 
     const db = await adminDb();
-    const offer = await prices(db);
+    // Both lookups at once to save a round trip.
+    const [offer, lastHour] = await Promise.all([
+      prices(db),
+      db.from('horoscope_requests').select('id', { count: 'exact', head: true }).gt('created_at', new Date(Date.now() - 3_600_000).toISOString()),
+    ]);
     const price = reportPrice(offer);
     const free = !!data.code && await freeCode(data.code);
     if (data.code && !free && !data.screenshot) throw new Error('పాస్‌వర్డ్ సరిగా లేదు · Wrong password');
     if (price > 0 && !free && !data.screenshot) throw new Error(`₹${price} చెల్లించి స్క్రీన్‌షాట్ జత చేయండి · Attach the ₹${price} payment screenshot`);
 
-    const since = new Date(Date.now() - 86_400_000).toISOString();
-    const recent = await db.from('horoscope_requests').select('id', { count: 'exact', head: true }).eq('phone', phone).gt('created_at', since);
-    if (recent.error) throw new Error('ఇప్పుడు నమోదు కాలేదు · Please try again');
-    if ((recent.count ?? 0) >= DAILY_LIMIT_PER_PHONE) throw new Error('ఈ నంబర్‌కు ఈరోజు జాతకాలు పూర్తయ్యాయి. రేపు మళ్ళీ ప్రయత్నించండి · Daily limit reached');
-    // The form is open to guests, so a site-wide ceiling stops a flood of random numbers and AI reports.
-    const lastHour = await db.from('horoscope_requests').select('id', { count: 'exact', head: true }).gt('created_at', new Date(Date.now() - 3_600_000).toISOString());
-    if (lastHour.error || (lastHour.count ?? 0) >= HOURLY_LIMIT_SITE) throw new Error('ఇప్పుడు చాలా మంది అడుగుతున్నారు. కొద్దిసేపటి తర్వాత ప్రయత్నించండి · Busy, try again soon');
+    // No per-number limit: every submit gets its free reading. The form is open to guests, so beyond a site-wide
+    // hourly ceiling the reading is made from the computed chart without an AI call instead of refusing anyone.
+    const aiAllowed = !lastHour.error && (lastHour.count ?? 0) < HOURLY_AI_LIMIT_SITE;
 
     const paidWithScreenshot = price > 0 && !free;
     const screenshotPath = paidWithScreenshot && data.screenshot ? await storeScreenshot(db, phone, data.screenshot, 'report') : null;
@@ -124,16 +123,9 @@ export const submitHoroscope = createServerFn({ method: 'POST' })
     if (saved.error) throw new Error('వివరాలు నమోదు కాలేదు · Details not saved');
     const row = saved.data as Row;
 
-    const { writeHoroscope, istDay } = await engine();
-    let report: { body: string; influence: string | null };
-    try {
-      report = await writeHoroscope(row as any, istDay(new Date()));
-    } catch (error) {
-      console.error('[horoscope] site report failed', error instanceof Error ? error.message : error);
-      // Left waiting: the member's next WhatsApp message writes and sends it instead.
-      await db.from('horoscope_requests').update({ status: 'waiting_hi' }).eq('id', row['id']);
-      throw new Error('జాతకం తయారు కావడంలో ఆలస్యం. కొద్దిసేపు ఆగి మళ్ళీ "జాతకం చూడండి" నొక్కండి · Report delayed, please try again shortly');
-    }
+    const { writeQuickHoroscope, instantReading, istDay } = await engine();
+    // Never throws for a slow or failing AI: after a few seconds the instant chart reading is used instead.
+    const report = aiAllowed ? await writeQuickHoroscope(row as any, istDay(new Date())) : instantReading(row as any);
     const done = await db.from('horoscope_requests').update({
       status: 'sent', report: report.body, influence: report.influence, sent_at: new Date().toISOString(), remedies_status: 'offered', remedies_price: offer.remedies,
     }).eq('id', row['id']).select(VIEW_FIELDS).single();

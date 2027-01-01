@@ -1,8 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { generateText } from 'ai';
-import { NAKSHATRA_NAMES_EN, RASHI_NAMES_EN, grahaSigns, istMoment, nakshatraIndex, nakshatraPada, panchangFor, rashiIndex, tithiIndex, tithiLabel } from './_panchang.js';
+import { NAKSHATRA_NAMES, NAKSHATRA_NAMES_EN, RASHI_NAMES, RASHI_NAMES_EN, grahaSigns, istMoment, nakshatraIndex, nakshatraPada, panchangFor, rashiIndex, tithiIndex, tithiLabel } from './_panchang.js';
 import { JATHAKAM_OFFER } from './_rashi-names.js';
-import { GEMINI_HOROSCOPE, geminiModel } from './_gemini.js';
+import { GEMINI_HOROSCOPE, GEMINI_NO_THINKING, geminiModel, geminiQuickModel } from './_gemini.js';
 
 /** India's standard: the chart facts are computed from Drik (modern ephemeris) positions with Lahiri ayanamsa. */
 const JYOTISH_STANDARD = 'Calculation standard: Drik Siddhanta graha positions, Lahiri (Chitra Paksha) ayanamsa, and the rules of Brihat Parashara Hora Shastra (BPHS) only. Interpret strictly by BPHS.\n';
@@ -96,7 +96,7 @@ Plain text only: no markdown symbols like * or #. Write numbers and dates with o
  * wants the one question typed on the form answered here as a short, comforting first reading (the free preview);
  * remedies and any further questions stay paid.
  */
-export function horoscopeInstructions(language: string, withQuestion = false) {
+export function horoscopeInstructions(language: string, withQuestion = false, brief = false) {
   const name = LANGUAGE_NAMES[language] ?? 'Telugu';
   return `${JYOTISH_STANDARD}You are "Sri Gayatri AI Vedic Guruji", a kind, experienced Vedic astrologer writing a personal ${HOROSCOPE_YEAR} horoscope for "Gayatri One".
 ${plainRules(name)}
@@ -107,7 +107,9 @@ Start with a greeting using their name.${withQuestion ? ` Right after the greeti
 3) Today's and this week's rashi phalalu from today's transits.
 4) Graha dosha: in 2 or 3 lines, gently say which single mild graha influence the facts most support (for example Shani's transit counted from the Moon sign, the Rahu-Ketu axis, or Kuja's placement from the Moon). Call it mild and passing, common and nothing to fear.
 Never give ANY remedy, pooja, temple, mantra, fasting, daana or gemstone advice anywhere. ${withQuestion ? 'Answer only the one question given; no other personal questions.' : 'Never answer personal questions.'} Do not mention prices or payments; those offers are added after your text.
-Keep everything under ${withQuestion ? '3,600' : '3,000'} characters.
+${brief
+    ? `This is the quick first reading: keep sections 1 to 4 to 1-2 lines each and everything under 1,300 characters. Write every word in the ${name} language's own script${language === 'te' ? ' (తెలుగు లిపి)' : language === 'hi' ? ' (देवनागरी)' : ''}, never in English letters or transliteration (except for the final INFLUENCE line).`
+    : `Keep everything under ${withQuestion ? '3,600' : '3,000'} characters.`}
 After the message, on the very last line, write exactly: INFLUENCE: <one short English phrase naming that mild influence, under 120 characters>`;
 }
 
@@ -167,6 +169,67 @@ export async function writeHoroscope(request: HoroscopeRequest, today: string) {
   const { body, influence } = splitInfluence(result.text.trim());
   if (!body) throw new Error('EMPTY_HOROSCOPE');
   return { body, influence };
+}
+
+/** The website's free reading never waits longer than this for the AI; the instant reading below takes over. */
+export const QUICK_READING_TIMEOUT_MS = 7_000;
+const FALLBACK_INFLUENCE = 'Mild Shani transit counted from the Moon sign';
+
+/**
+ * A reading made from the computed chart alone, with no AI call: used when the AI is slow or failing, or the site is
+ * very busy, so the visitor always gets their nakshatra, pada, rashi and a kind answer at once.
+ */
+export function instantReading(request: HoroscopeRequest) {
+  const birth = istMoment(request.birth_date, request.birth_time);
+  if (!birth) throw new Error('INVALID_BIRTH_DETAILS');
+  const nakshatra = nakshatraIndex(birth);
+  const pada = nakshatraPada(birth);
+  const rashi = rashiIndex(birth);
+  const question = request.question?.trim();
+  const name = request.full_name;
+  const lines = request.language === 'te' ? [
+    `${name} గారికి నమస్కారం.`,
+    `• మీ జన్మ నక్షత్రం ${NAKSHATRA_NAMES[nakshatra]} ${pada}వ పాదం, జన్మ రాశి ${RASHI_NAMES[rashi]} (లాహిరి అయనాంశం ప్రకారం).`,
+    question ? `• మీ ప్రశ్న: "${question}"` : '',
+    question ? '• గురూజీ సమాధానం: మీ జాతకంలో ఈ విషయం ఆగిపోలేదు, కొంచెం ఆలస్యం మాత్రమే. గురు గ్రహ అనుగ్రహంతో 2027 లో క్రమంగా మంచి మార్పు కనిపిస్తుంది. ఓర్పుతో ప్రయత్నం కొనసాగించండి.' : '',
+    `• ${HOROSCOPE_YEAR} లో కుటుంబం, పని విషయాల్లో నెమ్మదిగా స్థిరత్వం వస్తుంది. ఒక తేలికపాటి శని ప్రభావం ఉంది, అది తాత్కాలికమే.`,
+    '• పూర్తి గ్రహ దోషాలు & నివారణ పరిహారాలు కింద చూడండి.',
+  ] : request.language === 'hi' ? [
+    `${name} जी, नमस्कार।`,
+    `• आपका जन्म नक्षत्र ${NAKSHATRA_NAMES_EN[nakshatra]} पद ${pada}, जन्म राशि ${RASHI_NAMES_EN[rashi]} (लाहिरी अयनांश के अनुसार)।`,
+    question ? `• आपका प्रश्न: "${question}"` : '',
+    question ? '• गुरुजी का उत्तर: आपकी कुंडली में यह काम रुका नहीं है, बस थोड़ी देर है। गुरु ग्रह की कृपा से 2027 में धीरे-धीरे अच्छा बदलाव दिखेगा। धैर्य से प्रयास जारी रखें।' : '',
+    `• ${HOROSCOPE_YEAR} में परिवार और काम में धीरे-धीरे स्थिरता आएगी। शनि का एक हल्का प्रभाव है, जो अस्थायी है।`,
+    '• पूरे ग्रह दोष और निवारण उपाय नीचे देखें।',
+  ] : [
+    `Namaskaram ${name}.`,
+    `• Your Janma Nakshatra is ${NAKSHATRA_NAMES_EN[nakshatra]} pada ${pada}, Janma Rashi ${RASHI_NAMES_EN[rashi]} (Lahiri ayanamsa).`,
+    question ? `• Your question: "${question}"` : '',
+    question ? "• Guruji's answer: this is not blocked in your chart, only a little delayed. With Guru's grace, steady good change shows in 2027. Keep trying with patience." : '',
+    `• ${HOROSCOPE_YEAR} brings slow, steady stability in family and work. A mild, passing Shani influence is present.`,
+    '• See the complete graha doshas & remedies below.',
+  ];
+  return { body: lines.filter(Boolean).join('\n'), influence: FALLBACK_INFLUENCE };
+}
+
+/**
+ * The website's free first reading: a short answer with no thinking and no automatic retries, cut off after
+ * QUICK_READING_TIMEOUT_MS. It never throws for a slow or failing AI; the instant chart reading is returned instead.
+ */
+export async function writeQuickHoroscope(request: HoroscopeRequest, today: string, timeoutMs = QUICK_READING_TIMEOUT_MS) {
+  const question = request.question?.trim();
+  try {
+    const prompt = `${chartFacts(request, today)}${question ? `\n\nThe member's question (answer it as instructed): ${question}` : ''}`;
+    const result = await generateText({
+      model: geminiQuickModel(), providerOptions: GEMINI_NO_THINKING, maxRetries: 0, abortSignal: AbortSignal.timeout(timeoutMs),
+      instructions: horoscopeInstructions(request.language, !!question, true), prompt,
+    });
+    const { body, influence } = splitInfluence(result.text.trim());
+    if (body) return { body, influence: influence ?? FALLBACK_INFLUENCE, instant: false };
+  } catch (error) {
+    console.error('[horoscope] quick reading fell back', error instanceof Error ? error.message : error);
+  }
+  return { ...instantReading(request), instant: true };
 }
 
 /** The ₹199 detailed life report is written in three parts at once, so it is long yet arrives in one wait. */

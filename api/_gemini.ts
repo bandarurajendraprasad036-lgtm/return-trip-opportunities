@@ -23,9 +23,26 @@ export function geminiModelId() {
   return process.env['GEMINI_MODEL']?.trim().replace(/^(google\/|models\/)/, '') || DEFAULT_GEMINI_MODEL;
 }
 
-export function geminiModel() {
+/**
+ * The website's free first jathakam reading must appear in a few seconds. On 1 Jan 2027 gemini-3.5-flash did not finish
+ * a short Telugu reading within 30 s, while gemini-3.5-flash-lite wrote it in ~3 s, so the quick reading uses the lite
+ * model. Set GEMINI_QUICK_MODEL in Vercel to switch it without a code change.
+ */
+export const DEFAULT_GEMINI_QUICK_MODEL = 'gemini-3.5-flash-lite';
+const clean = (id: string | undefined) => id?.trim().replace(/^(google\/|models\/)/, '');
+export const geminiQuickModelId = () => clean(process.env['GEMINI_QUICK_MODEL']) || DEFAULT_GEMINI_QUICK_MODEL;
+
+function provider() {
   const apiKey = process.env['GEMINI_API_KEY']?.trim() || process.env['GOOGLE_GENERATIVE_AI_API_KEY']?.trim();
   if (!apiKey) throw new Error('GEMINI_API_KEY is not set');
   if (cached?.key !== apiKey) cached = { key: apiKey, provider: createGoogleGenerativeAI({ apiKey }) };
-  return cached.provider(geminiModelId());
+  return cached.provider;
+}
+
+export function geminiModel() {
+  return provider()(geminiModelId());
+}
+
+export function geminiQuickModel() {
+  return provider()(geminiQuickModelId());
 }
